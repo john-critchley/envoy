@@ -75,28 +75,32 @@ def parse_email_message(raw_bytes: bytes) -> Dict[str, Any]:
     return parsed
 
 
-def fetch_unread_emails() -> List[Dict[str, Any]]:
+def fetch_unread_emails(folder: str = 'INBOX', search_criteria: str = 'UNSEEN') -> List[Dict[str, Any]]:
     """
-    Fetch all unread emails from INBOX.
-    
+    Fetch emails from specified folder matching search criteria.
+
+    Args:
+        folder: IMAP folder to search (default: INBOX)
+        search_criteria: IMAP search criteria (default: UNSEEN)
+
     Returns:
         List of parsed email dictionaries
     """
     emails = []
-    
+
     with IMAPClient(IMAP_HOST) as client:
         logger.info(f"Connecting to IMAP host: {IMAP_HOST}")
-        client.select_folder('INBOX')
-        logger.info("Selected INBOX")
-        message_ids = client.search('UNSEEN')
-        logger.info(f"Found {len(message_ids)} unread message(s)")
+        client.select_folder(folder)
+        logger.info(f"Selected folder: {folder}")
+        message_ids = client.search(search_criteria)
+        logger.info(f"Found {len(message_ids)} message(s) matching '{search_criteria}'")
         for msg_id in message_ids:
             logger.info(f"Fetching message ID: {msg_id}")
             raw_data = client.fetch(msg_id)
             parsed = parse_email_message(raw_data)
             parsed['imap_id'] = msg_id  # Keep IMAP ID for later operations
             emails.append(parsed)
-    logger.info(f"Total unread emails fetched: {len(emails)}")
+    logger.info(f"Total emails fetched: {len(emails)}")
     return emails
 
 
@@ -130,6 +134,28 @@ def load_contents_note() -> Dict[str, Any]:
         return None
     logger.info("Loaded CONTENTS note")
     return doc
+
+
+def load_start_notes(note_keys: List[str]) -> List[Dict[str, Any]]:
+    """
+    Load multiple start notes for context.
+
+    Args:
+        note_keys: List of note keys to load
+
+    Returns:
+        List of loaded note documents with their keys
+    """
+    notes = []
+    for key in note_keys:
+        logger.info(f"Loading start note: {key}")
+        doc = notes_client.read_doc(key)
+        if isinstance(doc, str):  # Error message
+            logger.error(f"Failed to load start note '{key}': {doc}")
+            raise RuntimeError(f"Failed to load start note '{key}': {doc}")
+        logger.info(f"Loaded start note: {doc.get('title', '<no title>')}")
+        notes.append({'key': key, 'doc': doc})
+    return notes
 
 
 def fetch_notes(note_keys: List[str]) -> List[Dict[str, Any]]:
@@ -236,7 +262,7 @@ def search_emails_imap(search: 'EmailSearch') -> List[Dict[str, Any]]:
 
 def call_llm(
     emails: List[Dict[str, Any]],
-    start_note: Dict[str, Any],
+    start_notes: List[Dict[str, Any]],
     api_key: str,
     iteration: int = 1,
     working_note: str = "",
@@ -249,7 +275,7 @@ def call_llm(
 
     Args:
         emails: List of parsed email messages
-        start_note: The start note document
+        start_notes: List of start note documents with their keys
         api_key: OpenAI API key
         iteration: Current iteration number
         working_note: Working note from previous iteration
@@ -288,11 +314,12 @@ def call_llm(
             )
         })
 
-        # Start note as separate message
-        messages.append({
-            "role": "user",
-            "content": f"=== INITIAL CONTEXT ===\n{json.dumps(start_note, indent=2)}"
-        })
+        # Start notes as separate messages
+        for start_note_data in start_notes:
+            messages.append({
+                "role": "user",
+                "content": f"=== INITIAL CONTEXT: {start_note_data['key']} ===\n{json.dumps(start_note_data['doc'], indent=2)}"
+            })
 
         # CONTENTS note for note discovery
         if contents_note:
@@ -657,13 +684,22 @@ Processing will resume when this email is processed."""
         logger.exception(f"Failed to send continuation email")
 
 
-def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
+def main(
+    api_key: Optional[str] = None,
+    max_continuous_iterations: int = 2,
+    start_note_keys: Optional[List[str]] = None,
+    folder: str = 'INBOX',
+    search_criteria: str = 'UNSEEN'
+):
     """
     Main orchestrator entry point.
 
     Args:
         api_key: OpenAI API key (defaults to OPENAI_API_KEY env var)
         max_continuous_iterations: Maximum iterations before sending continuation email (default 2)
+        start_note_keys: List of note keys to load as context (defaults to ['envoy/start'])
+        folder: IMAP folder to check (default: INBOX)
+        search_criteria: IMAP search criteria (default: UNSEEN)
     """
     # Get API key
     if api_key is None:
@@ -673,13 +709,20 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
         logger.error("OpenAI API key required. Set OPENAI_API_KEY or pass as argument.")
         raise ValueError("OpenAI API key required. Set OPENAI_API_KEY or pass as argument.")
     
+    # Set defaults
+    if start_note_keys is None:
+        start_note_keys = ['envoy/start']
+
     logger.info("=== Envoy Orchestrator ===")
-    start_note = load_start_note()
+    logger.info(f"Context notes: {', '.join(start_note_keys)}")
+    logger.info(f"Folder: {folder}, Criteria: {search_criteria}")
+
+    start_notes = load_start_notes(start_note_keys)
     contents_note = load_contents_note()
-    emails = fetch_unread_emails()
-    logger.info(f"Found {len(emails)} unread email(s)")
+    emails = fetch_unread_emails(folder=folder, search_criteria=search_criteria)
+    logger.info(f"Found {len(emails)} email(s)")
     if not emails:
-        logger.info("No unread emails. Exiting.")
+        logger.info("No emails found. Exiting.")
         return
         
     # Process each email individually to maintain context and threading
@@ -700,7 +743,7 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
             # Call LLM with current context
             response = call_llm(
                 [email_msg],
-                start_note,
+                start_notes,
                 api_key,
                 iteration=iteration,
                 working_note=working_note,
@@ -711,7 +754,7 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
             logger.info(f"LLM Response: Status={response.status}, Reasoning={response.reasoning}")
 
             # Track iteration info
-            notes_in_context = ['envoy/start', 'CONTENTS']
+            notes_in_context = [n['key'] for n in start_notes] + ['CONTENTS']
             if gathered_notes:
                 notes_in_context.extend([n['key'] for n in gathered_notes])
 
@@ -790,10 +833,24 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Envoy email orchestrator')
     parser.add_argument('--max-iterations', type=int, default=2,
                         help='Maximum continuous iterations before sending continuation email (default: 2)')
+    parser.add_argument('--start-notes', type=str, default='envoy/start',
+                        help='Comma-separated list of context note keys (default: envoy/start)')
+    parser.add_argument('--folder', type=str, default='INBOX',
+                        help='IMAP folder to check (default: INBOX)')
+    parser.add_argument('--search', type=str, default='UNSEEN',
+                        help='IMAP search criteria (default: UNSEEN)')
     args = parser.parse_args()
 
+    # Parse start notes list
+    start_note_keys = [key.strip() for key in args.start_notes.split(',')]
+
     try:
-        main(max_continuous_iterations=args.max_iterations)
+        main(
+            max_continuous_iterations=args.max_iterations,
+            start_note_keys=start_note_keys,
+            folder=args.folder,
+            search_criteria=args.search
+        )
     except Exception as e:
         logger.exception("Fatal error in main")  # PROGRAMMING_RULES: always log stack trace
         print(f"Error: {e}", file=sys.stderr)
