@@ -421,14 +421,20 @@ def send_email(to: str, subject: str, body: str, in_reply_to: Optional[str] = No
         raise
 
 
-def execute_actions(response: EnvoyResponse, emails: List[Dict[str, Any]], original_message_id: str = None):
+def execute_actions(
+    response: EnvoyResponse,
+    emails: List[Dict[str, Any]],
+    original_message_id: str = None,
+    iteration_history: Optional[List[Dict[str, Any]]] = None
+):
     """
     Execute the actions returned by the LLM.
-    
+
     Args:
         response: LLM response with actions
         emails: Original email list (for IMAP operations)
         original_message_id: Message-ID of the email being processed
+        iteration_history: History of iterations with notes/emails accessed
     """
     original_email = None
     msg_id_map = {email['message_id']: email['imap_id'] for email in emails}
@@ -510,18 +516,38 @@ def execute_actions(response: EnvoyResponse, emails: List[Dict[str, Any]], origi
 
         if not already_replied:
             # No reply was sent, so send confirmation/audit email
-            send_confirmation_reply(response, original_email)
+            send_confirmation_reply(response, original_email, iteration_history)
 
 
 # Clean re-add of send_confirmation_reply to remove any hidden/invalid characters
-def send_confirmation_reply(response: EnvoyResponse, original_email: Dict[str, Any]):
+def send_confirmation_reply(
+    response: EnvoyResponse,
+    original_email: Dict[str, Any],
+    iteration_history: Optional[List[Dict[str, Any]]] = None
+):
     """
     Send a confirmation reply to the original sender with action summary.
-    
+
     Args:
         response: LLM response with actions taken
         original_email: Original email that triggered processing
+        iteration_history: History of iterations with notes/emails accessed
     """
+    # Iteration summary
+    iteration_summary = []
+    if iteration_history:
+        iteration_summary.append(f"\n=== Processing Summary ===")
+        iteration_summary.append(f"Total iterations: {len(iteration_history)}")
+        iteration_summary.append("")
+        for i, iteration_info in enumerate(iteration_history, 1):
+            iteration_summary.append(f"Iteration {i}:")
+            if iteration_info.get('notes_accessed'):
+                iteration_summary.append(f"  Notes accessed: {', '.join(iteration_info['notes_accessed'])}")
+            if iteration_info.get('emails_fetched'):
+                iteration_summary.append(f"  Emails fetched: {len(iteration_info['emails_fetched'])}")
+            iteration_summary.append(f"  Status: {iteration_info.get('status', 'unknown')}")
+            iteration_summary.append("")
+
     actions_summary = []
     if response.write_notes:
         actions_summary.append(f"Wrote {len(response.write_notes)} notes:")
@@ -546,7 +572,16 @@ def send_confirmation_reply(response: EnvoyResponse, original_email: Dict[str, A
     else:
         reply_subject = f"Re: {original_subject}"
 
-    confirmation_body = f"""Processed your email: {original_subject}\n\nActions taken:\n{chr(10).join(actions_summary)}\n\nReasoning: {response.reasoning}\n\n---\nThis is an automated response from Envoy.\nOriginal Message-ID: {original_email['message_id']}"""
+    confirmation_body_parts = [f"Processed your email: {original_subject}"]
+    if iteration_summary:
+        confirmation_body_parts.extend(iteration_summary)
+    confirmation_body_parts.append("\nActions taken:")
+    confirmation_body_parts.append(chr(10).join(actions_summary))
+    confirmation_body_parts.append(f"\nReasoning: {response.reasoning}")
+    confirmation_body_parts.append("\n---\nThis is an automated response from Envoy.")
+    confirmation_body_parts.append(f"Original Message-ID: {original_email['message_id']}")
+
+    confirmation_body = chr(10).join(confirmation_body_parts)
     try:
         send_email(
             to=original_email['from'],
@@ -652,6 +687,7 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
         working_note = ""
         gathered_notes = []
         gathered_emails = []
+        iteration_history = []
 
         while iteration <= max_continuous_iterations:
             logger.info(f"=== Iteration {iteration}/{max_continuous_iterations} ===")
@@ -669,14 +705,28 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
             )
             logger.info(f"LLM Response: Status={response.status}, Reasoning={response.reasoning}")
 
+            # Track iteration info
+            notes_in_context = ['envoy/start', 'CONTENTS']
+            if gathered_notes:
+                notes_in_context.extend([n['key'] for n in gathered_notes])
+
+            iteration_info = {
+                'iteration': iteration,
+                'status': response.status,
+                'notes_accessed': notes_in_context,
+                'emails_in_context': len(gathered_emails)
+            }
+
             if response.status == 'complete':
                 logger.info("Status is 'complete' - executing actions...")
-                execute_actions(response, [email_msg], original_message_id=original_message_id)
+                iteration_history.append(iteration_info)
+                execute_actions(response, [email_msg], original_message_id=original_message_id, iteration_history=iteration_history)
                 logger.info("Processing complete for email.")
                 break
 
             elif response.status == 'escalate':
                 logger.error("Escalation requested - manual intervention needed.")
+                iteration_history.append(iteration_info)
                 # Optionally: send escalation email to owner here
                 break
 
@@ -688,12 +738,14 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
                     logger.info(f"Fetching {len(response.add_notes)} notes: {response.add_notes}")
                     new_notes = fetch_notes(response.add_notes)
                     gathered_notes.extend(new_notes)
+                    iteration_info['notes_requested'] = response.add_notes
 
                 # Fetch requested emails by Message-ID
                 if response.add_emails:
                     logger.info(f"Fetching {len(response.add_emails)} emails: {response.add_emails}")
                     new_emails = fetch_emails_by_id(response.add_emails)
                     gathered_emails.extend(new_emails)
+                    iteration_info['emails_fetched'].extend(response.add_emails)
 
                 # Search for emails
                 if (response.search_emails.sender or response.search_emails.subject_contains or
@@ -701,6 +753,10 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
                     logger.info(f"Searching emails: {response.search_emails}")
                     search_results = search_emails_imap(response.search_emails)
                     gathered_emails.extend(search_results)
+                    iteration_info['emails_searched'] = True
+
+                # Record this iteration
+                iteration_history.append(iteration_info)
 
                 # Update working note for next iteration
                 working_note = response.working_note
