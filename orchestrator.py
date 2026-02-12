@@ -241,6 +241,9 @@ def search_emails_imap(search: 'EmailSearch') -> List[Dict[str, Any]]:
         date_obj = datetime.fromisoformat(search.before.split('T')[0])
         imap_date = date_obj.strftime('%d-%b-%Y')
         criteria_parts.append(f'BEFORE {imap_date}')
+    if search.flags:
+        # Add flag filter (SEEN, UNSEEN, FLAGGED, ANSWERED, etc.)
+        criteria_parts.append(search.flags)
 
     if not criteria_parts:
         logger.warning("Empty search criteria - skipping search")
@@ -289,19 +292,29 @@ def call_llm(
     Returns:
         Parsed EnvoyResponse
     """
+    # Initialize defaults
+    if gathered_notes is None:
+        gathered_notes = []
+    if gathered_emails is None:
+        gathered_emails = []
+
+    # Log context summary before calling LLM
     logger.info("Calling OpenAI LLM...")
+    logger.info(f"  Context: {len(start_notes)} start note(s): {[n['key'] for n in start_notes]}")
+    logger.info(f"  Context: {len(emails)} original email(s)")
+    if gathered_notes:
+        logger.info(f"  Context: {len(gathered_notes)} gathered note(s): {[n['key'] for n in gathered_notes]}")
+    if gathered_emails:
+        logger.info(f"  Context: {len(gathered_emails)} gathered email(s)")
+    if working_note:
+        logger.info(f"  Context: Working note present ({len(working_note)} chars)")
+
     client = openai.OpenAI(api_key=api_key)
 
     # Load the fixed schema (with inlined $refs, strict-mode compatible)
     schema_path = os.path.join(os.path.dirname(__file__), 'new_envoy_response_schema.json')
     with open(schema_path, 'r') as f:
         envoy_schema = json.load(f)
-    
-    # Initialize defaults
-    if gathered_notes is None:
-        gathered_notes = []
-    if gathered_emails is None:
-        gathered_emails = []
 
     try:
         # Build messages list with separate objects
@@ -474,16 +487,19 @@ def execute_actions(
             logger.warning(f"Could not find original email with Message-ID: {original_message_id}")
 
     # Write notes
+    if response.write_notes:
+        logger.info(f"Writing {len(response.write_notes)} note(s)...")
     for note_write in response.write_notes:
         try:
             note_value = json.loads(note_write.value)
-            logger.info(f"Writing note to key: {note_write.key}")
             result = notes_client.write_doc(note_write.key, note_value)
-            logger.info(f"Write note result: {result}")
+            logger.info(f"  Wrote note: {note_write.key}")
         except Exception as e:
-            logger.exception(f"Failed to write note {note_write.key}")
+            logger.exception(f"  Failed to write note {note_write.key}")
 
     # Send emails (from LLM response)
+    if response.send_emails:
+        logger.info(f"Sending {len(response.send_emails)} email(s)...")
     for email_out in response.send_emails:
         try:
             # Convert empty string to None for in_reply_to
@@ -494,11 +510,13 @@ def execute_actions(
                 body=email_out.body,
                 in_reply_to=reply_to
             )
-            logger.info(f"Sent email to: {email_out.to}")
+            logger.info(f"  Sent email to: {email_out.to} with subject '{email_out.subject}'")
         except Exception as e:
-            logger.exception(f"Failed to send email to {email_out.to}")
+            logger.exception(f"  Failed to send email to {email_out.to}")
 
     # Move emails
+    if response.move_emails:
+        logger.info(f"Moving {len(response.move_emails)} email(s)...")
     with IMAPClient(IMAP_HOST) as client:
         client.select_folder('INBOX')
         for email_move in response.move_emails:
@@ -506,29 +524,35 @@ def execute_actions(
                 imap_id = msg_id_map[email_move.message_id]
                 try:
                     client.move_message(imap_id, email_move.folder)
-                    logger.info(f"Moved email {email_move.message_id} to {email_move.folder}")
+                    logger.info(f"  Moved email {email_move.message_id} to {email_move.folder}")
                 except imaplib.IMAP4.error as e:
                     # Move failed - try creating the folder and retrying
                     try:
-                        logger.info(f"Move failed, attempting to create folder '{email_move.folder}'...")
+                        logger.info(f"  Move failed, attempting to create folder '{email_move.folder}'...")
                         client.create_folder(email_move.folder)
-                        logger.info(f"Created folder '{email_move.folder}'")
+                        logger.info(f"  Created folder '{email_move.folder}'")
                         # Retry the move
                         client.move_message(imap_id, email_move.folder)
-                        logger.info(f"Moved email {email_move.message_id} to {email_move.folder}")
+                        logger.info(f"  Moved email {email_move.message_id} to {email_move.folder}")
                     except Exception as retry_error:
-                        logger.exception(f"Failed to create folder or move email {email_move.message_id}")
+                        logger.exception(f"  Failed to create folder or move email {email_move.message_id}")
                 except Exception as e:
-                    logger.exception(f"Failed to move email {email_move.message_id}")
+                    logger.exception(f"  Failed to move email {email_move.message_id}")
+            else:
+                logger.warning(f"  Cannot move email {email_move.message_id} - not found in available emails")
         # Delete emails
+        if response.delete_emails:
+            logger.info(f"Deleting {len(response.delete_emails)} email(s)...")
         for message_id in response.delete_emails:
             if message_id in msg_id_map:
                 imap_id = msg_id_map[message_id]
                 try:
                     client.delete_message(imap_id)
-                    logger.info(f"Deleted email {message_id}")
+                    logger.info(f"  Deleted email {message_id}")
                 except Exception as e:
-                    logger.exception(f"Failed to delete email {message_id}")
+                    logger.exception(f"  Failed to delete email {message_id}")
+            else:
+                logger.warning(f"  Cannot delete email {message_id} - not found in available emails")
         # Expunge if we deleted anything
         if response.delete_emails:
             try:
@@ -689,7 +713,7 @@ Processing will resume when this email is processed."""
 
 def main(
     api_key: Optional[str] = None,
-    max_continuous_iterations: int = 2,
+    max_continuous_iterations: int = 8,
     start_note_keys: Optional[List[str]] = None,
     folder: str = 'INBOX',
     search_criteria: str = 'UNSEEN'
@@ -699,7 +723,7 @@ def main(
 
     Args:
         api_key: OpenAI API key (defaults to OPENAI_API_KEY env var)
-        max_continuous_iterations: Maximum iterations before sending continuation email (default 2)
+        max_continuous_iterations: Maximum iterations before sending continuation email (default 8)
         start_note_keys: List of note keys to load as context (defaults to ['envoy/start'])
         folder: IMAP folder to check (default: INBOX)
         search_criteria: IMAP search criteria (default: UNSEEN)
@@ -754,7 +778,22 @@ def main(
                 gathered_emails=gathered_emails,
                 contents_note=contents_note
             )
-            logger.info(f"LLM Response: Status={response.status}, Reasoning={response.reasoning}")
+            logger.info(f"LLM Response: Status={response.status}")
+            logger.info(f"  Reasoning: {response.reasoning}")
+
+            # Log planned actions if gathering
+            if response.status == 'gathering':
+                if response.add_notes:
+                    logger.info(f"  Will request notes: {response.add_notes}")
+                if response.add_emails:
+                    logger.info(f"  Will request emails by ID: {response.add_emails}")
+                if (response.search_emails.sender or response.search_emails.subject_contains or
+                    response.search_emails.since or response.search_emails.before or
+                    response.search_emails.folder or response.search_emails.flags):
+                    search_info = f"folder '{response.search_emails.folder or 'INBOX'}'"
+                    if response.search_emails.flags:
+                        search_info += f" with flags {response.search_emails.flags}"
+                    logger.info(f"  Will search emails in {search_info}")
 
             # Track iteration info
             notes_in_context = [n['key'] for n in start_notes] + ['CONTENTS']
@@ -771,7 +810,9 @@ def main(
             if response.status == 'complete':
                 logger.info("Status is 'complete' - executing actions...")
                 iteration_history.append(iteration_info)
-                execute_actions(response, [email_msg], original_message_id=original_message_id, iteration_history=iteration_history)
+                # Pass all emails (original + gathered) so msg_id_map includes them for move/delete operations
+                all_emails = [email_msg] + gathered_emails
+                execute_actions(response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history)
                 logger.info("Processing complete for email.")
                 break
 
@@ -784,27 +825,63 @@ def main(
             elif response.status == 'gathering':
                 logger.info("Status is 'gathering' - fetching requested documents...")
 
+                # Log what LLM is requesting
+                requests_summary = []
+                if response.add_notes:
+                    requests_summary.append(f"{len(response.add_notes)} note(s)")
+                if response.add_emails:
+                    requests_summary.append(f"{len(response.add_emails)} email(s) by ID")
+                if (response.search_emails.sender or response.search_emails.subject_contains or
+                    response.search_emails.since or response.search_emails.before or response.search_emails.folder):
+                    requests_summary.append("email search")
+                logger.info(f"  LLM requested: {', '.join(requests_summary) if requests_summary else 'nothing new'}")
+
                 # Fetch requested notes
                 if response.add_notes:
-                    logger.info(f"Fetching {len(response.add_notes)} notes: {response.add_notes}")
+                    logger.info(f"  Fetching {len(response.add_notes)} note(s): {response.add_notes}")
+                    requested_count = len(response.add_notes)
                     new_notes = fetch_notes(response.add_notes)
+                    retrieved_count = len(new_notes)
                     gathered_notes.extend(new_notes)
                     iteration_info['notes_requested'] = response.add_notes
+                    if retrieved_count < requested_count:
+                        logger.warning(f"  Retrieved {retrieved_count}/{requested_count} notes (some unavailable)")
+                    else:
+                        logger.info(f"  Retrieved {retrieved_count}/{requested_count} note(s) successfully")
 
                 # Fetch requested emails by Message-ID
                 if response.add_emails:
-                    logger.info(f"Fetching {len(response.add_emails)} emails: {response.add_emails}")
+                    logger.info(f"  Fetching {len(response.add_emails)} email(s) by ID: {response.add_emails}")
+                    requested_count = len(response.add_emails)
                     new_emails = fetch_emails_by_id(response.add_emails)
+                    retrieved_count = len(new_emails)
                     gathered_emails.extend(new_emails)
-                    iteration_info['emails_fetched'].extend(response.add_emails)
+                    iteration_info['emails_fetched'] = response.add_emails
+                    if retrieved_count < requested_count:
+                        logger.warning(f"  Retrieved {retrieved_count}/{requested_count} emails (some not found)")
+                    else:
+                        logger.info(f"  Retrieved {retrieved_count}/{requested_count} email(s) successfully")
 
                 # Search for emails
                 if (response.search_emails.sender or response.search_emails.subject_contains or
-                    response.search_emails.since or response.search_emails.before):
-                    logger.info(f"Searching emails: {response.search_emails}")
+                    response.search_emails.since or response.search_emails.before or
+                    response.search_emails.folder or response.search_emails.flags):
+                    search_desc = f"folder='{response.search_emails.folder or 'INBOX'}'"
+                    if response.search_emails.flags:
+                        search_desc += f" flags={response.search_emails.flags}"
+                    if response.search_emails.sender:
+                        search_desc += f" sender='{response.search_emails.sender}'"
+                    if response.search_emails.subject_contains:
+                        search_desc += f" subject contains '{response.search_emails.subject_contains}'"
+                    if response.search_emails.since:
+                        search_desc += f" since {response.search_emails.since}"
+                    if response.search_emails.before:
+                        search_desc += f" before {response.search_emails.before}"
+                    logger.info(f"  Searching emails: {search_desc}")
                     search_results = search_emails_imap(response.search_emails)
                     gathered_emails.extend(search_results)
                     iteration_info['emails_searched'] = True
+                    logger.info(f"  Retrieved {len(search_results)} email(s) from search")
 
                 # Record this iteration
                 iteration_history.append(iteration_info)
@@ -834,8 +911,8 @@ def main(
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description='Envoy email orchestrator')
-    parser.add_argument('--max-iterations', type=int, default=2,
-                        help='Maximum continuous iterations before sending continuation email (default: 2)')
+    parser.add_argument('--max-iterations', type=int, default=8,
+                        help='Maximum continuous iterations before sending continuation email (default: 8)')
     parser.add_argument('--start-notes', type=str, default='envoy/start',
                         help='Comma-separated list of context note keys (default: envoy/start)')
     parser.add_argument('--folder', type=str, default='INBOX',

@@ -15,3 +15,12 @@ ENV/
 out.txt
 *.docx
 _*.py
+
+# Runtime logs and data
+cron.log
+*.log
+requests/
+responses/
+
+# Test/temp files
+envoy_design_spec_v2.md

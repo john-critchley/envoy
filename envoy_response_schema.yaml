@@ -52,6 +52,11 @@ $defs:
         description: Emails before this date ISO format (empty string for no filter)
         title: Before
         type: string
+      flags:
+        description: 'Filter by IMAP flags: ''SEEN'' (read), ''UNSEEN'' (unread),
+          ''FLAGGED'', ''ANSWERED'', or empty string for no flag filter'
+        title: Flags
+        type: string
       folder:
         description: IMAP folder to search (e.g. 'INBOX', 'Done', 'Archive'). Empty
           string for default folder.
@@ -75,6 +80,7 @@ $defs:
     - subject_contains
     - since
     - before
+    - flags
     title: EmailSearch
     type: object
   NoteWrite:

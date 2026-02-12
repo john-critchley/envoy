@@ -46,6 +46,7 @@ class EmailSearch(EnvoyBaseModel):
     subject_contains: str = Field(description="Filter by subject substring (empty string for no filter)")
     since: str = Field(description="Emails since this date ISO format (empty string for no filter)")
     before: str = Field(description="Emails before this date ISO format (empty string for no filter)")
+    flags: str = Field(description="Filter by IMAP flags: 'SEEN' (read), 'UNSEEN' (unread), 'FLAGGED', 'ANSWERED', or empty string for no flag filter")
 
 
 class EnvoyResponse(EnvoyBaseModel):

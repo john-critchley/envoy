@@ -4,6 +4,7 @@ inline_schema_refs.py - Automatically inline all $ref usage in a JSON Schema YAM
 """
 
 import yaml
+import json
 import copy
 import sys
 from typing import Dict, Any, Union
@@ -120,10 +121,10 @@ def main():
         print("Inlining all $ref usage...")
         inlined_schema = inline_schema_refs(schema)
         
-        # Write output YAML
+        # Write output JSON
         print(f"Writing inlined schema to {output_file}...")
         with open(output_file, 'w') as f:
-            yaml.dump(inlined_schema, f, indent=2, sort_keys=False, default_flow_style=False)
+            json.dump(inlined_schema, f, indent=2)
         
         print("Done!")
         
