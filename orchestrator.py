@@ -511,7 +511,12 @@ def execute_actions(
     # Only send if we didn't already reply to them
     if original_email and response.status == 'complete':
         # Check if we already sent an email to the original sender
-        original_sender = original_email['from']
+        # Extract email address from "Name <email>" format if needed
+        import re
+        original_sender_raw = original_email['from']
+        email_match = re.search(r'<(.+?)>', original_sender_raw)
+        original_sender = email_match.group(1) if email_match else original_sender_raw
+
         already_replied = any(email.to == original_sender for email in response.send_emails)
 
         if not already_replied:
