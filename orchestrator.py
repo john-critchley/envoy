@@ -116,6 +116,22 @@ def load_start_note() -> Dict[str, Any]:
     return doc
 
 
+def load_contents_note() -> Dict[str, Any]:
+    """
+    Load the CONTENTS note that provides an index of all available notes.
+
+    Returns:
+        CONTENTS note document
+    """
+    logger.info("Loading CONTENTS note")
+    doc = notes_client.read_doc('CONTENTS')
+    if isinstance(doc, str):  # Error message
+        logger.warning(f"Failed to load CONTENTS note: {doc}")
+        return None
+    logger.info("Loaded CONTENTS note")
+    return doc
+
+
 def fetch_notes(note_keys: List[str]) -> List[Dict[str, Any]]:
     """
     Fetch multiple notes from the notes store.
@@ -225,7 +241,8 @@ def call_llm(
     iteration: int = 1,
     working_note: str = "",
     gathered_notes: Optional[List[Dict[str, Any]]] = None,
-    gathered_emails: Optional[List[Dict[str, Any]]] = None
+    gathered_emails: Optional[List[Dict[str, Any]]] = None,
+    contents_note: Optional[Dict[str, Any]] = None
 ) -> EnvoyResponse:
     """
     Call OpenAI with structured output using separate messages.
@@ -238,6 +255,7 @@ def call_llm(
         working_note: Working note from previous iteration
         gathered_notes: Additional notes fetched during iteration
         gathered_emails: Additional emails fetched during iteration
+        contents_note: CONTENTS note for note discovery
 
     Returns:
         Parsed EnvoyResponse
@@ -275,6 +293,13 @@ def call_llm(
             "role": "user",
             "content": f"=== INITIAL CONTEXT ===\n{json.dumps(start_note, indent=2)}"
         })
+
+        # CONTENTS note for note discovery
+        if contents_note:
+            messages.append({
+                "role": "user",
+                "content": f"=== NOTES INDEX (CONTENTS) ===\n{json.dumps(contents_note, indent=2)}"
+            })
 
         # Iteration info
         messages.append({
@@ -603,6 +628,7 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
     
     logger.info("=== Envoy Orchestrator ===")
     start_note = load_start_note()
+    contents_note = load_contents_note()
     emails = fetch_unread_emails()
     logger.info(f"Found {len(emails)} unread email(s)")
     if not emails:
@@ -631,7 +657,8 @@ def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
                 iteration=iteration,
                 working_note=working_note,
                 gathered_notes=gathered_notes,
-                gathered_emails=gathered_emails
+                gathered_emails=gathered_emails,
+                contents_note=contents_note
             )
             logger.info(f"LLM Response: Status={response.status}, Reasoning={response.reasoning}")
 
