@@ -103,7 +103,7 @@ def fetch_unread_emails() -> List[Dict[str, Any]]:
 def load_start_note() -> Dict[str, Any]:
     """
     Load the start note that provides initial context.
-    
+
     Returns:
         Start note document
     """
@@ -115,7 +115,118 @@ def load_start_note() -> Dict[str, Any]:
     logger.info(f"Loaded start note: {doc.get('title', '<no title>')}")
     return doc
 
-def call_llm(emails: List[Dict[str, Any]], start_note: Dict[str, Any], api_key: str) -> EnvoyResponse:
+
+def fetch_notes(note_keys: List[str]) -> List[Dict[str, Any]]:
+    """
+    Fetch multiple notes from the notes store.
+
+    Args:
+        note_keys: List of note keys to fetch
+
+    Returns:
+        List of note documents
+    """
+    notes = []
+    for key in note_keys:
+        logger.info(f"Fetching note: {key}")
+        doc = notes_client.read_doc(key)
+        if isinstance(doc, str):  # Error message
+            logger.warning(f"Failed to fetch note '{key}': {doc}")
+            continue
+        notes.append({'key': key, 'doc': doc})
+    logger.info(f"Fetched {len(notes)} notes")
+    return notes
+
+
+def fetch_emails_by_id(message_ids: List[str]) -> List[Dict[str, Any]]:
+    """
+    Fetch emails by their Message-ID from IMAP.
+
+    Args:
+        message_ids: List of Message-IDs to fetch
+
+    Returns:
+        List of parsed email dictionaries
+    """
+    emails = []
+    with IMAPClient(IMAP_HOST) as client:
+        client.select_folder('INBOX')
+        for msg_id in message_ids:
+            logger.info(f"Searching for Message-ID: {msg_id}")
+            # Search for the message by Message-ID header
+            search_criteria = f'HEADER Message-ID "{msg_id}"'
+            imap_ids = client.search(search_criteria)
+            if not imap_ids:
+                logger.warning(f"Email with Message-ID {msg_id} not found")
+                continue
+            # Fetch the first match (should be unique)
+            raw_data = client.fetch(imap_ids[0])
+            parsed = parse_email_message(raw_data)
+            parsed['imap_id'] = imap_ids[0]
+            emails.append(parsed)
+    logger.info(f"Fetched {len(emails)} emails by ID")
+    return emails
+
+
+def search_emails_imap(search: 'EmailSearch') -> List[Dict[str, Any]]:
+    """
+    Search for emails using IMAP search criteria.
+
+    Args:
+        search: EmailSearch object with filter criteria
+
+    Returns:
+        List of parsed email dictionaries
+    """
+    emails = []
+    # Build IMAP search criteria
+    criteria_parts = []
+    if search.sender:
+        criteria_parts.append(f'FROM "{search.sender}"')
+    if search.subject_contains:
+        criteria_parts.append(f'SUBJECT "{search.subject_contains}"')
+    if search.since:
+        # Convert ISO date to IMAP date format (DD-Mon-YYYY)
+        from datetime import datetime
+        date_obj = datetime.fromisoformat(search.since.split('T')[0])
+        imap_date = date_obj.strftime('%d-%b-%Y')
+        criteria_parts.append(f'SINCE {imap_date}')
+    if search.before:
+        from datetime import datetime
+        date_obj = datetime.fromisoformat(search.before.split('T')[0])
+        imap_date = date_obj.strftime('%d-%b-%Y')
+        criteria_parts.append(f'BEFORE {imap_date}')
+
+    if not criteria_parts:
+        logger.warning("Empty search criteria - skipping search")
+        return emails
+
+    search_criteria = ' '.join(criteria_parts)
+    logger.info(f"Searching emails with criteria: {search_criteria}")
+
+    with IMAPClient(IMAP_HOST) as client:
+        client.select_folder('INBOX')
+        imap_ids = client.search(search_criteria)
+        logger.info(f"Found {len(imap_ids)} matching emails")
+        # Limit to 20 results to avoid overwhelming context
+        for imap_id in imap_ids[:20]:
+            raw_data = client.fetch(imap_id)
+            parsed = parse_email_message(raw_data)
+            parsed['imap_id'] = imap_id
+            emails.append(parsed)
+    logger.info(f"Fetched {len(emails)} emails from search")
+    return emails
+
+
+def call_llm(
+    emails: List[Dict[str, Any]],
+    start_note: Dict[str, Any],
+    api_key: str,
+    iteration: int = 1,
+    working_note: str = "",
+    gathered_notes: Optional[List[Dict[str, Any]]] = None,
+    gathered_emails: Optional[List[Dict[str, Any]]] = None
+) -> EnvoyResponse:
     """
     Call OpenAI with structured output using separate messages.
 
@@ -123,6 +234,10 @@ def call_llm(emails: List[Dict[str, Any]], start_note: Dict[str, Any], api_key: 
         emails: List of parsed email messages
         start_note: The start note document
         api_key: OpenAI API key
+        iteration: Current iteration number
+        working_note: Working note from previous iteration
+        gathered_notes: Additional notes fetched during iteration
+        gathered_emails: Additional emails fetched during iteration
 
     Returns:
         Parsed EnvoyResponse
@@ -135,10 +250,16 @@ def call_llm(emails: List[Dict[str, Any]], start_note: Dict[str, Any], api_key: 
     with open(schema_path, 'r') as f:
         envoy_schema = json.load(f)
     
+    # Initialize defaults
+    if gathered_notes is None:
+        gathered_notes = []
+    if gathered_emails is None:
+        gathered_emails = []
+
     try:
         # Build messages list with separate objects
         messages = []
-        
+
         # System message
         messages.append({
             "role": "system",
@@ -148,13 +269,37 @@ def call_llm(emails: List[Dict[str, Any]], start_note: Dict[str, Any], api_key: 
                 "Return structured responses using the EnvoyResponse schema."
             )
         })
-        
+
         # Start note as separate message
         messages.append({
             "role": "user",
             "content": f"=== INITIAL CONTEXT ===\n{json.dumps(start_note, indent=2)}"
         })
-        
+
+        # Iteration info
+        messages.append({
+            "role": "user",
+            "content": f"=== ITERATION {iteration} ===\nThis is iteration {iteration} of processing. Aim to complete within 5 iterations total."
+        })
+
+        # Working note from previous iteration (if any)
+        if working_note:
+            messages.append({
+                "role": "user",
+                "content": f"=== WORKING NOTE (from previous iteration) ===\n{working_note}"
+            })
+
+        # Gathered notes (if any)
+        if gathered_notes:
+            notes_content = "=== GATHERED NOTES ===\n"
+            for note_data in gathered_notes:
+                notes_content += f"\n--- Note: {note_data['key']} ---\n"
+                notes_content += json.dumps(note_data['doc'], indent=2) + "\n"
+            messages.append({
+                "role": "user",
+                "content": notes_content
+            })
+
         # Each email as separate message
         for i, email_msg in enumerate(emails, 1):
             email_content = f"""--- Email {i} ---
@@ -163,20 +308,40 @@ To: {email_msg['to']}
 Subject: {email_msg['subject']}
 Date: {email_msg['date']}
 Message-ID: {email_msg['message_id']}"""
-            
+
             if email_msg['in_reply_to']:
                 email_content += f"\nIn-Reply-To: {email_msg['in_reply_to']}"
-            
+
             email_content += f"\n\nBody:\n{email_msg['body']}"
-            
+
             messages.append({
                 "role": "user",
                 "content": email_content
             })
-        
+
+        # Gathered emails from iteration (if any)
+        if gathered_emails:
+            for i, email_msg in enumerate(gathered_emails, len(emails) + 1):
+                email_content = f"""--- Gathered Email {i} ---
+From: {email_msg['from']}
+To: {email_msg['to']}
+Subject: {email_msg['subject']}
+Date: {email_msg['date']}
+Message-ID: {email_msg['message_id']}"""
+
+                if email_msg['in_reply_to']:
+                    email_content += f"\nIn-Reply-To: {email_msg['in_reply_to']}"
+
+                email_content += f"\n\nBody:\n{email_msg['body']}"
+
+                messages.append({
+                    "role": "user",
+                    "content": email_content
+                })
+
         # Final instruction message
         messages.append({
-            "role": "user", 
+            "role": "user",
             "content": "Process these emails and provide structured response with your analysis and any actions to take."
         })
         
@@ -362,12 +527,71 @@ def send_confirmation_reply(response: EnvoyResponse, original_email: Dict[str, A
         logger.exception(f"Failed to send confirmation reply to {original_email['from']}")
 
 
-def main(api_key: Optional[str] = None):
+def send_continuation_email(
+    original_email: Dict[str, Any],
+    iteration: int,
+    working_note: str,
+    gathered_notes: List[Dict[str, Any]],
+    gathered_emails: List[Dict[str, Any]]
+):
+    """
+    Send a continuation email to resume processing later.
+
+    Args:
+        original_email: The original email being processed
+        iteration: Current iteration number
+        working_note: Working note state
+        gathered_notes: Notes gathered so far
+        gathered_emails: Emails gathered so far
+    """
+    # Extract note keys and email Message-IDs
+    note_keys = [n['key'] for n in gathered_notes]
+    email_ids = [e['message_id'] for e in gathered_emails]
+
+    continuation_data = {
+        'type': 'continuation',
+        'original_message_id': original_email['message_id'],
+        'iteration': iteration,
+        'working_note': working_note,
+        'gathered_note_keys': note_keys,
+        'gathered_email_ids': email_ids
+    }
+
+    subject = f"Re: {original_email.get('subject', '(no subject)')}"
+    if not subject.startswith('Re: '):
+        subject = f"Re: {subject}"
+
+    body = f"""Continuation email for processing.
+
+Original email: {original_email['message_id']}
+Iteration: {iteration}
+
+Continuation data (JSON):
+{json.dumps(continuation_data, indent=2)}
+
+---
+This is an automated continuation email from Envoy.
+Processing will resume when this email is processed."""
+
+    try:
+        send_email(
+            to='envoy@critchley.biz',
+            subject=subject,
+            body=body,
+            in_reply_to=original_email['message_id']
+        )
+        logger.info(f"Sent continuation email for {original_email['message_id']}")
+    except Exception as e:
+        logger.exception(f"Failed to send continuation email")
+
+
+def main(api_key: Optional[str] = None, max_continuous_iterations: int = 2):
     """
     Main orchestrator entry point.
-    
+
     Args:
         api_key: OpenAI API key (defaults to OPENAI_API_KEY env var)
+        max_continuous_iterations: Maximum iterations before sending continuation email (default 2)
     """
     # Get API key
     if api_key is None:
@@ -389,24 +613,92 @@ def main(api_key: Optional[str] = None):
     for email_msg in emails:
         original_message_id = email_msg['message_id']
         logger.info(f"Processing email Message-ID: {original_message_id}")
-        
-        # Call LLM with separate message objects (not concatenated string)
-        response = call_llm([email_msg], start_note, api_key)
-        logger.info(f"LLM Response: Status={response.status}, Reasoning={response.reasoning}")
-        
-        if response.status == 'complete':
-            logger.info("Executing actions...")
-            execute_actions(response, [email_msg], original_message_id=original_message_id)
-            logger.info("Processing complete for email.")
-        elif response.status == 'escalate':
-            logger.error("Escalation requested - manual intervention needed.")
-            # Optionally: send escalation email to owner here
-        else:
-            logger.warning(f"Unexpected status: {response.status}")
+
+        # Iteration loop
+        iteration = 1
+        working_note = ""
+        gathered_notes = []
+        gathered_emails = []
+
+        while iteration <= max_continuous_iterations:
+            logger.info(f"=== Iteration {iteration}/{max_continuous_iterations} ===")
+
+            # Call LLM with current context
+            response = call_llm(
+                [email_msg],
+                start_note,
+                api_key,
+                iteration=iteration,
+                working_note=working_note,
+                gathered_notes=gathered_notes,
+                gathered_emails=gathered_emails
+            )
+            logger.info(f"LLM Response: Status={response.status}, Reasoning={response.reasoning}")
+
+            if response.status == 'complete':
+                logger.info("Status is 'complete' - executing actions...")
+                execute_actions(response, [email_msg], original_message_id=original_message_id)
+                logger.info("Processing complete for email.")
+                break
+
+            elif response.status == 'escalate':
+                logger.error("Escalation requested - manual intervention needed.")
+                # Optionally: send escalation email to owner here
+                break
+
+            elif response.status == 'gathering':
+                logger.info("Status is 'gathering' - fetching requested documents...")
+
+                # Fetch requested notes
+                if response.add_notes:
+                    logger.info(f"Fetching {len(response.add_notes)} notes: {response.add_notes}")
+                    new_notes = fetch_notes(response.add_notes)
+                    gathered_notes.extend(new_notes)
+
+                # Fetch requested emails by Message-ID
+                if response.add_emails:
+                    logger.info(f"Fetching {len(response.add_emails)} emails: {response.add_emails}")
+                    new_emails = fetch_emails_by_id(response.add_emails)
+                    gathered_emails.extend(new_emails)
+
+                # Search for emails
+                if (response.search_emails.sender or response.search_emails.subject_contains or
+                    response.search_emails.since or response.search_emails.before):
+                    logger.info(f"Searching emails: {response.search_emails}")
+                    search_results = search_emails_imap(response.search_emails)
+                    gathered_emails.extend(search_results)
+
+                # Update working note for next iteration
+                working_note = response.working_note
+
+                # Check if we've hit the continuous iteration limit
+                if iteration >= max_continuous_iterations:
+                    logger.warning(f"Hit max continuous iterations ({max_continuous_iterations}) - sending continuation email")
+                    send_continuation_email(
+                        original_email=email_msg,
+                        iteration=iteration,
+                        working_note=working_note,
+                        gathered_notes=gathered_notes,
+                        gathered_emails=gathered_emails
+                    )
+                    break
+
+                # Continue to next iteration
+                iteration += 1
+
+            else:
+                logger.warning(f"Unexpected status: {response.status}")
+                break
 
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Envoy email orchestrator')
+    parser.add_argument('--max-iterations', type=int, default=2,
+                        help='Maximum continuous iterations before sending continuation email (default: 2)')
+    args = parser.parse_args()
+
     try:
-        main()
+        main(max_continuous_iterations=args.max_iterations)
     except Exception as e:
         logger.exception("Fatal error in main")  # PROGRAMMING_RULES: always log stack trace
         print(f"Error: {e}", file=sys.stderr)
