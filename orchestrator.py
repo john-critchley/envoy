@@ -205,7 +205,7 @@ Message-ID: {email_msg['message_id']}"""
 def send_email(to: str, subject: str, body: str, in_reply_to: Optional[str] = None):
     """
     Send an email using the mail command.
-    
+
     Args:
         to: Recipient email address
         subject: Email subject
@@ -214,6 +214,10 @@ def send_email(to: str, subject: str, body: str, in_reply_to: Optional[str] = No
     """
     # Build mail command
     cmd = ['mail', '-s', subject]
+    # Set sender to envoy@critchley.biz
+    cmd.extend(['-r', 'envoy@critchley.biz'])
+    # Add From header for display
+    cmd.extend(['-a', 'From: Envoy <envoy@critchley.biz>'])
     # Add In-Reply-To header if provided
     if in_reply_to:
         cmd.extend(['-a', f'In-Reply-To: {in_reply_to}'])
