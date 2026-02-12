@@ -41,6 +41,7 @@ class EmailMove(EnvoyBaseModel):
 
 class EmailSearch(EnvoyBaseModel):
     """Search criteria for finding emails via IMAP."""
+    folder: str = Field(description="IMAP folder to search (e.g. 'INBOX', 'Done', 'Archive'). Empty string for default folder.")
     sender: str = Field(description="Filter by sender address (empty string for no filter)")
     subject_contains: str = Field(description="Filter by subject substring (empty string for no filter)")
     since: str = Field(description="Emails since this date ISO format (empty string for no filter)")

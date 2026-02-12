@@ -52,6 +52,11 @@ $defs:
         description: Emails before this date ISO format (empty string for no filter)
         title: Before
         type: string
+      folder:
+        description: IMAP folder to search (e.g. 'INBOX', 'Done', 'Archive'). Empty
+          string for default folder.
+        title: Folder
+        type: string
       sender:
         description: Filter by sender address (empty string for no filter)
         title: Sender
@@ -65,6 +70,7 @@ $defs:
         title: Subject Contains
         type: string
     required:
+    - folder
     - sender
     - subject_contains
     - since

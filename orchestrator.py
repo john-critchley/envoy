@@ -221,6 +221,9 @@ def search_emails_imap(search: 'EmailSearch') -> List[Dict[str, Any]]:
         List of parsed email dictionaries
     """
     emails = []
+    # Determine folder to search
+    folder = search.folder if search.folder else 'INBOX'
+
     # Build IMAP search criteria
     criteria_parts = []
     if search.sender:
@@ -244,19 +247,19 @@ def search_emails_imap(search: 'EmailSearch') -> List[Dict[str, Any]]:
         return emails
 
     search_criteria = ' '.join(criteria_parts)
-    logger.info(f"Searching emails with criteria: {search_criteria}")
+    logger.info(f"Searching folder '{folder}' with criteria: {search_criteria}")
 
     with IMAPClient(IMAP_HOST) as client:
-        client.select_folder('INBOX')
+        client.select_folder(folder)
         imap_ids = client.search(search_criteria)
-        logger.info(f"Found {len(imap_ids)} matching emails")
+        logger.info(f"Found {len(imap_ids)} matching emails in {folder}")
         # Limit to 20 results to avoid overwhelming context
         for imap_id in imap_ids[:20]:
             raw_data = client.fetch(imap_id)
             parsed = parse_email_message(raw_data)
             parsed['imap_id'] = imap_id
             emails.append(parsed)
-    logger.info(f"Fetched {len(emails)} emails from search")
+    logger.info(f"Fetched {len(emails)} emails from {folder}")
     return emails
 
 
