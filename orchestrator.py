@@ -502,8 +502,15 @@ def execute_actions(response: EnvoyResponse, emails: List[Dict[str, Any]], origi
                 logger.exception("Failed to expunge")
 
     # Send confirmation reply to original sender if appropriate
+    # Only send if we didn't already reply to them
     if original_email and response.status == 'complete':
-        send_confirmation_reply(response, original_email)
+        # Check if we already sent an email to the original sender
+        original_sender = original_email['from']
+        already_replied = any(email.to == original_sender for email in response.send_emails)
+
+        if not already_replied:
+            # No reply was sent, so send confirmation/audit email
+            send_confirmation_reply(response, original_email)
 
 
 # Clean re-add of send_confirmation_reply to remove any hidden/invalid characters
