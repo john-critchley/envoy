@@ -1,0 +1,179 @@
+$defs:
+  EmailMove:
+    additionalProperties: false
+    description: Move an email to a different IMAP folder.
+    properties:
+      folder:
+        description: Destination IMAP folder, e.g. 'Archive'
+        title: Folder
+        type: string
+      message_id:
+        description: Message-ID of the email to move
+        title: Message Id
+        type: string
+    required:
+    - message_id
+    - folder
+    title: EmailMove
+    type: object
+  EmailOut:
+    additionalProperties: false
+    description: An outgoing email.
+    properties:
+      body:
+        description: Email body text
+        title: Body
+        type: string
+      in_reply_to:
+        description: Message-ID of the email this replies to, for threading (empty
+          string if not a reply)
+        title: In Reply To
+        type: string
+      subject:
+        description: Email subject line
+        title: Subject
+        type: string
+      to:
+        description: Recipient email address
+        title: To
+        type: string
+    required:
+    - to
+    - subject
+    - body
+    - in_reply_to
+    title: EmailOut
+    type: object
+  EmailSearch:
+    additionalProperties: false
+    description: Search criteria for finding emails via IMAP.
+    properties:
+      before:
+        description: Emails before this date ISO format (empty string for no filter)
+        title: Before
+        type: string
+      sender:
+        description: Filter by sender address (empty string for no filter)
+        title: Sender
+        type: string
+      since:
+        description: Emails since this date ISO format (empty string for no filter)
+        title: Since
+        type: string
+      subject_contains:
+        description: Filter by subject substring (empty string for no filter)
+        title: Subject Contains
+        type: string
+    required:
+    - sender
+    - subject_contains
+    - since
+    - before
+    title: EmailSearch
+    type: object
+  NoteWrite:
+    additionalProperties: false
+    description: A write operation to the notes store.
+    properties:
+      key:
+        description: Key in the notes store, e.g. 'projects/envoy/status'
+        title: Key
+        type: string
+      value:
+        description: JSON string to store at this key (will be parsed as JSON)
+        title: Value
+        type: string
+    required:
+    - key
+    - value
+    title: NoteWrite
+    type: object
+additionalProperties: false
+description: 'Unified response contract for all Envoy LLM calls.
+
+  All fields are required - use empty values for unused fields.'
+properties:
+  add_emails:
+    description: Message-IDs to fetch and add to the document set for the next call
+      (empty array if none)
+    items:
+      type: string
+    title: Add Emails
+    type: array
+  add_notes:
+    description: Note keys to fetch and add to the document set for the next call
+      (empty array if none)
+    items:
+      type: string
+    title: Add Notes
+    type: array
+  delete_emails:
+    description: Message-IDs of emails to delete (empty array if none)
+    items:
+      type: string
+    title: Delete Emails
+    type: array
+  drop:
+    description: Keys or Message-IDs to remove from the document set (empty array
+      if none)
+    items:
+      type: string
+    title: Drop
+    type: array
+  move_emails:
+    description: Emails to move between IMAP folders (empty array if none)
+    items:
+      $ref: '#/$defs/EmailMove'
+    title: Move Emails
+    type: array
+  next_model:
+    description: 'Model tier for the next iteration: ''nano'', ''mini'', or ''full''.
+      Only relevant when status is ''gathering''.'
+    title: Next Model
+    type: string
+  reasoning:
+    description: Brief explanation of what was decided and why. Included in the confirmation
+      email and logged.
+    title: Reasoning
+    type: string
+  search_emails:
+    $ref: '#/$defs/EmailSearch'
+    description: Search criteria to find emails (use empty strings for no search)
+  send_emails:
+    description: Emails to send (empty array if none)
+    items:
+      $ref: '#/$defs/EmailOut'
+    title: Send Emails
+    type: array
+  status:
+    description: 'Current state: ''gathering'' = need more documents before deciding,
+      ''complete'' = done, execute actions and send confirmation, ''escalate'' = cannot
+      handle this, flag to owner'
+    title: Status
+    type: string
+  working_note:
+    description: Summary of current understanding and intent. Carried forward between
+      iterations as orientation context. Empty string if not needed.
+    title: Working Note
+    type: string
+  write_notes:
+    description: Notes to write to the store (empty array if none)
+    items:
+      $ref: '#/$defs/NoteWrite'
+    title: Write Notes
+    type: array
+required:
+- status
+- add_notes
+- add_emails
+- search_emails
+- drop
+- write_notes
+- send_emails
+- move_emails
+- delete_emails
+- working_note
+- next_model
+- reasoning
+title: EnvoyResponse
+type: object

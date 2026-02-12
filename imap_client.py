@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""
+IMAP client interface for Envoy email agent.
+
+Provides simple, reliable IMAP operations using standard library imaplib.
+Credentials are read from ~/.netrc using the netrc module.
+"""
+
+import imaplib
+import netrc
+from typing import Optional, List, Tuple
+
+
+class IMAPClient:
+    """
+    Simple IMAP client interface.
+    
+    Uses .netrc for credentials. Add an entry like:
+        machine imap.example.com
+        login user@example.com
+        password yourpassword
+    """
+    
+    def __init__(self, host: str, use_ssl: bool = True):
+        """
+        Initialize IMAP client.
+        
+        Args:
+            host: IMAP server hostname
+            use_ssl: Whether to use SSL/TLS (default True)
+        """
+        self.host = host
+        self.use_ssl = use_ssl
+        self.connection: Optional[imaplib.IMAP4_SSL] = None
+        self._login_from_netrc()
+    
+    def _login_from_netrc(self):
+        """
+        Read credentials from ~/.netrc and establish connection.
+        
+        Raises:
+            netrc.NetrcParseError: If .netrc is malformed
+            FileNotFoundError: If .netrc doesn't exist
+            KeyError: If host not found in .netrc
+            imaplib.IMAP4.error: If connection or login fails
+        """
+        nrc = netrc.netrc()
+        auth = nrc.authenticators(self.host)
+        
+        if not auth:
+            raise KeyError(f"No credentials found in .netrc for {self.host}")
+        
+        login, account, password = auth
+        
+        # Establish connection
+        if self.use_ssl:
+            self.connection = imaplib.IMAP4_SSL(self.host)
+        else:
+            self.connection = imaplib.IMAP4(self.host)
+        
+        # Login
+        self.connection.login(login, password)
+    
+    def list_folders(self) -> List[str]:
+        """
+        List all folders in the mailbox.
+        
+        Returns:
+            List of folder names
+        """
+        status, folders = self.connection.list()
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to list folders: {status}")
+        
+        # Parse folder names from IMAP LIST response
+        folder_names = []
+        for folder in folders:
+            # IMAP LIST returns: (flags) "delimiter" "name"
+            parts = folder.decode('utf-8').split('"')
+            if len(parts) >= 3:
+                folder_names.append(parts[-2])
+        
+        return folder_names
+    
+    def select_folder(self, folder: str = 'INBOX') -> Tuple[str, int]:
+        """
+        Select a folder for operations.
+        
+        Args:
+            folder: Folder name (default 'INBOX')
+        
+        Returns:
+            Tuple of (status, message_count)
+        """
+        status, data = self.connection.select(folder)
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to select folder {folder}: {status}")
+        
+        message_count = int(data[0])
+        return status, message_count
+    
+    def search(self, criteria: str = 'ALL') -> List[bytes]:
+        """
+        Search for messages in the selected folder.
+        
+        Args:
+            criteria: IMAP search criteria (default 'ALL')
+                     Examples: 'UNSEEN', 'FROM "sender@example.com"', 'SUBJECT "topic"'
+        
+        Returns:
+            List of message IDs (as bytes)
+        """
+        status, data = self.connection.search(None, criteria)
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Search failed: {status}")
+        
+        # data[0] is a space-separated list of message IDs
+        message_ids = data[0].split()
+        return message_ids
+    
+    def fetch(self, message_id: bytes, parts: str = '(RFC822)') -> bytes:
+        """
+        Fetch a message by ID.
+        
+        Args:
+            message_id: Message ID from search()
+            parts: What to fetch (default '(RFC822)' for full message)
+                   Examples: '(BODY[HEADER])', '(FLAGS)', '(BODY[TEXT])'
+        
+        Returns:
+            Message data as bytes
+        """
+        status, data = self.connection.fetch(message_id, parts)
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Fetch failed: {status}")
+        
+        return data[0][1]
+    
+    def create_folder(self, folder_name: str):
+        """
+        Create a new folder.
+
+        Args:
+            folder_name: Name of the folder to create
+        """
+        status, _ = self.connection.create(folder_name)
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to create folder {folder_name}")
+
+    def move_message(self, message_id: bytes, destination_folder: str):
+        """
+        Move a message to another folder.
+
+        Args:
+            message_id: Message ID from search()
+            destination_folder: Target folder name
+        """
+        # Copy to destination
+        status, _ = self.connection.copy(message_id, destination_folder)
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to copy message to {destination_folder}")
+
+        # Mark as deleted in current folder
+        status, _ = self.connection.store(message_id, '+FLAGS', '\\Deleted')
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to mark message as deleted")
+    
+    def delete_message(self, message_id: bytes):
+        """
+        Mark a message for deletion.
+        
+        Note: Message is only marked, not actually deleted until expunge() is called.
+        
+        Args:
+            message_id: Message ID from search()
+        """
+        status, _ = self.connection.store(message_id, '+FLAGS', '\\Deleted')
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to mark message as deleted")
+    
+    def expunge(self):
+        """
+        Permanently delete all messages marked with \\Deleted flag.
+        """
+        status, _ = self.connection.expunge()
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Expunge failed: {status}")
+    
+    def close(self):
+        """
+        Close the selected folder and logout.
+        """
+        if self.connection:
+            try:
+                self.connection.close()
+            except:
+                pass  # May already be closed
+            
+            try:
+                self.connection.logout()
+            except:
+                pass  # May already be logged out
+            
+            self.connection = None
+    
+    def __enter__(self):
+        """Context manager entry."""
+        return self
+    
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Context manager exit - ensure cleanup."""
+        self.close()
+        return False
+
+
+def main(host: str = 'localhost', folder: str = 'INBOX'):
+    """
+    Test IMAP connection and list messages.
+    
+    Args:
+        host: IMAP server hostname
+        folder: Folder to examine (default 'INBOX')
+    """
+    with IMAPClient(host) as client:
+        print(f"Connected to {host}")
+        
+        folders = client.list_folders()
+        print(f"\nAvailable folders: {folders}")
+        
+        status, count = client.select_folder(folder)
+        print(f"\nSelected {folder}: {count} messages")
+        
+        if count > 0:
+            message_ids = client.search('ALL')
+            print(f"Found {len(message_ids)} messages")
+            
+            # Show first message as example
+            if message_ids:
+                msg_data = client.fetch(message_ids[0])
+                print(f"\nFirst message preview (first 500 bytes):")
+                print(msg_data[:500].decode('utf-8', errors='ignore'))
+
+
+if __name__ == '__main__':
+    import sys
+    
+    try:
+        if len(sys.argv) > 1:
+            main(host=sys.argv[1], folder=sys.argv[2] if len(sys.argv) > 2 else 'INBOX')
+        else:
+            print("Usage: imap_client.py <host> [folder]")
+            print("\nCredentials must be in ~/.netrc:")
+            print("  machine <host>")
+            print("  login <username>")
+            print("  password <password>")
+            sys.exit(1)
+    except KeyError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        print("Add credentials to ~/.netrc for the IMAP host", file=sys.stderr)
+        sys.exit(1)
+    except (netrc.NetrcParseError, FileNotFoundError) as e:
+        print(f"Error reading .netrc: {e}", file=sys.stderr)
+        sys.exit(1)
+    except imaplib.IMAP4.error as e:
+        print(f"IMAP error: {e}", file=sys.stderr)
+        sys.exit(1)
+    except Exception as e:
+        # Unexpected errors: let Python show full traceback
+        raise
