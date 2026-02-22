@@ -660,7 +660,8 @@ def execute_actions(
     response: EnvoyResponse,
     emails: List[Dict[str, Any]],
     original_message_id: str = None,
-    iteration_history: Optional[List[Dict[str, Any]]] = None
+    iteration_history: Optional[List[Dict[str, Any]]] = None,
+    prior_sent_to: Optional[set] = None,
 ):
     """
     Execute the actions returned by the LLM.
@@ -741,7 +742,7 @@ def execute_actions(
         already_replied = any(
             map_email_address(email.to) == original_sender
             for email in response.send_emails
-        )
+        ) or (prior_sent_to is not None and original_sender in prior_sent_to)
 
         if not already_replied:
             # No reply was sent, so send confirmation/audit email
@@ -836,12 +837,14 @@ def dispatch_immediate_actions(
     client: IMAPClient,
     response: EnvoyResponse,
     gather_results: List[str],
+    sent_to_addresses: Optional[set] = None,
 ) -> None:
     """
     Dispatch actions that execute on EVERY phase immediately:
     write_notes, delete_notes, send_emails.
 
     Called on every iteration regardless of status.
+    sent_to_addresses: if provided, accumulates addresses we sent email to.
     """
     # Write notes
     if response.write_notes:
@@ -882,6 +885,8 @@ def dispatch_immediate_actions(
                 )
                 logger.info(f"  Sent email to: {email_out.to} subject='{email_out.subject}'")
                 gather_results.append(f"send_email(to='{email_out.to}', subject='{email_out.subject}'): OK")
+                if sent_to_addresses is not None:
+                    sent_to_addresses.add(map_email_address(email_out.to))
             except Exception as e:
                 logger.exception(f"  Failed to send email to {email_out.to}")
                 gather_results.append(f"send_email(to='{email_out.to}'): FAILED - {e}")
@@ -1120,6 +1125,7 @@ def main(
                 iteration_history = []
                 gather_results = []
                 search_results = []
+                sent_to_addresses: set = set()
                 bundle_key = continuation.get('bundle_key', '')
                 current_phase = continuation.get('current_phase', 'gathering')
             else:
@@ -1135,6 +1141,7 @@ def main(
                 failed_fetches = {}  # id -> attempt count
                 gather_results = []
                 search_results = []
+                sent_to_addresses: set = set()
 
             next_model_hint = DEFAULT_GATHER_MODEL  # First iteration: assume gathering
             current_phase = 'triage'               # Default first phase
@@ -1248,14 +1255,14 @@ def main(
 
                 # --- Dispatch immediate actions (every phase) ---
                 gather_results = []
-                dispatch_immediate_actions(client, response, gather_results)
+                dispatch_immediate_actions(client, response, gather_results, sent_to_addresses=sent_to_addresses)
 
                 # --- Terminal phases ---
                 if response.status == 'complete':
                     logger.info("Status is 'complete' - executing terminal actions...")
                     iteration_history.append(iteration_info)
                     all_emails = [email_msg] + gathered_emails
-                    execute_actions(client, response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history)
+                    execute_actions(client, response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history, prior_sent_to=sent_to_addresses)
                     logger.info("Processing complete for email.")
                     break
 
