@@ -33,7 +33,10 @@ sys.path.insert(0, '/home/john/py/gdata-server')
 import notes_client
 
 from imap_client import IMAPClient
-from envoy_schema import EnvoyResponse, EmailFetch
+from envoy_schema import (
+    EnvoyResponse, EmailFetch,
+    NON_TERMINAL_PHASES, TERMINAL_PHASES, WAITING_PHASE,
+)
 from webdav_deliver import WebDAVDelivery
 import openai
 
@@ -396,6 +399,9 @@ def call_llm(
     model: str = 'gpt-5.2-chat-latest',
     max_continuous_iterations: int = 8,
     total_iteration_count: int = 1,
+    state_note: Optional[Dict[str, Any]] = None,
+    bundle_notes: Optional[List[Dict[str, Any]]] = None,
+    current_phase: str = 'triage',
 ) -> EnvoyResponse:
     """
     Call OpenAI with structured output using separate messages.
@@ -411,6 +417,9 @@ def call_llm(
         contents_note: CONTENTS note for note discovery
         folder_list: Available IMAP folders (included in context)
         gather_results: Results from previous iteration's gathering actions
+        state_note: Instruction note for the current phase (envoy/states/{phase})
+        bundle_notes: Auto-loaded notes from the thread's context bundle
+        current_phase: Current processing phase (for prompt labelling)
 
     Returns:
         Parsed EnvoyResponse
@@ -467,6 +476,21 @@ def call_llm(
                 "content": f"=== NOTES INDEX (CONTENTS) ===\n{json.dumps(contents_note, indent=2)}"
             })
 
+        # Phase instruction note (envoy/states/{phase}) — guidance for current phase
+        if state_note:
+            messages.append({
+                "role": "user",
+                "content": f"=== PHASE INSTRUCTIONS: {current_phase.upper()} ===\n{json.dumps(state_note, indent=2)}"
+            })
+
+        # Bundle notes — auto-loaded context for this thread/topic
+        if bundle_notes:
+            for bn in bundle_notes:
+                messages.append({
+                    "role": "user",
+                    "content": f"=== BUNDLE CONTEXT: {bn['key']} ===\n{json.dumps(bn['doc'], indent=2)}"
+                })
+
         # Available IMAP folders
         if folder_list:
             messages.append({
@@ -480,11 +504,12 @@ def call_llm(
             "content": (
                 f"=== ITERATION {iteration}/{max_continuous_iterations} this run "
                 f"(total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) ===\n"
-                f"Current model: {model}\n"
+                f"Current phase: {current_phase} | Current model: {model}\n"
                 "Phase guidance — set next_model in your response:\n"
-                "  'nano' or 'mini' — for the next iteration if it is mainly fetching documents or light decisions\n"
-                "  'full' — for the next iteration if it involves writing code, composing a reply, or complex synthesis\n"
-                "  (next_model is ignored when status='complete' — the final action always uses whatever model is running)"
+                "  'nano' or 'mini' — triage, gathering, summarising (lightweight)\n"
+                "  'full' — working, coding, composing (substantive generation)\n"
+                "Set 'status' to signal your current phase and control what happens next.\n"
+                "Set 'bundle_key' if you have identified or created a context bundle for this thread."
             )
         })
 
@@ -654,46 +679,7 @@ def execute_actions(
         if not original_email:
             logger.warning(f"Could not find original email with Message-ID: {original_message_id}")
 
-    # Write notes
-    if response.write_notes:
-        logger.info(f"Writing {len(response.write_notes)} note(s)...")
-    for note_write in response.write_notes:
-        try:
-            note_value = json.loads(note_write.value)
-            result = notes_client.write_doc(note_write.key, note_value)
-            logger.info(f"  Wrote note: {note_write.key}")
-        except Exception as e:
-            logger.exception(f"  Failed to write note {note_write.key}")
-
-    # Delete notes
-    if response.delete_notes:
-        logger.info(f"Deleting {len(response.delete_notes)} note(s)...")
-    for key in response.delete_notes:
-        try:
-            notes_client.delete_doc(key)
-            logger.info(f"  Deleted note: {key}")
-        except Exception as e:
-            logger.exception(f"  Failed to delete note {key}")
-
-    # Send emails (from LLM response)
-    if response.send_emails:
-        logger.info(f"Sending {len(response.send_emails)} email(s)...")
-    for email_out in response.send_emails:
-        try:
-            # Convert empty string to None for in_reply_to
-            reply_to = email_out.in_reply_to if email_out.in_reply_to and email_out.in_reply_to.strip() else None
-            send_email(
-                client,
-                to=email_out.to,
-                subject=email_out.subject,
-                body=email_out.body,
-                in_reply_to=reply_to
-            )
-            logger.info(f"  Sent email to: {email_out.to} with subject '{email_out.subject}'")
-        except Exception as e:
-            logger.exception(f"  Failed to send email to {email_out.to}")
-
-    # Move emails
+    # Move emails (terminal-only action)
     if response.move_emails:
         logger.info(f"Moving {len(response.move_emails)} email(s)...")
     client.select_folder('INBOX')
@@ -845,6 +831,61 @@ def send_confirmation_reply(
 
 MAX_TOTAL_ITERATIONS = 24  # Hard limit across all continuations
 
+
+def dispatch_immediate_actions(
+    client: IMAPClient,
+    response: EnvoyResponse,
+    gather_results: List[str],
+) -> None:
+    """
+    Dispatch actions that execute on EVERY phase immediately:
+    write_notes, delete_notes, send_emails.
+
+    Called on every iteration regardless of status.
+    """
+    # Write notes
+    if response.write_notes:
+        logger.info(f"Writing {len(response.write_notes)} note(s)...")
+        for note_write in response.write_notes:
+            try:
+                notes_client.write_doc(note_write.key, note_write.value)
+                logger.info(f"  Wrote note: {note_write.key}")
+                gather_results.append(f"write_note('{note_write.key}'): OK")
+            except Exception as e:
+                logger.exception(f"  Failed to write note {note_write.key}")
+                gather_results.append(f"write_note('{note_write.key}'): FAILED - {e}")
+
+    # Delete notes
+    if response.delete_notes:
+        logger.info(f"Deleting {len(response.delete_notes)} note(s)...")
+        for key in response.delete_notes:
+            try:
+                notes_client.delete_doc(key)
+                logger.info(f"  Deleted note: {key}")
+                gather_results.append(f"delete_note('{key}'): OK")
+            except Exception as e:
+                logger.exception(f"  Failed to delete note {key}")
+                gather_results.append(f"delete_note('{key}'): FAILED - {e}")
+
+    # Send emails — dispatched on every phase
+    if response.send_emails:
+        logger.info(f"Sending {len(response.send_emails)} email(s)...")
+        for email_out in response.send_emails:
+            try:
+                reply_to = email_out.in_reply_to if email_out.in_reply_to and email_out.in_reply_to.strip() else None
+                send_email(
+                    client,
+                    to=email_out.to,
+                    subject=email_out.subject,
+                    body=email_out.body,
+                    in_reply_to=reply_to,
+                )
+                logger.info(f"  Sent email to: {email_out.to} subject='{email_out.subject}'")
+                gather_results.append(f"send_email(to='{email_out.to}', subject='{email_out.subject}'): OK")
+            except Exception as e:
+                logger.exception(f"  Failed to send email to {email_out.to}")
+                gather_results.append(f"send_email(to='{email_out.to}'): FAILED - {e}")
+
 # Model tiers — LLM hints which to use next via next_model field.
 # Use cheaper/faster models for lightweight gathering iterations;
 # reserve the full model for synthesis, writing, and completion.
@@ -864,7 +905,9 @@ def send_continuation_email(
     working_note: str,
     gathered_notes: List[Dict[str, Any]],
     gathered_emails: List[Dict[str, Any]],
-    failed_fetches: Optional[Dict[str, int]] = None
+    failed_fetches: Optional[Dict[str, int]] = None,
+    bundle_key: str = '',
+    current_phase: str = 'gathering',
 ):
     """
     Send a continuation email with a JSON attachment to resume processing later.
@@ -901,7 +944,9 @@ def send_continuation_email(
         'working_note': working_note,
         'gathered_note_keys': note_keys,
         'gathered_email_refs': email_refs,
-        'failed_fetches': failed_fetches or {}
+        'failed_fetches': failed_fetches or {},
+        'bundle_key': bundle_key or '',
+        'current_phase': current_phase or 'gathering',
     }
 
     subject = original_email.get('subject', '(no subject)')
@@ -1075,8 +1120,12 @@ def main(
                 iteration_history = []
                 gather_results = []
                 search_results = []
+                bundle_key = continuation.get('bundle_key', '')
+                current_phase = continuation.get('current_phase', 'gathering')
             else:
                 logger.info(f"Processing email Message-ID: {original_message_id}")
+                bundle_key = ''
+                current_phase = 'triage'
                 iteration = 1
                 working_note = ""
                 gathered_notes = []
@@ -1088,12 +1137,48 @@ def main(
                 search_results = []
 
             next_model_hint = DEFAULT_GATHER_MODEL  # First iteration: assume gathering
+            current_phase = 'triage'               # Default first phase
+            bundle_key = ''                         # Thread context bundle key
             while iteration <= max_continuous_iterations:
                 total_iteration_count += 1
 
                 # Select model: always use full for completion; otherwise follow hint
                 current_model = MODEL_TIERS.get(next_model_hint, MODEL_TIERS[DEFAULT_GATHER_MODEL])
-                logger.info(f"=== Iteration {iteration}/{max_continuous_iterations} (total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) === model={current_model}")
+                logger.info(f"=== Iteration {iteration}/{max_continuous_iterations} (total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) === phase={current_phase} model={current_model}")
+
+                # Fetch phase instruction note (envoy/states/{current_phase})
+                state_note_doc = None
+                state_note_key = f'envoy/states/{current_phase}'
+                try:
+                    state_note_results = fetch_notes([state_note_key])
+                    if state_note_results:
+                        state_note_doc = state_note_results[0]['doc']
+                        logger.info(f"  Loaded state note: {state_note_key}")
+                except Exception:
+                    logger.debug(f"  No state note found for phase '{current_phase}' (key: {state_note_key})")
+
+                # Fetch bundle notes if a bundle key is set
+                bundle_notes_list = []
+                if bundle_key:
+                    try:
+                        bundle_note_results = fetch_notes([bundle_key])
+                        if bundle_note_results:
+                            bundle_note_doc = bundle_note_results[0]['doc']
+                            # Bundle note lists additional note keys to auto-load
+                            note_keys_to_load = []
+                            if isinstance(bundle_note_doc, dict):
+                                # Support both 'notes' array and content-block format
+                                note_keys_to_load = bundle_note_doc.get('notes', [])
+                            if note_keys_to_load:
+                                already_loaded = {n['key'] for n in gathered_notes}
+                                new_keys = [k for k in note_keys_to_load if k not in already_loaded]
+                                if new_keys:
+                                    logger.info(f"  Bundle '{bundle_key}' auto-loading: {new_keys}")
+                                    extra = fetch_notes(new_keys)
+                                    bundle_notes_list = extra
+                                    gathered_notes.extend(extra)
+                    except Exception:
+                        logger.debug(f"  Could not load bundle '{bundle_key}'")
 
                 # Call LLM with current context
                 response = call_llm(
@@ -1112,22 +1197,34 @@ def main(
                     model=current_model,
                     max_continuous_iterations=max_continuous_iterations,
                     total_iteration_count=total_iteration_count,
+                    state_note=state_note_doc,
+                    bundle_notes=bundle_notes_list,
+                    current_phase=current_phase,
                 )
                 logger.info(f"LLM Response: Status={response.status}")
                 logger.info(f"  Reasoning: {response.reasoning}")
 
                 # Update model hint for next iteration.
-                # If completing, force full model (though it won't be used).
-                if response.status == 'complete':
-                    next_model_hint = DEFAULT_COMPLETE_MODEL
+                if response.status in TERMINAL_PHASES:
+                    next_model_hint = DEFAULT_COMPLETE_MODEL  # won't be used but keep consistent
                 elif response.next_model in MODEL_TIERS:
                     next_model_hint = response.next_model
                     logger.info(f"  Next model hint: {next_model_hint} → {MODEL_TIERS[next_model_hint]}")
                 else:
                     next_model_hint = DEFAULT_GATHER_MODEL
 
-                # Log planned actions if gathering
-                if response.status == 'gathering':
+                # Update current phase for the next iteration's state note
+                if response.status in NON_TERMINAL_PHASES:
+                    current_phase = response.status
+
+                # Update bundle key if LLM set one
+                if response.bundle_key:
+                    if response.bundle_key != bundle_key:
+                        logger.info(f"  Bundle key set: {response.bundle_key}")
+                    bundle_key = response.bundle_key
+
+                # Log planned fetch actions if non-terminal
+                if response.status in NON_TERMINAL_PHASES:
                     if response.add_notes:
                         logger.info(f"  Will request notes: {response.add_notes}")
                     if response.add_emails:
@@ -1149,8 +1246,13 @@ def main(
                     'emails_in_context': len(gathered_emails)
                 }
 
+                # --- Dispatch immediate actions (every phase) ---
+                gather_results = []
+                dispatch_immediate_actions(client, response, gather_results)
+
+                # --- Terminal phases ---
                 if response.status == 'complete':
-                    logger.info("Status is 'complete' - executing actions...")
+                    logger.info("Status is 'complete' - executing terminal actions...")
                     iteration_history.append(iteration_info)
                     all_emails = [email_msg] + gathered_emails
                     execute_actions(client, response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history)
@@ -1162,8 +1264,28 @@ def main(
                     iteration_history.append(iteration_info)
                     break
 
-                elif response.status == 'gathering':
-                    logger.info("Status is 'gathering' - fetching requested documents...")
+                # --- Waiting phase: park until reply ---
+                elif response.status == WAITING_PHASE:
+                    logger.info("Status is 'waiting' - parking run and sending continuation...")
+                    iteration_history.append(iteration_info)
+                    working_note = response.working_note
+                    send_continuation_email(
+                        original_email=email_msg,
+                        iteration=iteration,
+                        total_iterations=total_iteration_count,
+                        working_note=working_note,
+                        gathered_notes=gathered_notes,
+                        gathered_emails=gathered_emails,
+                        failed_fetches=failed_fetches,
+                        bundle_key=bundle_key,
+                        current_phase=current_phase,
+                    )
+                    logger.info("Continuation sent. Run parked.")
+                    break
+
+                # --- Non-terminal phases: fetch documents and continue ---
+                elif response.status in NON_TERMINAL_PHASES:
+                    logger.info(f"Status is '{response.status}' - fetching requested documents...")
 
                     # Log what LLM is requesting
                     requests_summary = []
@@ -1176,8 +1298,6 @@ def main(
                     if response.search_emails:
                         requests_summary.append(f"{len(response.search_emails)} search(es)")
                     logger.info(f"  LLM requested: {', '.join(requests_summary) if requests_summary else 'nothing new'}")
-
-                    gather_results = []  # Reset for this iteration
 
                     # Fetch requested notes (skip permanently failed ones)
                     if response.add_notes:
@@ -1259,31 +1379,6 @@ def main(
                         iteration_info['emails_searched'] = len(search_results) > 0
                         logger.info(f"  Total search results this iteration: {len(search_results)}")
 
-                    # Write notes immediately — safe to do during gathering,
-                    # enables incremental progress across iterations.
-                    if response.write_notes:
-                        logger.info(f"Writing {len(response.write_notes)} note(s) during gathering...")
-                        for note_write in response.write_notes:
-                            try:
-                                notes_client.write_doc(note_write.key, note_write.value)
-                                logger.info(f"  Wrote note: {note_write.key}")
-                                gather_results.append(f"write_note('{note_write.key}'): OK")
-                            except Exception as e:
-                                logger.exception(f"  Failed to write note {note_write.key}")
-                                gather_results.append(f"write_note('{note_write.key}'): FAILED - {e}")
-
-                    # Delete notes immediately — also safe during gathering.
-                    if response.delete_notes:
-                        logger.info(f"Deleting {len(response.delete_notes)} note(s) during gathering...")
-                        for key in response.delete_notes:
-                            try:
-                                notes_client.delete_doc(key)
-                                logger.info(f"  Deleted note: {key}")
-                                gather_results.append(f"delete_note('{key}'): OK")
-                            except Exception as e:
-                                logger.exception(f"  Failed to delete note {key}")
-                                gather_results.append(f"delete_note('{key}'): FAILED - {e}")
-
                     # Record this iteration
                     iteration_history.append(iteration_info)
 
@@ -1305,7 +1400,9 @@ def main(
                             working_note=working_note,
                             gathered_notes=gathered_notes,
                             gathered_emails=gathered_emails,
-                            failed_fetches=failed_fetches
+                            failed_fetches=failed_fetches,
+                            bundle_key=bundle_key,
+                            current_phase=current_phase,
                         )
                         break
 

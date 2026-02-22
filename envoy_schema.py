@@ -55,6 +55,17 @@ class EmailSearch(EnvoyBaseModel):
     search_flags: str = Field(description="Space-separated IMAP flags to filter by. Each flag must match. E.g. 'SEEN' (read only), 'UNSEEN' (unread only), 'FLAGGED' (starred), 'UNSEEN FLAGGED' (unread AND starred). Empty string for no flag filter.")
 
 
+# Non-terminal phases continue to the next iteration.
+# Terminal phases stop processing after dispatching actions.
+NON_TERMINAL_PHASES = {'triage', 'gathering', 'summarising', 'working', 'coding', 'composing', 'waiting'}
+TERMINAL_PHASES = {'complete', 'escalate'}
+ALL_PHASES = NON_TERMINAL_PHASES | TERMINAL_PHASES
+
+# The 'waiting' phase is non-terminal in that the task continues (via auto-continuation),
+# but it stops the current run after dispatching emails and sending a continuation email.
+WAITING_PHASE = 'waiting'
+
+
 class EnvoyResponse(EnvoyBaseModel):
     """
     Unified response contract for all Envoy LLM calls.
@@ -63,10 +74,34 @@ class EnvoyResponse(EnvoyBaseModel):
 
     status: str = Field(
         description=(
-            "Current state: "
-            "'gathering' = need more documents before deciding, "
-            "'complete' = done, execute actions and send confirmation, "
-            "'escalate' = cannot handle this, flag to owner"
+            "Current processing phase. Non-terminal phases continue to the next iteration; "
+            "terminal phases stop after dispatching actions. Each phase auto-loads its "
+            "envoy/states/{phase} instruction note. "
+            "\n"
+            "NON-TERMINAL phases:\n"
+            "  'triage'      = First pass: read the email, understand sender and intent, decide\n"
+            "                  what type of task this is and which phase to enter next.\n"
+            "                  Do not send emails yet.\n"
+            "  'gathering'   = Load context: fetch notes, search emails, retrieve reference material.\n"
+            "                  Emails advisory: external agent calls and clarifying questions OK;\n"
+            "                  final replies belong in composing.\n"
+            "  'summarising' = Condense loaded material into scratch/ notes, drop originals from\n"
+            "                  context. Do not send emails.\n"
+            "  'working'     = General processing: analysis, research, writing. write_notes heavily.\n"
+            "                  Progress-update emails to user are acceptable.\n"
+            "  'coding'      = Code-writing: load existing code first, implement one routine per\n"
+            "                  iteration. Verify logic before moving on.\n"
+            "  'composing'   = Prepare outbound emails. Primary email-sending phase.\n"
+            "  'waiting'     = Voluntarily park: dispatches send_emails immediately, sends a\n"
+            "                  continuation email, then stops this run. Use when awaiting a reply\n"
+            "                  from user or external agent before continuing.\n"
+            "\n"
+            "TERMINAL phases:\n"
+            "  'complete'    = All work done. Dispatches all remaining actions and stops.\n"
+            "  'escalate'    = Cannot handle this. Flags for human intervention and stops.\n"
+            "\n"
+            "send_emails, write_notes, and delete_notes are dispatched on ALL phases.\n"
+            "move_emails and delete_emails are dispatched on complete and escalate only."
         )
     )
 
@@ -88,22 +123,40 @@ class EnvoyResponse(EnvoyBaseModel):
         description="Keys or Message-IDs to remove from the document set (empty array if none)"
     )
 
-    # --- Actions (executed when status is 'complete') ---
+    # --- Actions (dispatched immediately on every phase) ---
 
     write_notes: List[NoteWrite] = Field(
-        description="Notes to write to the store (empty array if none)"
+        description="Notes to write to the store. Executed immediately on every phase."
     )
     send_emails: List[EmailOut] = Field(
-        description="Emails to send (empty array if none)"
+        description=(
+            "Emails to send. Dispatched immediately on every phase. "
+            "On 'waiting': these are sent before the continuation email is issued and the run stops. "
+            "Use this for progress updates, clarifying questions, external agent calls, or final replies."
+        )
     )
+
+    # --- Actions (dispatched on complete/escalate only) ---
+
     move_emails: List[EmailMove] = Field(
-        description="Emails to move between IMAP folders (empty array if none)"
+        description="Emails to move between IMAP folders. Executed on complete and escalate only (empty array if none)."
     )
     delete_emails: List[str] = Field(
-        description="Message-IDs of emails to delete (empty array if none)"
+        description="Message-IDs of emails to delete. Executed on complete and escalate only (empty array if none)."
     )
     delete_notes: List[str] = Field(
-        description="Note keys to permanently delete from the store (empty array if none). Use this to remove notes entirely, not just clear their contents."
+        description="Note keys to permanently delete. Executed immediately on every phase."
+    )
+
+    # --- Context bundle ---
+
+    bundle_key: str = Field(
+        description=(
+            "Key of the context bundle note for this thread (e.g. 'bundles/z80-sudoku'). "
+            "The bundle note lists notes to auto-load on each iteration for this task. "
+            "Set this on the first iteration when you identify the topic; the orchestrator "
+            "carries it forward automatically. Empty string if no bundle applies."
+        )
     )
 
     # --- Control ---
@@ -118,7 +171,8 @@ class EnvoyResponse(EnvoyBaseModel):
     next_model: str = Field(
         description=(
             "Model tier for the next iteration: 'nano', 'mini', or 'full'. "
-            "Only relevant when status is 'gathering'."
+            "Guidance: triage/gathering -> mini, working/coding -> full, "
+            "summarising -> mini, composing -> mini or full depending on complexity."
         )
     )
     reasoning: str = Field(

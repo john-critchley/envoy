@@ -194,7 +194,7 @@
       "type": "array"
     },
     "status": {
-      "description": "Current state: 'gathering' = need more documents before deciding, 'complete' = done, execute actions and send confirmation, 'escalate' = cannot handle this, flag to owner",
+      "description": "Current processing phase. Non-terminal: triage, gathering, summarising, working, coding, composing, waiting. Terminal: complete, escalate.",
       "title": "Status",
       "type": "string"
     },
@@ -229,6 +229,10 @@
       },
       "title": "Write Notes",
       "type": "array"
+    },
+    "bundle_key": {
+      "type": "string",
+      "description": "Key of the context bundle note for this thread (e.g. 'bundles/z80-sudoku'). Set on first iteration when you identify the topic. Empty string if no bundle applies."
     }
   },
   "required": [
@@ -245,7 +249,8 @@
     "delete_notes",
     "working_note",
     "next_model",
-    "reasoning"
+    "reasoning",
+    "bundle_key"
   ],
   "title": "EnvoyResponse",
   "type": "object"
