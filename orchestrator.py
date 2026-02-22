@@ -683,28 +683,38 @@ def execute_actions(
     # Move emails (terminal-only action)
     if response.move_emails:
         logger.info(f"Moving {len(response.move_emails)} email(s)...")
-    client.select_folder('INBOX')
     for email_move in response.move_emails:
-        # Re-lookup by Message-ID header to get a valid sequence number
-        imap_ids = client.search(f'HEADER Message-ID "{email_move.message_id}"')
-        if not imap_ids:
-            logger.warning(f"  Cannot move email {email_move.message_id} - not found in INBOX")
+        # Re-lookup by Message-ID in INBOX first, then Active (avoid scanning Done/Sent)
+        found_folder = None
+        imap_id = None
+        for search_folder in ['INBOX', 'Active']:
+            try:
+                client.select_folder(search_folder)
+                imap_ids = client.search(f'HEADER Message-ID "{email_move.message_id}"')
+                if imap_ids:
+                    imap_id = imap_ids[0]
+                    found_folder = search_folder
+                    break
+            except Exception:
+                pass
+        if not imap_id:
+            logger.warning(f"  Cannot move email {email_move.message_id} - not found in INBOX or Active")
             continue
-        imap_id = imap_ids[0]
+        target = email_move.folder
         try:
-            client.move_message(imap_id, email_move.folder)
-            logger.info(f"  Moved email {email_move.message_id} to {email_move.folder}")
+            client.move_message(imap_id, target)
+            logger.info(f"  Moved email {email_move.message_id} from {found_folder} to {target}")
         except imaplib.IMAP4.error:
             # Move failed - try creating the folder and retrying
             try:
-                logger.info(f"  Move failed, attempting to create folder '{email_move.folder}'...")
-                client.create_folder(email_move.folder)
-                logger.info(f"  Created folder '{email_move.folder}'")
-                # Re-lookup again since folder creation may have changed state
+                logger.info(f"  Move failed, attempting to create folder '{target}'...")
+                client.create_folder(target)
+                logger.info(f"  Created folder '{target}'")
+                client.select_folder(found_folder)
                 imap_ids = client.search(f'HEADER Message-ID "{email_move.message_id}"')
                 if imap_ids:
-                    client.move_message(imap_ids[0], email_move.folder)
-                    logger.info(f"  Moved email {email_move.message_id} to {email_move.folder}")
+                    client.move_message(imap_ids[0], target)
+                    logger.info(f"  Moved email {email_move.message_id} to {target}")
                 else:
                     logger.warning(f"  Email {email_move.message_id} not found after folder creation")
             except Exception:
@@ -1009,6 +1019,20 @@ def send_continuation_email(
     except Exception as e:
         logger.exception("Failed to send continuation email")
 
+    # Store a copy in IMAP Sent for debugging / immediate recovery
+    try:
+        from imap_client import IMAPClient as _IMAPClient
+        import netrc as _netrc
+        _secrets = _netrc.netrc()
+        _auth = _secrets.authenticators('imap')
+        _c = _IMAPClient('imap')
+        _c.login(_auth[0], _auth[2])
+        _c.append('Sent', mime_msg.as_bytes())
+        _c.logout()
+        logger.info("Stored continuation copy in Sent folder.")
+    except Exception:
+        pass  # Sent copy is best-effort
+
 
 def main(
     api_key: Optional[str] = None,
@@ -1306,9 +1330,14 @@ def main(
                         requests_summary.append(f"{len(response.search_emails)} search(es)")
                     logger.info(f"  LLM requested: {', '.join(requests_summary) if requests_summary else 'nothing new'}")
 
-                    # Fetch requested notes (skip permanently failed ones)
+                    # Fetch requested notes (skip already-loaded and permanently failed ones)
                     if response.add_notes:
-                        notes_to_fetch = [k for k in response.add_notes if failed_fetches.get(k, 0) < 2]
+                        already_loaded_keys = {n['key'] for n in gathered_notes}
+                        notes_to_fetch = [k for k in response.add_notes
+                                          if k not in already_loaded_keys and failed_fetches.get(k, 0) < 2]
+                        already_loaded_notes = [k for k in response.add_notes if k in already_loaded_keys]
+                        if already_loaded_notes:
+                            logger.info(f"  Skipping already-loaded notes: {already_loaded_notes}")
                         skipped_notes = [k for k in response.add_notes if failed_fetches.get(k, 0) >= 2]
                         if skipped_notes:
                             logger.info(f"  Skipping permanently failed notes: {skipped_notes}")
