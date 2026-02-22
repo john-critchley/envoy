@@ -73,13 +73,21 @@ class IMAPClient:
             raise imaplib.IMAP4.error(f"Failed to list folders: {status}")
         
         # Parse folder names from IMAP LIST response
+        # Format: (flags) "delimiter" name  — name may or may not be quoted
         folder_names = []
         for folder in folders:
-            # IMAP LIST returns: (flags) "delimiter" "name"
-            parts = folder.decode('utf-8').split('"')
-            if len(parts) >= 3:
-                folder_names.append(parts[-2])
-        
+            line = folder.decode('utf-8')
+            # Split on ") " to skip flags, then find name after delimiter
+            after_flags = line.split(') ', 1)
+            if len(after_flags) == 2:
+                # Remainder is: "delimiter" name
+                remainder = after_flags[1]
+                # Skip the quoted delimiter and space
+                parts = remainder.split(' ', 1)
+                if len(parts) == 2:
+                    name = parts[1].strip('"')
+                    folder_names.append(name)
+
         return folder_names
     
     def select_folder(self, folder: str = 'INBOX') -> Tuple[str, int]:
@@ -178,6 +186,18 @@ class IMAPClient:
         if status != 'OK':
             raise imaplib.IMAP4.error(f"Failed to mark message as deleted")
     
+    def append(self, folder: str, message_bytes: bytes):
+        """
+        Append a message to a folder.
+
+        Args:
+            folder: Target folder name
+            message_bytes: Raw RFC822 message bytes
+        """
+        status, _ = self.connection.append(folder, '', None, message_bytes)
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to append to {folder}")
+
     def expunge(self):
         """
         Permanently delete all messages marked with \\Deleted flag.

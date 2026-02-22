@@ -39,14 +39,20 @@ class EmailMove(EnvoyBaseModel):
     folder: str = Field(description="Destination IMAP folder, e.g. 'Archive'")
 
 
+class EmailFetch(EnvoyBaseModel):
+    """Fetch an email by Message-ID, with a folder hint."""
+    message_id: str = Field(description="Message-ID of the email to fetch")
+    folder: str = Field(description="IMAP folder where this email is expected (searched first). Empty string to use default search order.")
+
+
 class EmailSearch(EnvoyBaseModel):
-    """Search criteria for finding emails via IMAP."""
-    folder: str = Field(description="IMAP folder to search (e.g. 'INBOX', 'Done', 'Archive'). Empty string for default folder.")
+    """Search criteria for finding emails via IMAP. Returns headers only (not body)."""
+    folder: str = Field(description="IMAP folder to search (e.g. 'INBOX', 'Done', 'Archive'). Empty string defaults to INBOX.")
     sender: str = Field(description="Filter by sender address (empty string for no filter)")
     subject_contains: str = Field(description="Filter by subject substring (empty string for no filter)")
     since: str = Field(description="Emails since this date ISO format (empty string for no filter)")
     before: str = Field(description="Emails before this date ISO format (empty string for no filter)")
-    flags: str = Field(description="Filter by IMAP flags: 'SEEN' (read), 'UNSEEN' (unread), 'FLAGGED', 'ANSWERED', or empty string for no flag filter")
+    search_flags: str = Field(description="Space-separated IMAP flags to filter by. Each flag must match. E.g. 'SEEN' (read only), 'UNSEEN' (unread only), 'FLAGGED' (starred), 'UNSEEN FLAGGED' (unread AND starred). Empty string for no flag filter.")
 
 
 class EnvoyResponse(EnvoyBaseModel):
@@ -69,11 +75,14 @@ class EnvoyResponse(EnvoyBaseModel):
     add_notes: List[str] = Field(
         description="Note keys to fetch and add to the document set for the next call (empty array if none)"
     )
-    add_emails: List[str] = Field(
-        description="Message-IDs to fetch and add to the document set for the next call (empty array if none)"
+    add_emails: List[EmailFetch] = Field(
+        description="Emails to fetch by Message-ID and add to the document set for the next call (empty array if none)"
     )
-    search_emails: EmailSearch = Field(
-        description="Search criteria to find emails (use empty strings for no search)"
+    list_folders: bool = Field(
+        description="Set to true to request a listing of all IMAP folders (returned in next iteration context)"
+    )
+    search_emails: List[EmailSearch] = Field(
+        description="List of email searches to perform, one per folder. Each search returns headers only (Date, Subject, From, To, CC, Message-ID, In-Reply-To, read/starred status). Use add_emails to fetch full bodies for specific messages. Empty array for no search."
     )
     drop: List[str] = Field(
         description="Keys or Message-IDs to remove from the document set (empty array if none)"
@@ -92,6 +101,9 @@ class EnvoyResponse(EnvoyBaseModel):
     )
     delete_emails: List[str] = Field(
         description="Message-IDs of emails to delete (empty array if none)"
+    )
+    delete_notes: List[str] = Field(
+        description="Note keys to permanently delete from the store (empty array if none). Use this to remove notes entirely, not just clear their contents."
     )
 
     # --- Control ---
