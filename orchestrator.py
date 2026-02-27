@@ -18,6 +18,7 @@ from email.utils import formatdate, make_msgid, parseaddr
 from typing import List, Dict, Any, Optional
 import subprocess
 import logging
+import re
 
 
 # Logging setup
@@ -44,6 +45,7 @@ import openai
 # Configuration
 IMAP_HOST = 'imap'
 START_NOTE = 'envoy/start'  # Initial context note, always loaded
+EMAIL_BODY_WARN_CHARS = 4000  # Log a warning if outbound email body exceeds this length
 
 
 def deliver_via_mail(to: str, subject: str, body: str,
@@ -396,6 +398,7 @@ def call_llm(
     failed_fetches: Optional[Dict[str, int]] = None,
     gather_results: Optional[List[str]] = None,
     search_results: Optional[List[Dict[str, Any]]] = None,
+    attempted_searches: Optional[List[str]] = None,
     model: str = 'gpt-5.2-chat-latest',
     max_continuous_iterations: int = 8,
     total_iteration_count: int = 1,
@@ -429,6 +432,8 @@ def call_llm(
         gathered_notes = []
     if gathered_emails is None:
         gathered_emails = []
+    if attempted_searches is None:
+        attempted_searches = []
 
     # Log context summary before calling LLM
     logger.info("Calling OpenAI LLM...")
@@ -610,6 +615,18 @@ Message-ID: {email_msg['message_id']}"""
                         + "\n".join(f"  - {id}" for id in unavailable)
                     )
                 })
+
+        # Searches already tried this run
+        if attempted_searches:
+            messages.append({
+                "role": "user",
+                "content": (
+                    "=== SEARCHES TRIED THIS RUN ===\n"
+                    "The following email searches have already been executed. "
+                    "Do NOT repeat them. Vary your approach — try different keywords, senders, folders, or date ranges.\n"
+                    + "\n".join(f"  - {s}" for s in attempted_searches)
+                )
+            })
 
         # Final instruction message
         messages.append({
@@ -843,6 +860,37 @@ def send_confirmation_reply(
 MAX_TOTAL_ITERATIONS = 24  # Hard limit across all continuations
 
 
+def _parse_note_value(key: str, value: str) -> dict:
+    """
+    Parse a NoteWrite value string into a dict suitable for notes_client.write_doc.
+
+    The LLM provides the JSONHTL document as a JSON-encoded string (double-encoded).
+    It sometimes encodes double-quotes in codeblock bodies as \\" instead of \" —
+    we repair that before parsing so valid JSONHTL is never silently downgraded to
+    an old-style text note.
+    """
+    # First attempt: direct parse
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        pass
+
+    # Repair: LLM sometimes writes \\" (two chars: backslash + bare quote) where
+    # it should write \" (one escaped quote). Replace \\" -> \" throughout.
+    repaired = re.sub(r'\\\\"', r'\\"', value)
+    try:
+        parsed = json.loads(repaired)
+        logger.warning(f"  Note '{key}': repaired LLM quote-encoding (\\\\\") — stored correctly")
+        return parsed
+    except json.JSONDecodeError:
+        pass
+
+    # Give up parsing — raise so the caller logs the failure rather than silently
+    # storing garbage in an old-style text note.
+    raise ValueError(f"Note '{key}': value is not valid JSON even after repair. "
+                     f"First 200 chars: {value[:200]!r}")
+
+
 def dispatch_immediate_actions(
     client: IMAPClient,
     response: EnvoyResponse,
@@ -861,7 +909,8 @@ def dispatch_immediate_actions(
         logger.info(f"Writing {len(response.write_notes)} note(s)...")
         for note_write in response.write_notes:
             try:
-                notes_client.write_doc(note_write.key, note_write.value)
+                parsed = _parse_note_value(note_write.key, note_write.value)
+                notes_client.write_doc(note_write.key, parsed)
                 logger.info(f"  Wrote note: {note_write.key}")
                 gather_results.append(f"write_note('{note_write.key}'): OK")
             except Exception as e:
@@ -885,6 +934,12 @@ def dispatch_immediate_actions(
         logger.info(f"Sending {len(response.send_emails)} email(s)...")
         for email_out in response.send_emails:
             try:
+                if len(email_out.body) > EMAIL_BODY_WARN_CHARS:
+                    logger.warning(
+                        f"  Email body is {len(email_out.body)} chars "
+                        f"(>{EMAIL_BODY_WARN_CHARS}). "
+                        "Prefer attaching long content from a note instead of inlining it."
+                    )
                 reply_to = email_out.in_reply_to if email_out.in_reply_to and email_out.in_reply_to.strip() else None
                 send_email(
                     client,
@@ -921,6 +976,7 @@ def send_continuation_email(
     gathered_notes: List[Dict[str, Any]],
     gathered_emails: List[Dict[str, Any]],
     failed_fetches: Optional[Dict[str, int]] = None,
+    attempted_searches: Optional[List[str]] = None,
     bundle_key: str = '',
     current_phase: str = 'gathering',
 ):
@@ -960,6 +1016,7 @@ def send_continuation_email(
         'gathered_note_keys': note_keys,
         'gathered_email_refs': email_refs,
         'failed_fetches': failed_fetches or {},
+        'attempted_searches': attempted_searches or [],
         'bundle_key': bundle_key or '',
         'current_phase': current_phase or 'gathering',
     }
@@ -1120,6 +1177,7 @@ def main(
                 iteration = 1  # Local iteration resets each run
                 total_iteration_count = total_iterations
                 failed_fetches = continuation.get('failed_fetches', {})
+                attempted_searches = continuation.get('attempted_searches', [])
 
                 # Re-fetch gathered notes and emails from continuation
                 gathered_notes = fetch_notes(continuation.get('gathered_note_keys', []))
@@ -1163,6 +1221,7 @@ def main(
                 iteration_history = []
                 total_iteration_count = 0
                 failed_fetches = {}  # id -> attempt count
+                attempted_searches = []  # search descriptions tried this run
                 gather_results = []
                 search_results = []
                 sent_to_addresses: set = set()
@@ -1225,6 +1284,7 @@ def main(
                     failed_fetches=failed_fetches,
                     gather_results=gather_results,
                     search_results=search_results,
+                    attempted_searches=attempted_searches,
                     model=current_model,
                     max_continuous_iterations=max_continuous_iterations,
                     total_iteration_count=total_iteration_count,
@@ -1308,6 +1368,7 @@ def main(
                         gathered_notes=gathered_notes,
                         gathered_emails=gathered_emails,
                         failed_fetches=failed_fetches,
+                        attempted_searches=attempted_searches,
                         bundle_key=bundle_key,
                         current_phase=current_phase,
                     )
@@ -1412,6 +1473,7 @@ def main(
                             except imaplib.IMAP4.error as e:
                                 logger.warning(f"  Search failed: {e}")
                                 gather_results.append(f"search_emails({search_desc}): IMAP ERROR: {e}")
+                            attempted_searches.append(search_desc)
                         iteration_info['emails_searched'] = len(search_results) > 0
                         logger.info(f"  Total search results this iteration: {len(search_results)}")
 
@@ -1437,6 +1499,7 @@ def main(
                             gathered_notes=gathered_notes,
                             gathered_emails=gathered_emails,
                             failed_fetches=failed_fetches,
+                            attempted_searches=attempted_searches,
                             bundle_key=bundle_key,
                             current_phase=current_phase,
                         )
