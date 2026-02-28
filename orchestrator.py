@@ -1481,10 +1481,13 @@ def main(
                             fetch_desc = [f"{ef.message_id} (hint: {ef.folder or 'none'})" for ef in emails_to_fetch]
                             logger.info(f"  Fetching {len(emails_to_fetch)} email(s) by ID: {fetch_desc}")
                             new_emails = fetch_emails_by_id(client, emails_to_fetch, folder_list)
-                            retrieved_ids = {e['message_id'] for e in new_emails}
+                            # Normalize Message-IDs for comparison: strip angle brackets
+                            # that the email parser preserves but the LLM typically omits.
+                            def _mid(s): return s.strip().strip('<>')
+                            retrieved_ids = {_mid(e['message_id']) for e in new_emails}
                             gathered_emails.extend(new_emails)
                             for ef in emails_to_fetch:
-                                if ef.message_id in retrieved_ids:
+                                if _mid(ef.message_id) in retrieved_ids:
                                     gather_results.append(f"fetch_email('{ef.message_id}'): OK")
                                 else:
                                     failed_fetches[ef.message_id] = failed_fetches.get(ef.message_id, 0) + 1
