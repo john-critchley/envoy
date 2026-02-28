@@ -168,13 +168,6 @@ class EnvoyResponse(EnvoyBaseModel):
             "Empty string if not needed."
         )
     )
-    next_model: str = Field(
-        description=(
-            "Model tier for the next iteration: 'nano', 'mini', or 'full'. "
-            "Guidance: triage/gathering -> mini, working/coding -> full, "
-            "summarising -> mini, composing -> mini or full depending on complexity."
-        )
-    )
     reasoning: str = Field(
         description=(
             "Brief explanation of what was decided and why. "

@@ -93,11 +93,6 @@
       "title": "Move Emails",
       "type": "array"
     },
-    "next_model": {
-      "description": "Model tier for the next iteration: 'nano', 'mini', or 'full'. Only relevant when status is 'gathering'.",
-      "title": "Next Model",
-      "type": "string"
-    },
     "reasoning": {
       "description": "Brief explanation of what was decided and why. Included in the confirmation email and logged.",
       "title": "Reasoning",
@@ -248,7 +243,6 @@
     "delete_emails",
     "delete_notes",
     "working_note",
-    "next_model",
     "reasoning",
     "bundle_key"
   ],

@@ -405,6 +405,7 @@ def call_llm(
     state_note: Optional[Dict[str, Any]] = None,
     bundle_notes: Optional[List[Dict[str, Any]]] = None,
     current_phase: str = 'triage',
+    available_phases_block: str = '',
 ) -> EnvoyResponse:
     """
     Call OpenAI with structured output using separate messages.
@@ -503,20 +504,19 @@ def call_llm(
                 "content": f"=== AVAILABLE IMAP FOLDERS ===\n{', '.join(folder_list)}"
             })
 
-        # Iteration info with phase/model guidance
-        messages.append({
-            "role": "user",
-            "content": (
-                f"=== ITERATION {iteration}/{max_continuous_iterations} this run "
-                f"(total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) ===\n"
-                f"Current phase: {current_phase} | Current model: {model}\n"
-                "Phase guidance — set next_model in your response:\n"
-                "  'nano' or 'mini' — triage, gathering, summarising (lightweight)\n"
-                "  'full' — working, coding, composing (substantive generation)\n"
-                "Set 'status' to signal your current phase and control what happens next.\n"
-                "Set 'bundle_key' if you have identified or created a context bundle for this thread."
-            )
-        })
+        # Iteration info with available phases
+        iter_content = (
+            f"=== ITERATION {iteration}/{max_continuous_iterations} this run "
+            f"(total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) ===\n"
+            f"Current phase: {current_phase}\n"
+        )
+        if available_phases_block:
+            iter_content += available_phases_block + "\n"
+        iter_content += (
+            "Set 'status' to the next phase from the available list above.\n"
+            "Set 'bundle_key' if you have identified or created a context bundle for this thread."
+        )
+        messages.append({"role": "user", "content": iter_content})
 
         # Working note from previous iteration (if any)
         if working_note:
@@ -956,16 +956,20 @@ def dispatch_immediate_actions(
                 logger.exception(f"  Failed to send email to {email_out.to}")
                 gather_results.append(f"send_email(to='{email_out.to}'): FAILED - {e}")
 
-# Model tiers — LLM hints which to use next via next_model field.
-# Use cheaper/faster models for lightweight gathering iterations;
-# reserve the full model for synthesis, writing, and completion.
+# Model tiers — resolved by orchestrator from phase note 'model' field.
+# The LLM never selects the model; the phase note declares it.
 MODEL_TIERS = {
     'nano': 'gpt-4.1-nano',         # Cheapest: simple fetches, routing decisions
     'mini': 'gpt-4.1-mini',         # Mid-tier: moderate gathering/analysis
     'full': 'gpt-5.2-chat-latest',  # Full: code writing, synthesis, completion
 }
-DEFAULT_GATHER_MODEL = 'mini'   # Used when no hint given and status=gathering
-DEFAULT_COMPLETE_MODEL = 'full' # Used for status=complete regardless of hint
+DEFAULT_MODEL = 'mini'  # Fallback if phase note has no 'model' field
+
+# Idle loop pressure: consecutive iterations with no output in the current phase
+IDLE_WARN_THRESHOLD = 2   # idle >= 2: nudge to move on
+IDLE_DISCOURAGE_THRESHOLD = 3  # idle >= 3: strong discourage
+IDLE_REMOVE_THRESHOLD = 4  # idle >= 4: remove current phase from available list
+IDLE_FORCE_THRESHOLD = 5   # idle >= 5: orchestrator overrides, forces transition
 
 
 def send_continuation_email(
@@ -979,6 +983,7 @@ def send_continuation_email(
     attempted_searches: Optional[List[str]] = None,
     bundle_key: str = '',
     current_phase: str = 'gathering',
+    idle_count: int = 0,
 ):
     """
     Send a continuation email with a JSON attachment to resume processing later.
@@ -993,6 +998,7 @@ def send_continuation_email(
         working_note: Working note state
         gathered_notes: Notes gathered so far
         gathered_emails: Emails gathered so far
+        idle_count: Consecutive idle iterations in current phase (for anti-loop pressure)
     """
     import smtplib
     from email.mime.multipart import MIMEMultipart
@@ -1019,6 +1025,7 @@ def send_continuation_email(
         'attempted_searches': attempted_searches or [],
         'bundle_key': bundle_key or '',
         'current_phase': current_phase or 'gathering',
+        'idle_count': idle_count,
     }
 
     subject = original_email.get('subject', '(no subject)')
@@ -1210,6 +1217,7 @@ def main(
                 sent_to_addresses: set = set()
                 bundle_key = continuation.get('bundle_key', '')
                 current_phase = continuation.get('current_phase', 'gathering')
+                idle_count = continuation.get('idle_count', 0)
             else:
                 logger.info(f"Processing email Message-ID: {original_message_id}")
                 bundle_key = ''
@@ -1225,16 +1233,13 @@ def main(
                 gather_results = []
                 search_results = []
                 sent_to_addresses: set = set()
+                idle_count = 0
 
-            next_model_hint = DEFAULT_GATHER_MODEL  # First iteration: assume gathering
-            current_phase = 'triage'               # Default first phase
-            bundle_key = ''                         # Thread context bundle key
             while iteration <= max_continuous_iterations:
                 total_iteration_count += 1
 
-                # Select model: always use full for completion; otherwise follow hint
-                current_model = MODEL_TIERS.get(next_model_hint, MODEL_TIERS[DEFAULT_GATHER_MODEL])
-                logger.info(f"=== Iteration {iteration}/{max_continuous_iterations} (total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) === phase={current_phase} model={current_model}")
+                # Select model from phase note (phase owns the model; LLM never chooses)
+                current_model = MODEL_TIERS[DEFAULT_MODEL]  # fallback before state note loads
 
                 # Fetch phase instruction note (envoy/states/{current_phase})
                 state_note_doc = None
@@ -1246,6 +1251,41 @@ def main(
                         logger.info(f"  Loaded state note: {state_note_key}")
                 except Exception:
                     logger.debug(f"  No state note found for phase '{current_phase}' (key: {state_note_key})")
+
+                # Read model from phase note (phase owns the model)
+                if state_note_doc and isinstance(state_note_doc, dict):
+                    phase_model_alias = state_note_doc.get('model', DEFAULT_MODEL)
+                    current_model = MODEL_TIERS.get(phase_model_alias, MODEL_TIERS[DEFAULT_MODEL])
+                logger.info(f"=== Iteration {iteration}/{max_continuous_iterations} (total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) === phase={current_phase} model={current_model} idle={idle_count}")
+
+                # Build available-phases block for LLM context.
+                # Derives next phases from the phase note; degrades current-phase option with idle_count.
+                _all_non_terminal = [p for p in NON_TERMINAL_PHASES if p != current_phase]
+                _next_phases = _all_non_terminal  # fallback: all other phases
+                if state_note_doc and isinstance(state_note_doc, dict):
+                    _from_note = state_note_doc.get('next_phases', [])
+                    if _from_note:
+                        _next_phases = _from_note
+                # Always include terminal phases
+                _available = [p for p in _next_phases if p not in (current_phase, 'complete', 'escalate')]
+                _available += ['complete', 'escalate']
+                _phase_lines = ["=== AVAILABLE PHASES ===",
+                                "Set 'status' to one of these (in preference order):"]
+                for i, p in enumerate(_available, 1):
+                    _phase_lines.append(f"  {i}. {p}")
+                # Append current phase with degrading label
+                if idle_count == 0:
+                    pass  # current phase not offered by default
+                elif idle_count < IDLE_WARN_THRESHOLD:
+                    _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (you may stay)")
+                elif idle_count < IDLE_DISCOURAGE_THRESHOLD:
+                    _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (you may stay — but consider moving on, idle iteration {idle_count})")
+                elif idle_count < IDLE_REMOVE_THRESHOLD:
+                    _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (remaining is strongly discouraged — idle iteration {idle_count})")
+                # idle_count >= IDLE_REMOVE_THRESHOLD: current phase omitted (cannot stay)
+                if idle_count >= IDLE_REMOVE_THRESHOLD:
+                    _phase_lines.append(f"  [staying in {current_phase} is not permitted — {idle_count} idle iterations]")
+                available_phases_block = "\n".join(_phase_lines)
 
                 # Fetch bundle notes if a bundle key is set
                 bundle_notes_list = []
@@ -1291,22 +1331,31 @@ def main(
                     state_note=state_note_doc,
                     bundle_notes=bundle_notes_list,
                     current_phase=current_phase,
+                    available_phases_block=available_phases_block,
                 )
                 logger.info(f"LLM Response: Status={response.status}")
                 logger.info(f"  Reasoning: {response.reasoning}")
 
-                # Update model hint for next iteration.
-                if response.status in TERMINAL_PHASES:
-                    next_model_hint = DEFAULT_COMPLETE_MODEL  # won't be used but keep consistent
-                elif response.next_model in MODEL_TIERS:
-                    next_model_hint = response.next_model
-                    logger.info(f"  Next model hint: {next_model_hint} → {MODEL_TIERS[next_model_hint]}")
-                else:
-                    next_model_hint = DEFAULT_GATHER_MODEL
+                # Determine effective next phase (may be overridden by force transition)
+                prev_phase = current_phase
+                effective_status = response.status
+
+                # Force transition if LLM ignored the idle pressure
+                if (idle_count >= IDLE_FORCE_THRESHOLD
+                        and effective_status == current_phase
+                        and effective_status in NON_TERMINAL_PHASES):
+                    _force_next = None
+                    if state_note_doc and isinstance(state_note_doc, dict):
+                        _force_next = state_note_doc.get('force_next')
+                    if not _force_next:
+                        _force_next = 'working'  # hardcoded fallback
+                    logger.warning(f"  IDLE FORCE: {idle_count} idle iterations in '{current_phase}' — forcing transition to '{_force_next}'")
+                    effective_status = _force_next
+                    idle_count = 0
 
                 # Update current phase for the next iteration's state note
-                if response.status in NON_TERMINAL_PHASES:
-                    current_phase = response.status
+                if effective_status in NON_TERMINAL_PHASES:
+                    current_phase = effective_status
 
                 # Update bundle key if LLM set one
                 if response.bundle_key:
@@ -1315,7 +1364,7 @@ def main(
                     bundle_key = response.bundle_key
 
                 # Log planned fetch actions if non-terminal
-                if response.status in NON_TERMINAL_PHASES:
+                if effective_status in NON_TERMINAL_PHASES:
                     if response.add_notes:
                         logger.info(f"  Will request notes: {response.add_notes}")
                     if response.add_emails:
@@ -1332,7 +1381,7 @@ def main(
 
                 iteration_info = {
                     'iteration': iteration,
-                    'status': response.status,
+                    'status': effective_status,
                     'notes_accessed': notes_in_context,
                     'emails_in_context': len(gathered_emails)
                 }
@@ -1342,7 +1391,7 @@ def main(
                 dispatch_immediate_actions(client, response, gather_results, sent_to_addresses=sent_to_addresses)
 
                 # --- Terminal phases ---
-                if response.status == 'complete':
+                if effective_status == 'complete':
                     logger.info("Status is 'complete' - executing terminal actions...")
                     iteration_history.append(iteration_info)
                     all_emails = [email_msg] + gathered_emails
@@ -1350,13 +1399,13 @@ def main(
                     logger.info("Processing complete for email.")
                     break
 
-                elif response.status == 'escalate':
+                elif effective_status == 'escalate':
                     logger.error("Escalation requested - manual intervention needed.")
                     iteration_history.append(iteration_info)
                     break
 
                 # --- Waiting phase: park until reply ---
-                elif response.status == WAITING_PHASE:
+                elif effective_status == WAITING_PHASE:
                     logger.info("Status is 'waiting' - parking run and sending continuation...")
                     iteration_history.append(iteration_info)
                     working_note = response.working_note
@@ -1371,13 +1420,14 @@ def main(
                         attempted_searches=attempted_searches,
                         bundle_key=bundle_key,
                         current_phase=current_phase,
+                        idle_count=idle_count,
                     )
                     logger.info("Continuation sent. Run parked.")
                     break
 
                 # --- Non-terminal phases: fetch documents and continue ---
-                elif response.status in NON_TERMINAL_PHASES:
-                    logger.info(f"Status is '{response.status}' - fetching requested documents...")
+                elif effective_status in NON_TERMINAL_PHASES:
+                    logger.info(f"Status is '{effective_status}' - fetching requested documents...")
 
                     # Log what LLM is requesting
                     requests_summary = []
@@ -1477,6 +1527,27 @@ def main(
                         iteration_info['emails_searched'] = len(search_results) > 0
                         logger.info(f"  Total search results this iteration: {len(search_results)}")
 
+                    # Update idle counter.
+                    # An iteration is idle if: no new notes were fetched (all skipped/already loaded),
+                    # no notes were written, and no emails were sent.
+                    _new_notes_fetched = bool(notes_to_fetch and new_notes) if response.add_notes else False
+                    _new_emails_fetched = bool(response.add_emails and 'new_emails' in dir()) and bool(new_emails)
+                    _produced_output = (
+                        bool(response.write_notes)
+                        or bool(response.send_emails)
+                        or _new_notes_fetched
+                        or _new_emails_fetched
+                        or bool(response.search_emails)  # searching counts as activity
+                    )
+                    if current_phase != prev_phase:
+                        idle_count = 0  # phase changed
+                        logger.info(f"  Phase transition: {prev_phase} -> {current_phase} (idle reset)")
+                    elif _produced_output:
+                        idle_count = 0
+                    else:
+                        idle_count += 1
+                        logger.info(f"  Idle iteration {idle_count} in phase '{current_phase}'")
+
                     # Record this iteration
                     iteration_history.append(iteration_info)
 
@@ -1502,6 +1573,7 @@ def main(
                             attempted_searches=attempted_searches,
                             bundle_key=bundle_key,
                             current_phase=current_phase,
+                            idle_count=idle_count,
                         )
                         break
 
@@ -1509,7 +1581,7 @@ def main(
                     iteration += 1
 
                 else:
-                    logger.warning(f"Unexpected status: {response.status}")
+                    logger.warning(f"Unexpected status: {effective_status}")
                     break
 
             # Clean up the continuation email itself (move to Done)
