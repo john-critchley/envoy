@@ -1,0 +1,58 @@
+#!/bin/bash
+#
+# envoy-rc — /etc/rcs/envoy rc script for the Envoy IMAP IDLE daemon.
+#
+# Kept in ~/py/envoy for version control; /etc/rcs/envoy is a symlink here.
+# Called by rc.local as root; uses 'su' to start the daemon as john.
+
+SCRIPT_DIR="/home/john/py/envoy"
+LOGFILE="$SCRIPT_DIR/envoy.log"
+PIDFILE="$SCRIPT_DIR/daemon.pid"
+NAME="envoy-orchestrator"
+
+case "$1" in
+
+    start)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "$NAME already running (PID $(cat "$PIDFILE"))"
+            exit 0
+        fi
+        echo "Starting $NAME..."
+        su john -c "
+            . /home/john/.bashrcs/api_keys
+            cd $SCRIPT_DIR
+            python3 orchestrator.py --daemon >> $LOGFILE 2>&1 &
+            echo \$! > $PIDFILE
+        "
+        ;;
+
+    stop)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "Stopping $NAME (PID $(cat "$PIDFILE"))..."
+            kill "$(cat "$PIDFILE")"
+            rm -f "$PIDFILE"
+        else
+            echo "$NAME is not running"
+        fi
+        ;;
+
+    restart)
+        "$0" stop
+        sleep 1
+        "$0" start
+        ;;
+
+    status)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "$NAME is running (PID $(cat "$PIDFILE"))"
+        else
+            echo "$NAME is not running"
+        fi
+        ;;
+
+    *)
+        echo "Usage: $0 {start|stop|restart|status}"
+        exit 1
+        ;;
+
+esac
