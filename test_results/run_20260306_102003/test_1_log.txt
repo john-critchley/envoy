@@ -1,0 +1,76 @@
+[2026-03-06 10:20:06] INFO Module(s) changed: run_tests.py, inject_email.py — re-execing
+/home/john/.local/lib/python3.12/site-packages/requests/__init__.py:113: RequestsDependencyWarning: urllib3 (2.6.3) or chardet (6.0.0.post1)/charset_normalizer (3.4.2) doesn't match a supported version!
+  warnings.warn(
+[2026-03-06 10:20:07] INFO === Envoy Daemon starting ===
+[2026-03-06 10:20:07] INFO Watching folder: INBOX via IMAP IDLE
+[2026-03-06 10:20:07] INFO Watching 14 module(s) for hot-reload
+[2026-03-06 10:20:08] INFO IDLE connection established
+[2026-03-06 10:20:08] INFO === Envoy Orchestrator ===
+[2026-03-06 10:20:08] INFO Context notes: envoy/start
+[2026-03-06 10:20:08] INFO Folder: INBOX, Criteria: UNSEEN
+[2026-03-06 10:20:08] INFO Loading start note: envoy/start
+[2026-03-06 10:20:08] INFO Loaded start note: Envoy Start Instructions
+[2026-03-06 10:20:08] INFO Loading CONTENTS note
+[2026-03-06 10:20:08] INFO Loaded CONTENTS note
+[2026-03-06 10:20:09] INFO Connected to IMAP host: imap
+[2026-03-06 10:20:09] INFO Available folders: Projects, Projects/envoy, Projects/JSONHTL-HTML-converter, Projects/JSOHTL-HTML-converter, Projects/Z80-sudoku-challenge, Active, john, DAV, Sent, Done, INBOX
+[2026-03-06 10:20:10] INFO Selected folder: INBOX
+[2026-03-06 10:20:10] INFO Found 1 message(s) matching 'UNSEEN'
+[2026-03-06 10:20:10] INFO Fetching message ID: b'5'
+[2026-03-06 10:20:10] INFO Parsed email: Test 1/6: Direct note retrieval from envoy_test@critchley.biz (Message-ID: <177279240381.1194572.10500677223981151908@critchley.biz>)
+[2026-03-06 10:20:10] INFO Total emails fetched: 1
+[2026-03-06 10:20:10] INFO Found 1 email(s)
+[2026-03-06 10:20:10] INFO Processing email Message-ID: <177279240381.1194572.10500677223981151908@critchley.biz>
+[2026-03-06 10:20:10] INFO Fetching note: envoy/states/triage
+[2026-03-06 10:20:10] INFO Fetched 1 notes
+[2026-03-06 10:20:10] INFO   Loaded state note: envoy/states/triage
+[2026-03-06 10:20:10] INFO === Iteration 1/8 (total: 1/24) === phase=triage model=gpt-4.1-mini idle=0
+[2026-03-06 10:20:10] INFO Calling OpenAI LLM...
+[2026-03-06 10:20:10] INFO   Context: 1 start note(s): ['envoy/start']
+[2026-03-06 10:20:10] INFO   Context: 1 original email(s)
+[2026-03-06 10:20:15] INFO HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[2026-03-06 10:20:15] INFO LLM call successful.
+[2026-03-06 10:20:15] INFO LLM Response: Status=gathering
+[2026-03-06 10:20:15] INFO   Reasoning: The email requests a specific note called 'envoy/todo' to extract the items under 'Essential (Do Next)' and send them back as a numbered list without commentary. According to the self-retrieval rule, the first action is to load the requested note for context gathering. This is a simple information retrieval task but requires fetching the note first, so the next phase is gathering. The bundle key is set to 'envoy/todo' to maintain context for this request.
+[2026-03-06 10:20:15] INFO   Bundle key set: envoy/todo
+[2026-03-06 10:20:15] INFO   Will request notes: ['envoy/todo']
+[2026-03-06 10:20:15] INFO Status is 'gathering' - fetching requested documents...
+[2026-03-06 10:20:15] INFO   LLM requested: 1 note(s)
+[2026-03-06 10:20:15] INFO   Fetching 1 note(s): ['envoy/todo']
+[2026-03-06 10:20:15] INFO Fetching note: envoy/todo
+[2026-03-06 10:20:15] INFO Fetched 1 notes
+[2026-03-06 10:20:15] INFO   Retrieved 1/1 note(s)
+[2026-03-06 10:20:15] INFO   Phase transition: triage -> gathering (idle reset)
+[2026-03-06 10:20:15] INFO Fetching note: envoy/states/gathering
+[2026-03-06 10:20:15] INFO Fetched 1 notes
+[2026-03-06 10:20:15] INFO   Loaded state note: envoy/states/gathering
+[2026-03-06 10:20:15] INFO === Iteration 2/8 (total: 2/24) === phase=gathering model=gpt-4.1-mini idle=0
+[2026-03-06 10:20:15] INFO Fetching note: envoy/todo
+[2026-03-06 10:20:15] INFO Fetched 1 notes
+[2026-03-06 10:20:15] INFO Calling OpenAI LLM...
+[2026-03-06 10:20:15] INFO   Context: 1 start note(s): ['envoy/start']
+[2026-03-06 10:20:15] INFO   Context: 1 original email(s)
+[2026-03-06 10:20:15] INFO   Context: 1 gathered note(s): ['envoy/todo']
+[2026-03-06 10:20:15] INFO   Context: Working note present (156 chars)
+[2026-03-06 10:20:20] INFO HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[2026-03-06 10:20:20] INFO LLM call successful.
+[2026-03-06 10:20:20] INFO LLM Response: Status=complete
+[2026-03-06 10:20:20] INFO   Reasoning: The user requested to retrieve the 'Essential (Do Next)' items from the note envoy/todo. This note has been fetched and the requested content is available. The email is acknowledged as processed and moved to the Done folder, and it will be deleted from the mailbox. The next step is to reply with the requested plain numbered list.
+[2026-03-06 10:20:20] INFO Sending 1 email(s)...
+[2026-03-06 10:20:20] INFO Sending email to envoy_test@critchley.biz with subject 'Re: Test 1/6: Direct note retrieval'
+[2026-03-06 10:20:20] INFO Sending email via local SMTP to envoy_test@critchley.biz
+[2026-03-06 10:20:20] INFO   Outbound Message-ID: <177279242034.1645.14197850675543327709@critchley.biz>
+[2026-03-06 10:20:20] INFO   Body preview (465 chars): '1. Phase owns the model \t6 remove next_model from LLM, add model to phase notes 2. Anti-loop: idle counter + dynamic available-phases list 3. Add email attachment parsing and processing 4. Auto-start gdata-server (notes server) if not running 5. Add next_phases, force_next, one_shot to all phase not'
+[2026-03-06 10:20:20] INFO Email sent successfully.
+[2026-03-06 10:20:20] INFO Stored copy in Sent folder.
+[2026-03-06 10:20:20] INFO   Sent email to: envoy_test@critchley.biz subject='Re: Test 1/6: Direct note retrieval'
+[2026-03-06 10:20:20] INFO Status is 'complete' - executing terminal actions...
+[2026-03-06 10:20:20] INFO Moving 1 email(s)...
+[2026-03-06 10:20:20] INFO   Quick-ID #1 resolved to <177279240381.1194572.10500677223981151908@critchley.biz> (imap_id=b'5')
+[2026-03-06 10:20:21] INFO   Moved email <177279240381.1194572.10500677223981151908@critchley.biz> from INBOX to Done
+[2026-03-06 10:20:21] INFO Deleting 1 email(s)...
+[2026-03-06 10:20:21] INFO   Quick-ID #1 resolved to <177279240381.1194572.10500677223981151908@critchley.biz> (imap_id=b'5')
+[2026-03-06 10:20:21] INFO   Deleted email <177279240381.1194572.10500677223981151908@critchley.biz>
+[2026-03-06 10:20:21] INFO Expunged deleted emails.
+[2026-03-06 10:20:21] INFO Processing complete for email.
+[2026-03-06 10:20:22] INFO IDLE: watching for new mail...

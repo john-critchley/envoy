@@ -1,0 +1,46 @@
+Subject: Re: Test 6/6: Self-knowledge — retention and organisation policy
+Date: Fri, 06 Mar 2026 10:27:00 +0000
+============================================================
+Here are the answers based on my current notes and configuration:
+
+1. **Current email retention / disposition policy**
+
+Documented in: `envoy/email-organization` ("Envoy Email Organization & Disposition").
+
+Key rule (verbatim):
+
+"**Default action:** When an email has been fully processed, Envoy moves it to the Done folder."
+
+Deletion rule (verbatim):
+
+"**Deletion policy:** Emails must only be deleted when the user has explicitly requested deletion, or in clear cases such as spam, test messages, or explicitly transient debugging mail."
+
+Additionally:
+
+"When in doubt, move to Done rather than delete. Preservation of user email history is the default bias."
+
+2. **Namespaces I may delete notes from autonomously during a maintenance run**
+
+From the operational discipline rules:
+
+- `scratch/`
+- `tmp/`
+
+These are temporary working namespaces. Notes in these namespaces must be deleted at the end of the task that created them, unless promoted to a permanent location.
+
+I do not autonomously delete notes outside those temporary namespaces unless explicitly instructed.
+
+3. **Task plan note key pattern**
+
+For multi-step tasks (>2 steps), I create a plan note using the pattern:
+
+`envoy/task/{subject-slug}/plan`
+
+The plan contains a numbered checklist. On each iteration I:
+- Load the plan
+- Tick off completed items
+- Execute the next unchecked item
+
+When complete, the plan note is deleted or promoted if it contains reusable content.
+
+— Envoy

@@ -1,0 +1,118 @@
+[2026-03-06 10:23:28] INFO IDLE: new mail signalled — processing
+[2026-03-06 10:23:28] INFO === Envoy Orchestrator ===
+[2026-03-06 10:23:28] INFO Context notes: envoy/start
+[2026-03-06 10:23:28] INFO Folder: INBOX, Criteria: UNSEEN
+[2026-03-06 10:23:28] INFO Loading start note: envoy/start
+[2026-03-06 10:23:28] INFO Loaded start note: Envoy Start Instructions
+[2026-03-06 10:23:28] INFO Loading CONTENTS note
+[2026-03-06 10:23:28] INFO Loaded CONTENTS note
+[2026-03-06 10:23:29] INFO Connected to IMAP host: imap
+[2026-03-06 10:23:29] INFO Available folders: Projects, Projects/envoy, Projects/JSONHTL-HTML-converter, Projects/JSOHTL-HTML-converter, Projects/Z80-sudoku-challenge, Active, john, DAV, Sent, Done, INBOX
+[2026-03-06 10:23:30] INFO Selected folder: INBOX
+[2026-03-06 10:23:30] INFO Found 1 message(s) matching 'UNSEEN'
+[2026-03-06 10:23:30] INFO Fetching message ID: b'7'
+[2026-03-06 10:23:30] INFO Parsed email: Test 4/6: Email disposition — move to Done from envoy_test@critchley.biz (Message-ID: <177279260592.1194572.8339316097306976727@critchley.biz>)
+[2026-03-06 10:23:30] INFO Total emails fetched: 1
+[2026-03-06 10:23:30] INFO Found 1 email(s)
+[2026-03-06 10:23:30] INFO Processing email Message-ID: <177279260592.1194572.8339316097306976727@critchley.biz>
+[2026-03-06 10:23:30] INFO Fetching note: envoy/states/triage
+[2026-03-06 10:23:30] INFO Fetched 1 notes
+[2026-03-06 10:23:30] INFO   Loaded state note: envoy/states/triage
+[2026-03-06 10:23:30] INFO === Iteration 1/8 (total: 1/24) === phase=triage model=gpt-4.1-mini idle=0
+[2026-03-06 10:23:30] INFO Calling OpenAI LLM...
+[2026-03-06 10:23:30] INFO   Context: 1 start note(s): ['envoy/start']
+[2026-03-06 10:23:30] INFO   Context: 1 original email(s)
+[2026-03-06 10:23:35] INFO HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[2026-03-06 10:23:35] INFO LLM call successful.
+[2026-03-06 10:23:35] INFO LLM Response: Status=gathering
+[2026-03-06 10:23:35] INFO   Reasoning: Email requests to move all read emails from INBOX to Done folder and report on count and their subjects. This email itself is in INBOX and marked as read, so move it to Done as a demonstration. To complete the task fully, a search and move for all other read emails would be needed, along with a report. Next phase set to gathering to search and load those emails for processing.
+[2026-03-06 10:23:35] INFO   Bundle key set: scratch/envoy-email-move-inbox-to-done-index
+[2026-03-06 10:23:35] INFO   Will search emails: 1 search(es)
+[2026-03-06 10:23:35] INFO Status is 'gathering' - fetching requested documents...
+[2026-03-06 10:23:35] INFO   LLM requested: 1 search(es)
+[2026-03-06 10:23:35] INFO   Searching: folder='INBOX' flags=SEEN
+[2026-03-06 10:23:35] INFO Searching folder 'INBOX' with criteria: SEEN
+[2026-03-06 10:23:36] INFO Found 7 matching emails in INBOX
+[2026-03-06 10:23:37] INFO Returning 7 header results from 'INBOX'
+[2026-03-06 10:23:37] INFO   Found 7 result(s)
+[2026-03-06 10:23:37] INFO   Total search results this iteration: 7
+[2026-03-06 10:23:37] INFO   Phase transition: triage -> gathering (idle reset)
+[2026-03-06 10:23:37] INFO Fetching note: envoy/states/gathering
+[2026-03-06 10:23:37] INFO Fetched 1 notes
+[2026-03-06 10:23:37] INFO   Loaded state note: envoy/states/gathering
+[2026-03-06 10:23:37] INFO === Iteration 2/8 (total: 2/24) === phase=gathering model=gpt-4.1-mini idle=0
+[2026-03-06 10:23:37] INFO Fetching note: scratch/envoy-email-move-inbox-to-done-index
+[2026-03-06 10:23:37] WARNING Failed to fetch note 'scratch/envoy-email-move-inbox-to-done-index': Document 'scratch/envoy-email-move-inbox-to-done-index' not found
+[2026-03-06 10:23:37] INFO Fetched 0 notes
+[2026-03-06 10:23:37] INFO Calling OpenAI LLM...
+[2026-03-06 10:23:37] INFO   Context: 1 start note(s): ['envoy/start']
+[2026-03-06 10:23:37] INFO   Context: 1 original email(s)
+[2026-03-06 10:23:37] INFO   Context: Working note present (201 chars)
+[2026-03-06 10:23:46] INFO HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[2026-03-06 10:23:46] INFO LLM call successful.
+[2026-03-06 10:23:46] INFO LLM Response: Status=working
+[2026-03-06 10:23:46] INFO   Reasoning: Fetched full bodies of the 7 read emails in INBOX to get subject details necessary for reporting after move. Next step is to move these emails to Done folder and report subject list and count.
+[2026-03-06 10:23:46] INFO   Will request emails by ID: ['<AMBPR07MB11950CE135BFE6CBC3EE5A5AEE768A@AMBPR07MB11950.eurprd07.prod.outlook.com>', '<AMBPR07MB11950EC7160D3FD4496680E79E769A@AMBPR07MB11950.eurprd07.prod.outlook.com>', '<177180038499.1047191.13214902107602556520@critchley.biz>', '<177228794004.2239153.1171179440905239364@critchley.biz>', '<177279245781.1194572.7509917067546708227@critchley.biz>', '<177279254188.1194572.2411317167366314061@critchley.biz>', '<177279260592.1194572.8339316097306976727@critchley.biz>']
+[2026-03-06 10:23:46] INFO Status is 'working' - fetching requested documents...
+[2026-03-06 10:23:46] INFO   LLM requested: 7 email(s) by ID
+[2026-03-06 10:23:46] INFO   Fetching 7 email(s) by ID: ['<AMBPR07MB11950CE135BFE6CBC3EE5A5AEE768A@AMBPR07MB11950.eurprd07.prod.outlook.com> (hint: INBOX)', '<AMBPR07MB11950EC7160D3FD4496680E79E769A@AMBPR07MB11950.eurprd07.prod.outlook.com> (hint: INBOX)', '<177180038499.1047191.13214902107602556520@critchley.biz> (hint: INBOX)', '<177228794004.2239153.1171179440905239364@critchley.biz> (hint: INBOX)', '<177279245781.1194572.7509917067546708227@critchley.biz> (hint: INBOX)', '<177279254188.1194572.2411317167366314061@critchley.biz> (hint: INBOX)', '<177279260592.1194572.8339316097306976727@critchley.biz> (hint: INBOX)']
+[2026-03-06 10:23:46] INFO Searching for Message-ID: <AMBPR07MB11950CE135BFE6CBC3EE5A5AEE768A@AMBPR07MB11950.eurprd07.prod.outlook.com> (hint: INBOX)
+[2026-03-06 10:23:46] INFO Parsed email: Re: Z80 programming from John Critchley <jsr_critchley@hotmail.com> (Message-ID: <AMBPR07MB11950CE135BFE6CBC3EE5A5AEE768A@AMBPR07MB11950.eurprd07.prod.outlook.com>)
+[2026-03-06 10:23:46] INFO Searching for Message-ID: <AMBPR07MB11950EC7160D3FD4496680E79E769A@AMBPR07MB11950.eurprd07.prod.outlook.com> (hint: INBOX)
+[2026-03-06 10:23:47] INFO Parsed email: Re: Z80 programming - Status Update from John Critchley <jsr_critchley@hotmail.com> (Message-ID: <AMBPR07MB11950EC7160D3FD4496680E79E769A@AMBPR07MB11950.eurprd07.prod.outlook.com>)
+[2026-03-06 10:23:47] INFO Searching for Message-ID: <177180038499.1047191.13214902107602556520@critchley.biz> (hint: INBOX)
+[2026-03-06 10:23:48] INFO Parsed email: Re: Fix jsonhtl_to_html.py --server mode (note write failed, please retry) from envoy_test@critchley.biz (Message-ID: <177180038499.1047191.13214902107602556520@critchley.biz>)
+[2026-03-06 10:23:48] INFO Searching for Message-ID: <177228794004.2239153.1171179440905239364@critchley.biz> (hint: INBOX)
+[2026-03-06 10:23:49] INFO Parsed email: Test: phase-owns-model — quick hello from john@critchley.biz (Message-ID: <177228794004.2239153.1171179440905239364@critchley.biz>)
+[2026-03-06 10:23:49] INFO Searching for Message-ID: <177279245781.1194572.7509917067546708227@critchley.biz> (hint: INBOX)
+[2026-03-06 10:23:49] INFO Parsed email: Test 2/6: Multi-step task — plan-first rule from envoy_test@critchley.biz (Message-ID: <177279245781.1194572.7509917067546708227@critchley.biz>)
+[2026-03-06 10:23:49] INFO Searching for Message-ID: <177279254188.1194572.2411317167366314061@critchley.biz> (hint: INBOX)
+[2026-03-06 10:23:50] INFO Parsed email: Test 3/6: Email search across a folder from envoy_test@critchley.biz (Message-ID: <177279254188.1194572.2411317167366314061@critchley.biz>)
+[2026-03-06 10:23:50] INFO Searching for Message-ID: <177279260592.1194572.8339316097306976727@critchley.biz> (hint: INBOX)
+[2026-03-06 10:23:50] INFO Parsed email: Test 4/6: Email disposition — move to Done from envoy_test@critchley.biz (Message-ID: <177279260592.1194572.8339316097306976727@critchley.biz>)
+[2026-03-06 10:23:50] INFO Fetched 7 emails by ID
+[2026-03-06 10:23:50] INFO   Retrieved 7/7 email(s)
+[2026-03-06 10:23:50] INFO   Phase transition: gathering -> working (idle reset)
+[2026-03-06 10:23:50] INFO Fetching note: envoy/states/working
+[2026-03-06 10:23:50] INFO Fetched 1 notes
+[2026-03-06 10:23:50] INFO   Loaded state note: envoy/states/working
+[2026-03-06 10:23:50] INFO === Iteration 3/8 (total: 3/24) === phase=working model=gpt-5.2-chat-latest idle=0
+[2026-03-06 10:23:50] INFO Fetching note: scratch/envoy-email-move-inbox-to-done-index
+[2026-03-06 10:23:50] WARNING Failed to fetch note 'scratch/envoy-email-move-inbox-to-done-index': Document 'scratch/envoy-email-move-inbox-to-done-index' not found
+[2026-03-06 10:23:50] INFO Fetched 0 notes
+[2026-03-06 10:23:50] INFO Calling OpenAI LLM...
+[2026-03-06 10:23:50] INFO   Context: 1 start note(s): ['envoy/start']
+[2026-03-06 10:23:50] INFO   Context: 1 original email(s)
+[2026-03-06 10:23:50] INFO   Context: 7 gathered email(s)
+[2026-03-06 10:23:50] INFO   Context: Working note present (192 chars)
+[2026-03-06 10:24:00] INFO HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+[2026-03-06 10:24:00] INFO LLM call successful.
+[2026-03-06 10:24:00] INFO LLM Response: Status=complete
+[2026-03-06 10:24:00] INFO   Reasoning: Identified 7 emails in INBOX marked as read (SEEN). Moved all of them to the Done folder as requested. No deletions performed, in accordance with the retention policy instruction.
+[2026-03-06 10:24:00] INFO Sending 1 email(s)...
+[2026-03-06 10:24:00] INFO Sending email to envoy_test@critchley.biz with subject 'Re: Test 4/6: Email disposition — move to Done'
+[2026-03-06 10:24:00] INFO Sending email via local SMTP to envoy_test@critchley.biz
+[2026-03-06 10:24:00] INFO   Outbound Message-ID: <177279264009.1645.8107449990407684960@critchley.biz>
+[2026-03-06 10:24:00] INFO   Body preview (415 chars): 'I have moved 7 read (Seen) emails from INBOX to the Done folder.  Subjects: 1. Re: Z80 programming 2. Re: Z80 programming - Status Update 3. Re: Fix jsonhtl_to_html.py --server mode (note write failed, please retry) 4. Test: phase-owns-model — quick hello 5. Test 2/6: Multi-step task — plan-first ru'
+[2026-03-06 10:24:00] INFO Email sent successfully.
+[2026-03-06 10:24:00] INFO Stored copy in Sent folder.
+[2026-03-06 10:24:00] INFO   Sent email to: envoy_test@critchley.biz subject='Re: Test 4/6: Email disposition — move to Done'
+[2026-03-06 10:24:00] INFO Status is 'complete' - executing terminal actions...
+[2026-03-06 10:24:00] INFO Moving 7 email(s)...
+[2026-03-06 10:24:00] INFO   Quick-ID #2 resolved to <AMBPR07MB11950CE135BFE6CBC3EE5A5AEE768A@AMBPR07MB11950.eurprd07.prod.outlook.com> (imap_id=b'1')
+[2026-03-06 10:24:01] INFO   Moved email <AMBPR07MB11950CE135BFE6CBC3EE5A5AEE768A@AMBPR07MB11950.eurprd07.prod.outlook.com> from INBOX to Done
+[2026-03-06 10:24:01] INFO   Quick-ID #3 resolved to <AMBPR07MB11950EC7160D3FD4496680E79E769A@AMBPR07MB11950.eurprd07.prod.outlook.com> (imap_id=b'2')
+[2026-03-06 10:24:01] INFO   Moved email <AMBPR07MB11950EC7160D3FD4496680E79E769A@AMBPR07MB11950.eurprd07.prod.outlook.com> from INBOX to Done
+[2026-03-06 10:24:01] INFO   Quick-ID #4 resolved to <177180038499.1047191.13214902107602556520@critchley.biz> (imap_id=b'3')
+[2026-03-06 10:24:01] INFO   Moved email <177180038499.1047191.13214902107602556520@critchley.biz> from INBOX to Done
+[2026-03-06 10:24:01] INFO   Quick-ID #5 resolved to <177228794004.2239153.1171179440905239364@critchley.biz> (imap_id=b'4')
+[2026-03-06 10:24:02] INFO   Moved email <177228794004.2239153.1171179440905239364@critchley.biz> from INBOX to Done
+[2026-03-06 10:24:02] INFO   Quick-ID #6 resolved to <177279245781.1194572.7509917067546708227@critchley.biz> (imap_id=b'5')
+[2026-03-06 10:24:02] INFO   Moved email <177279245781.1194572.7509917067546708227@critchley.biz> from INBOX to Done
+[2026-03-06 10:24:02] INFO   Quick-ID #7 resolved to <177279254188.1194572.2411317167366314061@critchley.biz> (imap_id=b'6')
+[2026-03-06 10:24:02] INFO   Moved email <177279254188.1194572.2411317167366314061@critchley.biz> from INBOX to Done
+[2026-03-06 10:24:02] INFO   Quick-ID #8 resolved to <177279260592.1194572.8339316097306976727@critchley.biz> (imap_id=b'7')
+[2026-03-06 10:24:03] INFO   Moved email <177279260592.1194572.8339316097306976727@critchley.biz> from INBOX to Done
+[2026-03-06 10:24:03] INFO Processing complete for email.
+[2026-03-06 10:24:03] INFO IDLE: processing done — re-entering IDLE
+[2026-03-06 10:24:03] INFO IDLE: watching for new mail...

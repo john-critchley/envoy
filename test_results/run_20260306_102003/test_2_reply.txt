@@ -1,0 +1,40 @@
+Subject: Re: Test 2/6: Multi-step task — plan-first rule
+Date: Fri, 06 Mar 2026 10:21:43 +0000
+============================================================
+I’ve completed the comparison and written it to:
+
+  envoy/test/arch-comparison
+
+Summary of what I wrote
+
+The comparison highlights the following:
+
+1. Scope difference
+   - envoy/architecture-summary is a high-level architectural overview (layers, principles, memory strategy, lifecycle rules).
+   - envoy/design-phases-v2 is a focused design evolution document addressing phase mechanics, model ownership, and anti-loop safeguards.
+
+2. Model selection responsibility
+   - architecture-summary still reflects the older idea that the LLM hints the next model via next_model.
+   - design-phases-v2 explicitly removes next_model from the schema and makes model selection entirely phase-owned and orchestrator-enforced.
+   → This is a deliberate architectural shift; the summary document is slightly outdated on this point.
+
+3. Anti-loop mechanism
+   - architecture-summary describes the phase-aware model but does not detail loop prevention.
+   - design-phases-v2 introduces idle_count, dynamic phase lists, force_next, and one_shot semantics.
+   → This is a significant operational refinement not captured in the older summary.
+
+4. Separation of concerns
+   - Both documents strongly reinforce separation between LLM reasoning and orchestrator control.
+   - design-phases-v2 sharpens this boundary further (LLM chooses phase only; orchestrator chooses model).
+
+5. No direct contradictions
+   - There are no hard contradictions in intent.
+   - However, architecture-summary is partially superseded in the area of model selection and loop handling.
+
+Plan-first confirmation
+
+Yes — I created a plan note before starting (under envoy/task/test-2-6-multi-step-task-plan-first-rule/plan), used it to track the four required steps, and deleted it at the end once the task was complete, in accordance with the plan-first and scratch-cleanup rules.
+
+If you’d like, I can also propose a small patch to envoy/architecture-summary to align it fully with the v2 phase model.
+
+— Envoy

@@ -1,0 +1,11 @@
+Subject: Re: Test 1/6: Direct note retrieval
+Date: Fri, 06 Mar 2026 10:20:20 +0000
+============================================================
+1. Phase owns the model 	6 remove next_model from LLM, add model to phase notes
+2. Anti-loop: idle counter + dynamic available-phases list
+3. Add email attachment parsing and processing
+4. Auto-start gdata-server (notes server) if not running
+5. Add next_phases, force_next, one_shot to all phase notes
+6. Remove hardcoded 20 result limit on email searches
+7. Progressive email summarization for large result sets
+8. Aggregate search results across multiple folders

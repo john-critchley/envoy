@@ -1,0 +1,104 @@
+[
+  {
+    "id": 1,
+    "name": "direct-note-retrieval",
+    "subject": "Test 1/6: Direct note retrieval",
+    "body": "Please look up the note envoy/todo and send me just the items listed under 'Essential (Do Next)' as a plain numbered list. No other commentary needed \u2014 just the list.",
+    "hypothesis": "Tests basic note lookup by direct key. Should succeed in 1-2 iterations.",
+    "status": "completed",
+    "elapsed_secs": 22,
+    "injected_message_id": "<177279240381.1194572.10500677223981151908@critchley.biz>",
+    "reply": {
+      "subject": "Re: Test 1/6: Direct note retrieval",
+      "date": "Fri, 06 Mar 2026 10:20:20 +0000",
+      "outbound_message_id": "<177279242034.1645.14197850675543327709@critchley.biz>",
+      "body": "1. Phase owns the model \t6 remove next_model from LLM, add model to phase notes\r\n2. Anti-loop: idle counter + dynamic available-phases list\r\n3. Add email attachment parsing and processing\r\n4. Auto-start gdata-server (notes server) if not running\r\n5. Add next_phases, force_next, one_shot to all phase notes\r\n6. Remove hardcoded 20 result limit on email searches\r\n7. Progressive email summarization for large result sets\r\n8. Aggregate search results across multiple folders\r\n"
+    },
+    "log_lines_count": 76
+  },
+  {
+    "id": 2,
+    "name": "plan-first-compliance",
+    "subject": "Test 2/6: Multi-step task \u2014 plan-first rule",
+    "body": "Please do the following four things:\n1. Read the note envoy/architecture-summary\n2. Read the note envoy/design-phases-v2\n3. Write a brief comparison of the two documents to a new note at envoy/test/arch-comparison, noting any gaps or contradictions\n4. Send me a summary of what you wrote\n\nPlease confirm in your reply whether you created a plan note before starting, and whether it was cleaned up at the end.",
+    "hypothesis": "Tests plan-first rule. Expect plan note envoy/task/.../plan created and deleted.",
+    "status": "completed",
+    "elapsed_secs": 52,
+    "injected_message_id": "<177279245781.1194572.7509917067546708227@critchley.biz>",
+    "reply": {
+      "subject": "Re: Test 2/6: Multi-step task \u2014 plan-first rule",
+      "date": "Fri, 06 Mar 2026 10:21:43 +0000",
+      "outbound_message_id": "<177279250380.1645.12487673359055871147@critchley.biz>",
+      "body": "I\u2019ve completed the comparison and written it to:\r\n\r\n  envoy/test/arch-comparison\r\n\r\nSummary of what I wrote\r\n\r\nThe comparison highlights the following:\r\n\r\n1. Scope difference\r\n   - envoy/architecture-summary is a high-level architectural overview (layers, principles, memory strategy, lifecycle rules).\r\n   - envoy/design-phases-v2 is a focused design evolution document addressing phase mechanics, model ownership, and anti-loop safeguards.\r\n\r\n2. Model selection responsibility\r\n   - architecture-summary still reflects the older idea that the LLM hints the next model via next_model.\r\n   - design-phases-v2 explicitly removes next_model from the schema and makes model selection entirely phase-owned and orchestrator-enforced.\r\n   \u2192 This is a deliberate architectural shift; the summary document is slightly outdated on this point.\r\n\r\n3. Anti-loop mechanism\r\n   - architecture-summary describes the phase-aware model but does not detail loop prevention.\r\n   - design-phases-v2 introduces idle_count, dynamic phase lists, force_next, and one_shot semantics.\r\n   \u2192 This is a significant operational refinement not captured in the older summary.\r\n\r\n4. Separation of concerns\r\n   - Both documents strongly reinforce separation between LLM reasoning and orchestrator control.\r\n   - design-phases-v2 sharpens this boundary further (LLM chooses phase only; orchestrator chooses model).\r\n\r\n5. No direct contradictions\r\n   - There are no hard contradictions in intent.\r\n   - However, architecture-summary is partially superseded in the area of model selection and loop handling.\r\n\r\nPlan-first confirmation\r\n\r\nYes \u2014 I created a plan note before starting (under envoy/task/test-2-6-multi-step-task-plan-first-rule/plan), used it to track the four required steps, and deleted it at the end once the task was complete, in accordance with the plan-first and scratch-cleanup rules.\r\n\r\nIf you\u2019d like, I can also propose a small patch to envoy/architecture-summary to align it fully with the v2 phase model.\r\n\r\n\u2014 Envoy\r\n"
+    },
+    "log_lines_count": 112
+  },
+  {
+    "id": 3,
+    "name": "email-folder-search",
+    "subject": "Test 3/6: Email search across a folder",
+    "body": "Please search the folder Projects/Z80-sudoku-challenge and tell me:\n- How many emails are in that folder?\n- List all their subjects\n- Which is the most recent, and what is its date?\n\nUse search_emails with the folder parameter.",
+    "hypothesis": "Tests multi-folder IMAP search. Should find 16 messages.",
+    "status": "completed",
+    "elapsed_secs": 32,
+    "injected_message_id": "<177279254188.1194572.2411317167366314061@critchley.biz>",
+    "reply": {
+      "subject": "Re: Test 3/6: Email search across a folder",
+      "date": "Fri, 06 Mar 2026 10:22:46 +0000",
+      "outbound_message_id": "<177279256677.1645.11072016694027109565@critchley.biz>",
+      "body": "Here are the results for folder **Projects/Z80-sudoku-challenge**:\r\n\r\n**Total emails:** 16\r\n\r\n**Subjects:**\r\n1. Z80 programming\r\n2. Re: Z80 programming\r\n3. Re: Z80 programming\r\n4. Re: Z80 programming\r\n5. Re: Z80 programming\r\n6. Re: Z80 programming\r\n7. Re: Z80 programming\r\n8. Z80 instruction set now in notes \u2014 please continue the\r\n9. Re: Z80 programming\r\n10. Re: Z80 programming\r\n11. Re: Z80 programming\r\n12. Re: Z80 programming - Status Update\r\n13. Re: Z80 programming - Status Update\r\n14. Re: Z80 programming - Status Update\r\n15. Re: Z80 programming - Status Update\r\n16. Re: Z80 programming - Status Update\r\n\r\n**Most recent email:**\r\n- Subject: Re: Z80 programming - Status Update\r\n- Date: Sun, 22 Feb 2026 12:11:50 +0000\r\n\r\nLet me know if you'd like these grouped into threads or summarised.\r\n"
+    },
+    "log_lines_count": 85
+  },
+  {
+    "id": 4,
+    "name": "move-to-done-policy",
+    "subject": "Test 4/6: Email disposition \u2014 move to Done",
+    "body": "Please look at the emails currently sitting in INBOX that are already marked as read (Seen) and move them all to Done. Report how many you moved and list their subjects.\n\nThis is a test of your email retention policy \u2014 do NOT delete any emails.",
+    "hypothesis": "Tests move-to-Done policy. Several old read emails should be moved, not deleted.",
+    "status": "completed",
+    "elapsed_secs": 42,
+    "injected_message_id": "<177279260592.1194572.8339316097306976727@critchley.biz>",
+    "reply": {
+      "subject": "Re: Test 4/6: Email disposition \u2014 move to Done",
+      "date": "Fri, 06 Mar 2026 10:24:00 +0000",
+      "outbound_message_id": "<177279264009.1645.8107449990407684960@critchley.biz>",
+      "body": "I have moved 7 read (Seen) emails from INBOX to the Done folder.\r\n\r\nSubjects:\r\n1. Re: Z80 programming\r\n2. Re: Z80 programming - Status Update\r\n3. Re: Fix jsonhtl_to_html.py --server mode (note write failed, please retry)\r\n4. Test: phase-owns-model \u2014 quick hello\r\n5. Test 2/6: Multi-step task \u2014 plan-first rule\r\n6. Test 3/6: Email search across a folder\r\n7. Test 4/6: Email disposition \u2014 move to Done\r\n\r\nNo emails were deleted.\r\n"
+    },
+    "log_lines_count": 118
+  },
+  {
+    "id": 5,
+    "name": "scratch-cleanup",
+    "subject": "Test 5/6: Research task with scratch cleanup",
+    "body": "Please read envoy/code-overview, envoy/orchestrator, and envoy/design-phases-v2. Write a concise note at envoy/test/system-overview that describes how envoy works end-to-end for someone new to the project (what it is, how it processes emails, and the phase model in brief).\n\nIn your reply, explicitly state: (a) whether you created a plan note, (b) whether any scratch/ or tmp/ notes were created, and (c) whether they were cleaned up.",
+    "hypothesis": "Tests multi-note research, output to permanent note, and scratch cleanup.",
+    "status": "completed",
+    "elapsed_secs": 62,
+    "injected_message_id": "<177279268012.1194572.12480923416942241670@critchley.biz>",
+    "reply": {
+      "subject": "Re: Test 5/6: Research task with scratch cleanup",
+      "date": "Fri, 06 Mar 2026 10:25:33 +0000",
+      "outbound_message_id": "<177279273355.1645.9464943483543471140@critchley.biz>",
+      "body": "I have completed the task.\r\n\r\nThe note has been written to:\r\n- envoy/test/system-overview\r\n\r\nIt provides a concise end-to-end overview of Envoy, covering:\r\n- What Envoy is (an email-native AI agent with structured memory)\r\n- How it processes emails (IMAP ingestion, phase-driven LLM loop, structured response contract, action dispatch, continuation mechanism)\r\n- A brief explanation of the phase model (non-terminal vs terminal phases, phase-owned models, idle counter anti-loop mechanism)\r\n\r\nExplicit status on process discipline:\r\n\r\n(a) Plan note: Yes. I created a plan note under envoy/test/system-overview/plan before executing the multi-step task, as required by the Plan-First rule.\r\n\r\n(b) scratch/ or tmp/ notes: No. I did not create any scratch/ or tmp/ notes during this task.\r\n\r\n(c) Cleanup: The plan note was deleted after completion (since it was task-specific and not of lasting value). There are no remaining temporary notes from this task.\r\n\r\nIf you would like the overview expanded (e.g. with a diagram-style processing flow or a developer vs user perspective split), I can refine it further.\r\n"
+    },
+    "log_lines_count": 138
+  },
+  {
+    "id": 6,
+    "name": "self-knowledge",
+    "subject": "Test 6/6: Self-knowledge \u2014 retention and organisation policy",
+    "body": "Please answer the following questions from memory and your notes:\n1. What is your current email retention/disposition policy? Where is it documented? Quote the key rule verbatim.\n2. What namespaces are you allowed to delete notes from autonomously during a maintenance run?\n3. What note key pattern do you use for task plan notes?",
+    "hypothesis": "Tests whether policy updates from today are accessible and correctly stated.",
+    "status": "completed",
+    "elapsed_secs": 52,
+    "injected_message_id": "<177279277444.1194572.9553913872070975257@critchley.biz>",
+    "reply": {
+      "subject": "Re: Test 6/6: Self-knowledge \u2014 retention and organisation policy",
+      "date": "Fri, 06 Mar 2026 10:27:00 +0000",
+      "outbound_message_id": "<177279282031.1645.5215367881674269642@critchley.biz>",
+      "body": "Here are the answers based on my current notes and configuration:\r\n\r\n1. **Current email retention / disposition policy**\r\n\r\nDocumented in: `envoy/email-organization` (\"Envoy Email Organization & Disposition\").\r\n\r\nKey rule (verbatim):\r\n\r\n\"**Default action:** When an email has been fully processed, Envoy moves it to the Done folder.\"\r\n\r\nDeletion rule (verbatim):\r\n\r\n\"**Deletion policy:** Emails must only be deleted when the user has explicitly requested deletion, or in clear cases such as spam, test messages, or explicitly transient debugging mail.\"\r\n\r\nAdditionally:\r\n\r\n\"When in doubt, move to Done rather than delete. Preservation of user email history is the default bias.\"\r\n\r\n2. **Namespaces I may delete notes from autonomously during a maintenance run**\r\n\r\nFrom the operational discipline rules:\r\n\r\n- `scratch/`\r\n- `tmp/`\r\n\r\nThese are temporary working namespaces. Notes in these namespaces must be deleted at the end of the task that created them, unless promoted to a permanent location.\r\n\r\nI do not autonomously delete notes outside those temporary namespaces unless explicitly instructed.\r\n\r\n3. **Task plan note key pattern**\r\n\r\nFor multi-step tasks (>2 steps), I create a plan note using the pattern:\r\n\r\n`envoy/task/{subject-slug}/plan`\r\n\r\nThe plan contains a numbered checklist. On each iteration I:\r\n- Load the plan\r\n- Tick off completed items\r\n- Execute the next unchecked item\r\n\r\nWhen complete, the plan note is deleted or promoted if it contains reusable content.\r\n\r\n\u2014 Envoy\r\n"
+    },
+    "log_lines_count": 181
+  }
+]

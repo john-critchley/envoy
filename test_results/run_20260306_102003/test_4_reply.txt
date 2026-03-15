@@ -1,0 +1,15 @@
+Subject: Re: Test 4/6: Email disposition — move to Done
+Date: Fri, 06 Mar 2026 10:24:00 +0000
+============================================================
+I have moved 7 read (Seen) emails from INBOX to the Done folder.
+
+Subjects:
+1. Re: Z80 programming
+2. Re: Z80 programming - Status Update
+3. Re: Fix jsonhtl_to_html.py --server mode (note write failed, please retry)
+4. Test: phase-owns-model — quick hello
+5. Test 2/6: Multi-step task — plan-first rule
+6. Test 3/6: Email search across a folder
+7. Test 4/6: Email disposition — move to Done
+
+No emails were deleted.

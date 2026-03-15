@@ -19,6 +19,10 @@ from typing import List, Dict, Any, Optional
 import subprocess
 import logging
 import re
+import base64
+import smtplib
+import netrc
+import requests
 
 
 # Logging setup
@@ -48,10 +52,23 @@ START_NOTE = 'envoy/start'  # Initial context note, always loaded
 EMAIL_BODY_WARN_CHARS = 4000  # Log a warning if outbound email body exceeds this length
 
 
-def deliver_via_mail(to: str, subject: str, body: str,
-                     from_addr: str = 'Envoy <envoy@critchley.biz>',
-                     in_reply_to: str = None) -> bytes:
-    """Deliver an email via sendmail. Returns raw message bytes."""
+SMTP_HOST = 'smtp-relay.brevo.com'
+SMTP_PORT = 587
+SMTP_NETRC_HOST = 'smtp-relay.brevo.com'
+
+# Local addresses delivered via pomelo's Postfix (localhost:25).
+# Loaded from mail_routing.json alongside this file.
+# ZoneEdit MX routes @critchley.biz onward: john@ → Bluewin, * → Hotmail/Live.
+_routing_path = os.path.join(os.path.dirname(__file__), 'mail_routing.json')
+with open(_routing_path) as _f:
+    LOCAL_SMTP_ADDRESSES: dict = json.load(_f)['local_smtp']
+
+
+def _build_message(to: str, subject: str, body: str,
+                   from_addr: str, in_reply_to: str,
+                   references: Optional[str] = None,
+                   attachments: Optional[List[Dict[str, str]]] = None) -> EmailMessage:
+    """Build an EmailMessage. Each attachment dict must have 'filename' and 'content' (str)."""
     msg = EmailMessage()
     msg['From'] = from_addr
     msg['To'] = to
@@ -60,31 +77,77 @@ def deliver_via_mail(to: str, subject: str, body: str,
     msg['Message-ID'] = make_msgid(domain='critchley.biz')
     if in_reply_to:
         msg['In-Reply-To'] = in_reply_to
+    if references:
+        msg['References'] = references
     msg.set_content(body)
+    for att in (attachments or []):
+        msg.add_attachment(
+            att['content'].encode('utf-8'),
+            maintype='text',
+            subtype='plain',
+            filename=att['filename'],
+        )
+    return msg
+
+
+def deliver_via_local_smtp(to: str, subject: str, body: str,
+                            from_addr: str = 'Envoy <envoy@critchley.biz>',
+                            in_reply_to: str = None,
+                            references: str = None,
+                            attachments: Optional[List[Dict[str, str]]] = None) -> bytes:
+    """Deliver an email via pomelo's local Postfix (no auth). Returns raw message bytes."""
+    msg = _build_message(to, subject, body, from_addr, in_reply_to, references, attachments)
     raw = msg.as_bytes()
-    logger.info(f"Sending email via sendmail to {to}")
-    subprocess.run(['/usr/sbin/sendmail', '-t'], input=raw, check=True)
+    logger.info(f"Sending email via local SMTP to {to}")
+    logger.info(f"  Outbound Message-ID: {msg['Message-ID']}")
+    preview = body[:300].replace('\n', ' ')
+    logger.info(f"  Body preview ({len(body)} chars): {preview!r}")
+    with smtplib.SMTP('localhost', 25, timeout=30) as smtp:
+        smtp.send_message(msg)
     return raw
 
 
-# Address rewriting: outbound addresses blocked by remote servers are rewritten
-# to local aliases, all delivered via sendmail.
-EMAIL_REWRITE = {
-    'john.critchley@bluewin.ch': 'john@critchley.biz',
-    'jsr_critchley@hotmail.com': 'john.envoy@critchley.biz',
-}
+def deliver_via_brevo(to: str, subject: str, body: str,
+                      from_addr: str = 'Envoy <envoy@critchley.biz>',
+                      in_reply_to: str = None,
+                      references: str = None,
+                      attachments: Optional[List[Dict[str, str]]] = None) -> bytes:
+    """Deliver an email via Brevo SMTP relay. Returns raw message bytes."""
+    msg = _build_message(to, subject, body, from_addr, in_reply_to, references, attachments)
+    raw = msg.as_bytes()
+    logger.info(f"Sending email via Brevo SMTP to {to}")
+    logger.info(f"  Outbound Message-ID: {msg['Message-ID']}")
+    preview = body[:300].replace('\n', ' ')
+    logger.info(f"  Body preview ({len(body)} chars): {preview!r}")
+    auth = netrc.netrc().authenticators(SMTP_NETRC_HOST)
+    smtp_user, smtp_password = auth[0], auth[2]
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
+        smtp.ehlo()
+        smtp.starttls()
+        smtp.ehlo()
+        smtp.login(smtp_user, smtp_password)
+        smtp.send_message(msg)
+    return raw
+
+
+# Keep deliver_via_mail as an alias for Brevo (used by any remaining callers).
+deliver_via_mail = deliver_via_brevo
 
 
 def resolve_delivery(raw: str):
     """
-    Clean a raw email address and resolve the delivery target.
+    Clean a raw email address and resolve the delivery function and target.
 
-    Returns (deliver_via_mail, target_address), rewriting the address if needed.
+    Internal addresses (john, envoy) go via local Postfix.
+    Everything else goes via Brevo.
+    Returns (deliver_fn, target_address).
     """
     _, addr = parseaddr(raw)
     if not addr:
         addr = raw.strip()
-    return deliver_via_mail, EMAIL_REWRITE.get(addr, addr)
+    if addr in LOCAL_SMTP_ADDRESSES:
+        return deliver_via_local_smtp, LOCAL_SMTP_ADDRESSES[addr]
+    return deliver_via_brevo, addr
 
 
 def map_email_address(raw: str) -> str:
@@ -292,6 +355,232 @@ def fetch_emails_by_id(client: IMAPClient, email_fetches: List['EmailFetch'], fo
 
 _HEADER_FIELDS = 'DATE SUBJECT FROM TO CC MESSAGE-ID IN-REPLY-TO REFERENCES'
 
+_MID_PATTERN = re.compile(r'<[^>@\s]+@[^>\s]+>')
+
+
+def _parse_email_date(date_str: str):
+    """Parse email Date header for sorting. Returns epoch on failure."""
+    from email.utils import parsedate_to_datetime
+    import datetime
+    try:
+        return parsedate_to_datetime(date_str or '')
+    except Exception:
+        return datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+
+
+class EmailCache:
+    """In-memory cache of email headers/bodies, keyed by normalised Message-ID."""
+
+    def __init__(self):
+        self._store: Dict[str, Dict[str, Any]] = {}
+
+    @staticmethod
+    def _key(message_id: str) -> str:
+        mid = message_id.strip()
+        if mid.startswith('<') and mid.endswith('>'):
+            mid = mid[1:-1]
+        return mid
+
+    def get(self, message_id: str) -> Optional[Dict[str, Any]]:
+        return self._store.get(self._key(message_id))
+
+    def put(self, entry: Dict[str, Any]):
+        k = self._key(entry.get('message_id', ''))
+        if k:
+            self._store[k] = entry
+
+    def remove(self, message_id: str):
+        self._store.pop(self._key(message_id), None)
+
+    def update_folder(self, message_id: str, folder: str):
+        entry = self.get(message_id)
+        if entry:
+            entry['imap_folder'] = folder
+
+    def __contains__(self, message_id: str) -> bool:
+        return self._key(message_id) in self._store
+
+    def __len__(self) -> int:
+        return len(self._store)
+
+
+def _fetch_headers_only(client: IMAPClient, imap_id: bytes, folder: str) -> Dict[str, Any]:
+    """Fetch headers-only for a specific IMAP message. Returns dict with body=None."""
+    status, data = client.connection.fetch(
+        imap_id, f'(FLAGS BODY.PEEK[HEADER.FIELDS ({_HEADER_FIELDS})])'
+    )
+    if status != 'OK' or not data:
+        return {}
+    # IMAP responses may contain multiple items; find the (metadata, header_bytes) tuple.
+    response_tuple = None
+    for item in data:
+        if isinstance(item, tuple) and len(item) == 2 and isinstance(item[1], bytes):
+            response_tuple = item
+            break
+    if not response_tuple:
+        return {}
+    flags_str = response_tuple[0].decode('utf-8', errors='replace')
+    header_bytes = response_tuple[1]
+    parsed = parse_email_headers(header_bytes, flags_str, folder)
+    parsed['imap_id'] = imap_id
+    parsed['imap_folder'] = parsed.pop('folder', folder)
+    parsed['body'] = None
+    return parsed
+
+
+def fetch_thread_chain(
+    client: IMAPClient,
+    trigger: Dict[str, Any],
+    cache: EmailCache,
+    folder_list: List[str],
+    bundle_note_doc: Optional[Dict[str, Any]] = None,
+    max_ancestors: int = 15,
+):
+    """Build the email thread chain for the trigger.
+
+    Returns (pool, not_available) where:
+      pool           — list with trigger as [0], ancestors sorted newest-first as [1:]
+      not_available  — set of Message-ID strings not found in any IMAP folder
+
+    The trigger (#1) always has a full body. In-Reply-To (direct parent) is
+    upgraded to full body automatically. Older ancestors are headers-only;
+    the LLM can request full bodies via add_emails with the Quick-ID.
+    """
+    def _mid(s):
+        s = s.strip()
+        if s.startswith('<') and s.endswith('>'):
+            s = s[1:-1]
+        return s
+
+    trigger_mid = _mid(trigger.get('message_id', ''))
+    cache.put(trigger)
+
+    # Remember which folder was selected before we start searching across all folders,
+    # so we can restore it afterwards (IMAP SELECT side-effects the session state).
+    _folder_before = client.current_folder
+
+    candidate_mids = []
+    seen = {trigger_mid}
+
+    # References header: full ancestor chain (space-separated Message-IDs)
+    refs_raw = trigger.get('references', '')
+    if refs_raw:
+        for m in _MID_PATTERN.findall(refs_raw):
+            mid = _mid(m)
+            if mid and mid not in seen:
+                candidate_mids.append(mid)
+                seen.add(mid)
+        candidate_mids = candidate_mids[:max_ancestors]
+
+    # Always include In-Reply-To if not already covered by References.
+    # This handles the case where a mailer sets In-Reply-To to a MID that was
+    # omitted from References (malformed email), ensuring the direct parent is
+    # still searched and, if absent, appears in not_available.
+    irt = _mid(trigger.get('in_reply_to', ''))
+    if irt and irt not in seen:
+        candidate_mids.append(irt)
+        seen.add(irt)
+
+    # Scan bundle note text for additional Message-IDs (continuation runs only).
+    # Cap to avoid IMAP search explosion from large bundle notes.
+    _MAX_BUNDLE_IDS = 10
+    if bundle_note_doc:
+        bundle_text = json.dumps(bundle_note_doc)
+        for m in _MID_PATTERN.findall(bundle_text):
+            if len(candidate_mids) >= max_ancestors + _MAX_BUNDLE_IDS:
+                break
+            mid = _mid(m)
+            if mid and mid not in seen:
+                candidate_mids.append(mid)
+                seen.add(mid)
+
+    search_order = ['INBOX', 'Done', 'Sent'] + [
+        f for f in folder_list if f not in ('INBOX', 'Done', 'Sent')
+    ]
+    not_available = set()
+    for mid in candidate_mids:
+        if mid in cache:
+            continue
+        found = False
+        for folder in search_order:
+            try:
+                client.select_folder(folder)
+                imap_ids = client.search(f'HEADER Message-ID "<{mid}>"')
+                if not imap_ids:
+                    imap_ids = client.search(f'HEADER Message-ID "{mid}"')
+                if imap_ids:
+                    entry = _fetch_headers_only(client, imap_ids[0], folder)
+                    if entry:
+                        cache.put(entry)
+                    found = True
+                    break
+            except Exception as e:
+                logger.debug(f"  Thread: search in '{folder}' for <{mid}> failed: {e}")
+        if not found:
+            not_available.add(mid)
+            logger.info(f"  Thread: <{mid}> not found in any folder")
+
+    # Upgrade the In-Reply-To direct parent to full body.
+    # All other ancestors remain headers-only; the LLM can request full bodies
+    # via add_emails if needed. Envoy's own sent replies are findable via the
+    # Sent folder (the References chain on outgoing emails ensures this).
+    irt_mid = _mid(trigger.get('in_reply_to', ''))
+    if irt_mid and irt_mid in cache:
+        entry = cache.get(irt_mid)
+        if entry.get('body') is None:
+            imap_id = entry.get('imap_id')
+            folder = entry.get('imap_folder', 'INBOX')
+            if imap_id:
+                try:
+                    client.select_folder(folder)
+                    raw = client.fetch(imap_id)
+                    full = parse_email_message(raw)
+                    full['imap_id'] = imap_id
+                    full['imap_folder'] = folder
+                    cache.put(full)
+                    logger.info(f"  Thread: upgraded In-Reply-To <{irt_mid}> to full body")
+                except Exception as e:
+                    logger.warning(f"  Thread: failed to upgrade In-Reply-To <{irt_mid}>: {e}")
+
+    # Build pool: trigger + ancestors in newest-first order.
+    # candidate_mids is in References order (oldest first), so reverse it.
+    # Fall back to date sort only for bundle-note extras not in References order.
+    refs_mids_set = set(candidate_mids[:max_ancestors])
+    refs_ancestors = []
+    extra_ancestors = []
+    for mid in reversed(candidate_mids):
+        if mid in not_available:
+            continue
+        entry = cache.get(mid)
+        if not entry:
+            continue
+        if mid in refs_mids_set:
+            refs_ancestors.append(entry)
+        else:
+            extra_ancestors.append(entry)
+    extra_ancestors.sort(key=lambda e: _parse_email_date(e.get('date', '')), reverse=True)
+    ancestors = refs_ancestors + extra_ancestors
+
+    pool = [cache.get(trigger_mid) or trigger] + ancestors
+    logger.info(f"  Thread chain: {len(pool)} email(s), {len(not_available)} not available")
+
+    # Restore the IMAP folder that was selected before we began searching across folders.
+    if _folder_before:
+        try:
+            client.select_folder(_folder_before)
+        except Exception as e:
+            logger.warning(f"  Thread: could not restore selected folder '{_folder_before}': {e}")
+
+    return pool, not_available
+
+
+def _decode_header_value(raw: str) -> str:
+    """Decode a MIME-encoded header value (e.g. =?utf-8?b?...?=) to plain text."""
+    try:
+        return str(email.header.make_header(email.header.decode_header(raw)))
+    except Exception:
+        return raw
+
 
 def parse_email_headers(raw_header_bytes: bytes, flags_str: str, folder: str) -> Dict[str, Any]:
     """
@@ -310,13 +599,13 @@ def parse_email_headers(raw_header_bytes: bytes, flags_str: str, folder: str) ->
         if lower.startswith('date:'):
             result['date'] = line[5:].strip()
         elif lower.startswith('subject:'):
-            result['subject'] = line[8:].strip()
+            result['subject'] = _decode_header_value(line[8:].strip())
         elif lower.startswith('from:'):
-            result['from'] = line[5:].strip()
+            result['from'] = _decode_header_value(line[5:].strip())
         elif lower.startswith('to:'):
-            result['to'] = line[3:].strip()
+            result['to'] = _decode_header_value(line[3:].strip())
         elif lower.startswith('cc:'):
-            result['cc'] = line[3:].strip()
+            result['cc'] = _decode_header_value(line[3:].strip())
         elif lower.startswith('message-id:'):
             result['message_id'] = line[11:].strip()
         elif lower.startswith('in-reply-to:'):
@@ -406,6 +695,7 @@ def call_llm(
     bundle_notes: Optional[List[Dict[str, Any]]] = None,
     current_phase: str = 'triage',
     available_phases_block: str = '',
+    thread_not_available: Optional[set] = None,
 ) -> EnvoyResponse:
     """
     Call OpenAI with structured output using separate messages.
@@ -464,7 +754,12 @@ def call_llm(
             "content": (
                 "You are Envoy, an email-native AI agent. "
                 "Process emails and decide on actions. "
-                "Return structured responses using the EnvoyResponse schema."
+                "Return structured responses using the EnvoyResponse schema. "
+                "Each email in context is assigned a Quick-ID (#1, #2, ...) shown in its header. "
+                "RECOMMENDED: When specifying move_emails or delete_emails, use the Quick-ID "
+                "(e.g. '#1') rather than the full Message-ID. "
+                "Quick-IDs are short integers — safe to copy without transcription errors. "
+                "Real Message-IDs contain '@' and are long opaque strings that are easily mangled."
             )
         })
 
@@ -472,21 +767,21 @@ def call_llm(
         for start_note_data in start_notes:
             messages.append({
                 "role": "user",
-                "content": f"=== INITIAL CONTEXT: {start_note_data['key']} ===\n{json.dumps(start_note_data['doc'], indent=2)}"
+                "content": f"〶 Initial context: {start_note_data['key']}\n{json.dumps(start_note_data['doc'], indent=2)}"
             })
 
         # CONTENTS note for note discovery
         if contents_note:
             messages.append({
                 "role": "user",
-                "content": f"=== NOTES INDEX (CONTENTS) ===\n{json.dumps(contents_note, indent=2)}"
+                "content": f"〶 Notes index (contents)\n{json.dumps(contents_note, indent=2)}"
             })
 
         # Phase instruction note (envoy/states/{phase}) — guidance for current phase
         if state_note:
             messages.append({
                 "role": "user",
-                "content": f"=== PHASE INSTRUCTIONS: {current_phase.upper()} ===\n{json.dumps(state_note, indent=2)}"
+                "content": f"〶 Phase instructions: {current_phase}\n{json.dumps(state_note, indent=2)}"
             })
 
         # Bundle notes — auto-loaded context for this thread/topic
@@ -494,27 +789,29 @@ def call_llm(
             for bn in bundle_notes:
                 messages.append({
                     "role": "user",
-                    "content": f"=== BUNDLE CONTEXT: {bn['key']} ===\n{json.dumps(bn['doc'], indent=2)}"
+                    "content": f"〶 Bundle context: {bn['key']}\n{json.dumps(bn['doc'], indent=2)}"
                 })
 
         # Available IMAP folders
         if folder_list:
             messages.append({
                 "role": "user",
-                "content": f"=== AVAILABLE IMAP FOLDERS ===\n{', '.join(folder_list)}"
+                "content": f"〶 Available IMAP folders\n{', '.join(folder_list)}"
             })
 
         # Iteration info with available phases
         iter_content = (
-            f"=== ITERATION {iteration}/{max_continuous_iterations} this run "
-            f"(total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) ===\n"
+            f"〶 Iteration {iteration}/{max_continuous_iterations} this run "
+            f"(total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS})\n"
             f"Current phase: {current_phase}\n"
         )
         if available_phases_block:
             iter_content += available_phases_block + "\n"
         iter_content += (
             "Set 'status' to the next phase from the available list above.\n"
-            "Set 'bundle_key' if you have identified or created a context bundle for this thread."
+            "Set 'bundle_key' if you have identified or created a context bundle for this thread.\n"
+            "When referencing emails in actions (move, delete, add_emails), use Quick-IDs (#1, #2, ...)"
+            " rather than full Message-IDs wherever possible."
         )
         messages.append({"role": "user", "content": iter_content})
 
@@ -522,69 +819,103 @@ def call_llm(
         if working_note:
             messages.append({
                 "role": "user",
-                "content": f"=== WORKING NOTE (from previous iteration) ===\n{working_note}"
+                "content": f"〶 Working note\n{working_note}"
             })
 
         # Results from previous iteration's gathering actions
         if gather_results:
             messages.append({
                 "role": "user",
-                "content": "=== RESULTS FROM PREVIOUS ITERATION ===\n" + "\n".join(f"  {r}" for r in gather_results)
+                "content": "〶 Results from previous iteration\n" + "\n".join(f"  {r}" for r in gather_results)
             })
 
         # Gathered notes (if any)
         if gathered_notes:
-            notes_content = "=== GATHERED NOTES ===\n"
+            notes_content = "〶 Gathered notes\n"
             for note_data in gathered_notes:
-                notes_content += f"\n--- Note: {note_data['key']} ---\n"
+                notes_content += f"\n〶 Note: {note_data['key']}\n"
                 notes_content += json.dumps(note_data['doc'], indent=2) + "\n"
             messages.append({
                 "role": "user",
                 "content": notes_content
             })
 
-        # Each email as separate message
+        # Each email in the thread pool as a separate message.
+        # Determine which pool entry is the direct In-Reply-To of the trigger (#1).
+        _trigger = emails[0] if emails else {}
+        _irt_raw = _trigger.get('in_reply_to', '').strip()
+        _irt_mid = EmailCache._key(_irt_raw) if _irt_raw else None
+        _pool_mids = {EmailCache._key(em.get('message_id', '')): i for i, em in enumerate(emails, 1)}
+
         for i, email_msg in enumerate(emails, 1):
-            email_content = f"""--- Email {i} ---
-From: {email_msg['from']}
-To: {email_msg['to']}
-Subject: {email_msg['subject']}
-Date: {email_msg['date']}
-Message-ID: {email_msg['message_id']}"""
+            if i == 1:
+                label = "Email"
+            else:
+                this_mid = EmailCache._key(email_msg.get('message_id', ''))
+                label = "Thread message (direct parent)" if this_mid == _irt_mid else "Thread message"
+            email_content = f"〶 {label} #{i}\nFrom: {email_msg['from']}\nTo: {email_msg['to']}"
+            if email_msg.get('cc'):
+                email_content += f"\nCC: {email_msg['cc']}"
+            email_content += (
+                f"\nSubject: {email_msg['subject']}"
+                f"\nDate: {email_msg['date']}"
+                f"\nMessage-ID: {email_msg['message_id']}"
+            )
+            if email_msg.get('in_reply_to'):
+                # If the parent is in the pool, show the Quick-ID so the LLM can reference it
+                _parent_mid = EmailCache._key(email_msg.get('in_reply_to', ''))
+                _parent_qid = _pool_mids.get(_parent_mid)
+                parent_ref = f" (Quick-ID #{_parent_qid})" if _parent_qid else ""
+                email_content += f"\nIn-Reply-To: {email_msg['in_reply_to']}{parent_ref}"
+            if email_msg.get('references'):
+                email_content += f"\nReferences: {email_msg['references']}"
 
-            if email_msg['in_reply_to']:
-                email_content += f"\nIn-Reply-To: {email_msg['in_reply_to']}"
+            body = email_msg.get('body')
+            if body is None:
+                email_content += (
+                    f"\n\n[Headers only — request add_emails: ['#{i}'] to upgrade this"
+                    f" email to full body. The Quick-ID #{i} will remain unchanged.]"
+                )
+            else:
+                email_content += f"\n\nBody:\n{body}"
 
-            email_content += f"\n\nBody:\n{email_msg['body']}"
+            messages.append({"role": "user", "content": email_content})
 
-            messages.append({
-                "role": "user",
-                "content": email_content
-            })
+        # Note any thread ancestors that could not be found
+        if thread_not_available:
+            na_lines = ["〶 Thread ancestors not found",
+                        "These Message-IDs were referenced in the thread chain but"
+                        " could not be found in any IMAP folder (not available in mailbox):"]
+            for mid in thread_not_available:
+                na_lines.append(f"  <{mid}>")
+            messages.append({"role": "user", "content": "\n".join(na_lines)})
 
         # Gathered emails from iteration (if any)
         if gathered_emails:
             for i, email_msg in enumerate(gathered_emails, len(emails) + 1):
-                email_content = f"""--- Gathered Email {i} ---
-From: {email_msg['from']}
-To: {email_msg['to']}
-Subject: {email_msg['subject']}
-Date: {email_msg['date']}
-Message-ID: {email_msg['message_id']}"""
-
-                if email_msg['in_reply_to']:
+                email_content = (
+                    f"〶 Gathered email #{i}\n"
+                    f"From: {email_msg['from']}\nTo: {email_msg['to']}"
+                )
+                if email_msg.get('cc'):
+                    email_content += f"\nCC: {email_msg['cc']}"
+                email_content += (
+                    f"\nSubject: {email_msg['subject']}"
+                    f"\nDate: {email_msg['date']}"
+                    f"\nMessage-ID: {email_msg['message_id']}"
+                )
+                if email_msg.get('in_reply_to'):
                     email_content += f"\nIn-Reply-To: {email_msg['in_reply_to']}"
-
-                email_content += f"\n\nBody:\n{email_msg['body']}"
-
-                messages.append({
-                    "role": "user",
-                    "content": email_content
-                })
+                body = email_msg.get('body')
+                if body is None:
+                    email_content += f"\n\n[Headers only — use add_emails with Quick-ID #{i} to fetch full body]"
+                else:
+                    email_content += f"\n\nBody:\n{body}"
+                messages.append({"role": "user", "content": email_content})
 
         # Search results (header-only summaries from search_emails)
         if search_results:
-            lines = [f"=== EMAIL SEARCH RESULTS ({len(search_results)} total) ===",
+            lines = [f"〶 Email search results ({len(search_results)} total)",
                      "These are header-only. Use add_emails with Message-ID to fetch full bodies."]
             for i, r in enumerate(search_results, 1):
                 status_flags = ('READ' if r['read'] else 'UNREAD') + (', STARRED' if r['starred'] else '')
@@ -609,7 +940,7 @@ Message-ID: {email_msg['message_id']}"""
                 messages.append({
                     "role": "user",
                     "content": (
-                        "=== UNAVAILABLE DOCUMENTS ===\n"
+                        "〶 Unavailable documents\n"
                         "The following documents were requested but could not be found after retrying. "
                         "Do NOT request them again. Work with the information you have.\n"
                         + "\n".join(f"  - {id}" for id in unavailable)
@@ -621,7 +952,7 @@ Message-ID: {email_msg['message_id']}"""
             messages.append({
                 "role": "user",
                 "content": (
-                    "=== SEARCHES TRIED THIS RUN ===\n"
+                    "〶 Searches tried this run\n"
                     "The following email searches have already been executed. "
                     "Do NOT repeat them. Vary your approach — try different keywords, senders, folders, or date ranges.\n"
                     + "\n".join(f"  - {s}" for s in attempted_searches)
@@ -656,14 +987,23 @@ Message-ID: {email_msg['message_id']}"""
         logger.exception("LLM call failed")
         raise
 
-def send_email(client: IMAPClient, to: str, subject: str, body: str, in_reply_to: Optional[str] = None):
+def send_email(client: IMAPClient, to: str, subject: str, body: str,
+               in_reply_to: Optional[str] = None,
+               references: Optional[str] = None,
+               attachments: Optional[List[Dict[str, str]]] = None):
     """
     Send an email via sendmail, rewriting the address if needed. Stores a copy in Sent.
+    attachments: list of dicts with 'filename' and 'content' (plain text).
     """
     deliver_fn, target = resolve_delivery(to)
-    logger.info(f"Sending email to {target} with subject '{subject}'")
+    _, orig = parseaddr(to)
+    if orig and orig != target:
+        logger.info(f"Sending email to {orig} (rewritten → {target}) with subject '{subject}'")
+    else:
+        logger.info(f"Sending email to {target} with subject '{subject}'")
     try:
-        raw = deliver_fn(target, subject, body, in_reply_to=in_reply_to)
+        raw = deliver_fn(target, subject, body, in_reply_to=in_reply_to,
+                         references=references, attachments=attachments)
         logger.info("Email sent successfully.")
         client.append('Sent', raw)
         logger.info("Stored copy in Sent folder.")
@@ -686,41 +1026,65 @@ def execute_actions(
     Args:
         client: IMAP client connection
         response: LLM response with actions
-        emails: Original email list (for context)
+        emails: All emails in context (primary + gathered), in Quick-ID order (#1, #2, ...)
         original_message_id: Message-ID of the email being processed
         iteration_history: History of iterations with notes/emails accessed
+
+    Returns:
+        List of failure description strings (empty if all actions succeeded).
     """
+    failures = []
     original_email = None
-    msg_id_map = {email['message_id']: email['imap_id'] for email in emails}
+
+    # Build Quick-ID map: "#1" -> email dict, matching presentation order in call_llm
+    quick_id_map = {f"#{i}": em for i, em in enumerate(emails, 1)}
+
+    # Build MID→email map for computing References on outgoing replies
+    mid_to_email = {em['message_id']: em for em in emails if em.get('message_id')}
+
     if original_message_id:
         original_email = next((e for e in emails if e['message_id'] == original_message_id), None)
         if not original_email:
             logger.warning(f"Could not find original email with Message-ID: {original_message_id}")
 
+    def resolve_email_ref(ref: str):
+        """Resolve a Quick-ID (#N) or real Message-ID to (imap_id, found_folder, real_mid).
+        Returns (None, None, ref) if not found."""
+        if ref.startswith('#') and ref in quick_id_map:
+            em = quick_id_map[ref]
+            real_mid = em['message_id']
+            imap_id = em.get('imap_id')
+            folder = em.get('imap_folder', 'INBOX')
+            if imap_id:
+                logger.info(f"  Quick-ID {ref} resolved to {real_mid} (imap_id={imap_id})")
+                return imap_id, folder, real_mid
+            # imap_id not cached — fall through to HEADER search with real_mid
+            ref = real_mid
+        # Search by Message-ID header in INBOX then Active
+        for search_folder in ['INBOX', 'Active']:
+            try:
+                client.select_folder(search_folder)
+                imap_ids = client.search(f'HEADER Message-ID "{ref}"')
+                if imap_ids:
+                    return imap_ids[0], search_folder, ref
+            except Exception:
+                pass
+        return None, None, ref
+
     # Move emails (terminal-only action)
     if response.move_emails:
         logger.info(f"Moving {len(response.move_emails)} email(s)...")
     for email_move in response.move_emails:
-        # Re-lookup by Message-ID in INBOX first, then Active (avoid scanning Done/Sent)
-        found_folder = None
-        imap_id = None
-        for search_folder in ['INBOX', 'Active']:
-            try:
-                client.select_folder(search_folder)
-                imap_ids = client.search(f'HEADER Message-ID "{email_move.message_id}"')
-                if imap_ids:
-                    imap_id = imap_ids[0]
-                    found_folder = search_folder
-                    break
-            except Exception:
-                pass
+        imap_id, found_folder, real_mid = resolve_email_ref(email_move.message_id)
         if not imap_id:
-            logger.warning(f"  Cannot move email {email_move.message_id} - not found in INBOX or Active")
+            msg = f"Cannot move email {email_move.message_id} — not found in INBOX or Active"
+            logger.warning(f"  {msg}")
+            failures.append(msg)
             continue
         target = email_move.folder
         try:
             client.move_message(imap_id, target)
-            logger.info(f"  Moved email {email_move.message_id} from {found_folder} to {target}")
+            logger.info(f"  Moved email {real_mid} from {found_folder} to {target}")
         except imaplib.IMAP4.error:
             # Move failed - try creating the folder and retrying
             try:
@@ -728,30 +1092,40 @@ def execute_actions(
                 client.create_folder(target)
                 logger.info(f"  Created folder '{target}'")
                 client.select_folder(found_folder)
-                imap_ids = client.search(f'HEADER Message-ID "{email_move.message_id}"')
+                imap_ids = client.search(f'HEADER Message-ID "{real_mid}"')
                 if imap_ids:
                     client.move_message(imap_ids[0], target)
-                    logger.info(f"  Moved email {email_move.message_id} to {target}")
+                    logger.info(f"  Moved email {real_mid} to {target}")
                 else:
-                    logger.warning(f"  Email {email_move.message_id} not found after folder creation")
+                    msg = f"Email {email_move.message_id} not found after folder creation"
+                    logger.warning(f"  {msg}")
+                    failures.append(msg)
             except Exception:
-                logger.exception(f"  Failed to create folder or move email {email_move.message_id}")
+                msg = f"Failed to create folder or move email {email_move.message_id}"
+                logger.exception(f"  {msg}")
+                failures.append(msg)
         except Exception:
-            logger.exception(f"  Failed to move email {email_move.message_id}")
+            msg = f"Failed to move email {email_move.message_id}"
+            logger.exception(f"  {msg}")
+            failures.append(msg)
+
     # Delete emails
     if response.delete_emails:
         logger.info(f"Deleting {len(response.delete_emails)} email(s)...")
     for message_id in response.delete_emails:
-        # Re-lookup by Message-ID header to get a valid sequence number
-        imap_ids = client.search(f'HEADER Message-ID "{message_id}"')
-        if not imap_ids:
-            logger.warning(f"  Cannot delete email {message_id} - not found in INBOX")
+        imap_id, found_folder, real_mid = resolve_email_ref(message_id)
+        if not imap_id:
+            msg = f"Cannot delete email {message_id} — not found in INBOX or Active"
+            logger.warning(f"  {msg}")
+            failures.append(msg)
             continue
         try:
-            client.delete_message(imap_ids[0])
-            logger.info(f"  Deleted email {message_id}")
+            client.delete_message(imap_id)
+            logger.info(f"  Deleted email {real_mid}")
         except Exception:
-            logger.exception(f"  Failed to delete email {message_id}")
+            msg = f"Failed to delete email {message_id}"
+            logger.exception(f"  {msg}")
+            failures.append(msg)
     # Expunge if we deleted anything
     if response.delete_emails:
         try:
@@ -775,6 +1149,8 @@ def execute_actions(
             # No reply was sent, so send confirmation/audit email
             send_confirmation_reply(client, response, original_email, iteration_history)
 
+    return failures
+
 
 # Clean re-add of send_confirmation_reply to remove any hidden/invalid characters
 def send_confirmation_reply(
@@ -794,7 +1170,7 @@ def send_confirmation_reply(
     # Iteration summary
     iteration_summary = []
     if iteration_history:
-        iteration_summary.append(f"\n=== Processing Summary ===")
+        iteration_summary.append(f"\n〶 Processing summary")
         iteration_summary.append(f"Total iterations: {len(iteration_history)}")
         iteration_summary.append("")
         for i, iteration_info in enumerate(iteration_history, 1):
@@ -806,15 +1182,26 @@ def send_confirmation_reply(
             iteration_summary.append(f"  Status: {iteration_info.get('status', 'unknown')}")
             iteration_summary.append("")
 
+    # Threshold: inline email bodies up to this count; beyond, use an attachment
+    INLINE_EMAIL_BODY_LIMIT = 3
+
     actions_summary = []
     if response.write_notes:
         actions_summary.append(f"Wrote {len(response.write_notes)} notes:")
         for note in response.write_notes:
             actions_summary.append(f"  - {note.key}")
     if response.send_emails:
-        actions_summary.append(f"Sent {len(response.send_emails)} additional emails:")
-        for email in response.send_emails:
-            actions_summary.append(f"  - To: {email.to}, Subject: {email.subject}")
+        actions_summary.append(f"Sent {len(response.send_emails)} email(s) to third parties:")
+        if len(response.send_emails) <= INLINE_EMAIL_BODY_LIMIT:
+            for em in response.send_emails:
+                actions_summary.append(f"\n--- Email sent to {em.to} ---")
+                actions_summary.append(f"Subject: {em.subject}")
+                actions_summary.append(em.body)
+                actions_summary.append("---")
+        else:
+            for em in response.send_emails:
+                actions_summary.append(f"  - To: {em.to}, Subject: {em.subject}")
+            actions_summary.append("(Full email bodies attached as sent_emails.txt)")
     if response.move_emails:
         actions_summary.append(f"Moved {len(response.move_emails)} emails:")
         for move in response.move_emails:
@@ -844,13 +1231,31 @@ def send_confirmation_reply(
     confirmation_body_parts.append(f"Original Message-ID: {original_email['message_id']}")
 
     confirmation_body = chr(10).join(confirmation_body_parts)
+
+    # Build attachment if we exceeded the inline limit
+    attachments = None
+    if response.send_emails and len(response.send_emails) > INLINE_EMAIL_BODY_LIMIT:
+        att_parts = []
+        for em in response.send_emails:
+            att_parts.append(f"=== To: {em.to} | Subject: {em.subject} ===")
+            att_parts.append(em.body)
+            att_parts.append("")
+        attachments = [{'filename': 'sent_emails.txt', 'content': '\n'.join(att_parts)}]
+
     try:
+        # Build RFC 2822 References: existing chain + trigger MID (how a mail client does it)
+        _trigger_refs = original_email.get('references', '').strip()
+        _trigger_mid  = original_email.get('message_id', '').strip()
+        _out_refs = (_trigger_refs + ' ' + _trigger_mid).strip() if _trigger_refs else _trigger_mid
+
         send_email(
             client,
             to=original_email['from'],
             subject=reply_subject,
             body=confirmation_body,
-            in_reply_to=original_email['message_id']
+            in_reply_to=original_email['message_id'],
+            references=_out_refs or None,
+            attachments=attachments,
         )
         logger.info(f"Sent confirmation reply to: {original_email['from']}")
     except Exception as e:
@@ -882,13 +1287,21 @@ def _parse_note_value(key: str, value: str) -> dict:
         parsed = json.loads(repaired)
         logger.warning(f"  Note '{key}': repaired LLM quote-encoding (\\\\\") — stored correctly")
         return parsed
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as e2:
         pass
 
-    # Give up parsing — raise so the caller logs the failure rather than silently
-    # storing garbage in an old-style text note.
-    raise ValueError(f"Note '{key}': value is not valid JSON even after repair. "
-                     f"First 200 chars: {value[:200]!r}")
+    # Give up parsing — capture the actual parse error location to help diagnose.
+    try:
+        json.loads(value)
+    except json.JSONDecodeError as err:
+        ctx_start = max(0, err.pos - 80)
+        ctx_end = min(len(value), err.pos + 80)
+        raise ValueError(
+            f"Note '{key}': value is not valid JSON even after repair. "
+            f"Parse error at pos {err.pos}: {err.msg!r}. "
+            f"Context: ...{value[ctx_start:ctx_end]!r}..."
+        ) from err
+    raise ValueError(f"Note '{key}': value is not valid JSON even after repair (unknown error).")
 
 
 def dispatch_immediate_actions(
@@ -941,12 +1354,23 @@ def dispatch_immediate_actions(
                         "Prefer attaching long content from a note instead of inlining it."
                     )
                 reply_to = email_out.in_reply_to if email_out.in_reply_to and email_out.in_reply_to.strip() else None
+                # Build References chain: look up the in_reply_to email's own references
+                out_refs = None
+                if reply_to:
+                    parent = mid_to_email.get(reply_to)
+                    if parent:
+                        _p_refs = parent.get('references', '').strip()
+                        _p_mid  = parent.get('message_id', '').strip()
+                        out_refs = (_p_refs + ' ' + _p_mid).strip() if _p_refs else _p_mid
+                    else:
+                        out_refs = reply_to  # best effort: at least include the parent MID
                 send_email(
                     client,
                     to=email_out.to,
                     subject=email_out.subject,
                     body=email_out.body,
                     in_reply_to=reply_to,
+                    references=out_refs or None,
                 )
                 logger.info(f"  Sent email to: {email_out.to} subject='{email_out.subject}'")
                 gather_results.append(f"send_email(to='{email_out.to}', subject='{email_out.subject}'): OK")
@@ -1235,6 +1659,21 @@ def main(
                 sent_to_addresses: set = set()
                 idle_count = 0
 
+            # Build email cache and thread chain pool before the iteration loop.
+            # For fresh emails there's no bundle note yet; for continuations we load it.
+            email_cache = EmailCache()
+            _bundle_note_for_chain = None
+            if bundle_key:
+                try:
+                    _bn_results = fetch_notes([bundle_key])
+                    if _bn_results:
+                        _bundle_note_for_chain = _bn_results[0]['doc']
+                except Exception:
+                    pass
+            thread_pool, thread_not_available = fetch_thread_chain(
+                client, email_msg, email_cache, folder_list, _bundle_note_for_chain
+            )
+
             while iteration <= max_continuous_iterations:
                 total_iteration_count += 1
 
@@ -1269,7 +1708,7 @@ def main(
                 # Always include terminal phases
                 _available = [p for p in _next_phases if p not in (current_phase, 'complete', 'escalate')]
                 _available += ['complete', 'escalate']
-                _phase_lines = ["=== AVAILABLE PHASES ===",
+                _phase_lines = ["〶 Available phases",
                                 "Set 'status' to one of these (in preference order):"]
                 for i, p in enumerate(_available, 1):
                     _phase_lines.append(f"  {i}. {p}")
@@ -1312,7 +1751,7 @@ def main(
 
                 # Call LLM with current context
                 response = call_llm(
-                    [email_msg],
+                    thread_pool,
                     start_notes,
                     api_key,
                     iteration=iteration,
@@ -1332,6 +1771,7 @@ def main(
                     bundle_notes=bundle_notes_list,
                     current_phase=current_phase,
                     available_phases_block=available_phases_block,
+                    thread_not_available=thread_not_available,
                 )
                 logger.info(f"LLM Response: Status={response.status}")
                 logger.info(f"  Reasoning: {response.reasoning}")
@@ -1394,8 +1834,17 @@ def main(
                 if effective_status == 'complete':
                     logger.info("Status is 'complete' - executing terminal actions...")
                     iteration_history.append(iteration_info)
-                    all_emails = [email_msg] + gathered_emails
-                    execute_actions(client, response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history, prior_sent_to=sent_to_addresses)
+                    all_emails = thread_pool + gathered_emails
+                    failures = execute_actions(client, response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history, prior_sent_to=sent_to_addresses)
+                    if failures:
+                        # Feed failures back via working note and re-enter loop
+                        for f in failures:
+                            working_note += f"\n⚠️ ACTION FAILED: {f}"
+                            logger.warning(f"  Action failure fed back to LLM: {f}")
+                        current_phase = 'working'
+                        idle_count += 1
+                        iteration += 1
+                        continue
                     logger.info("Processing complete for email.")
                     break
 
@@ -1470,9 +1919,53 @@ def main(
                         iteration_info['notes_requested'] = response.add_notes
 
                     # Fetch requested emails by Message-ID (skip permanently failed ones)
+                    new_emails = []  # tracks genuinely new emails fetched this iteration
+                    _upgrades_done = 0  # tracks in-place header→full upgrades
                     if response.add_emails:
-                        emails_to_fetch = [ef for ef in response.add_emails if failed_fetches.get(ef.message_id, 0) < 2]
-                        skipped_emails = [ef.message_id for ef in response.add_emails if failed_fetches.get(ef.message_id, 0) >= 2]
+                        def _mid(s):
+                            s = s.strip()
+                            if s.startswith('<') and s.endswith('>'):
+                                s = s[1:-1]
+                            return s
+                        # Build Quick-ID map across the whole current pool
+                        _all_pool = thread_pool + gathered_emails
+                        _qid_map = {f"#{i}": em for i, em in enumerate(_all_pool, 1)}
+
+                        # Split requests: Quick-IDs that point to headers-only pool entries
+                        # are upgraded in-place; everything else is a new IMAP fetch.
+                        _new_fetches = []
+                        for ef in response.add_emails:
+                            ref = ef.message_id
+                            if ref.startswith('#') and ref in _qid_map:
+                                em = _qid_map[ref]
+                                if em.get('body') is None:
+                                    _imap_id = em.get('imap_id')
+                                    _folder = em.get('imap_folder', 'INBOX')
+                                    if _imap_id:
+                                        try:
+                                            client.select_folder(_folder)
+                                            _raw = client.fetch(_imap_id)
+                                            _full = parse_email_message(_raw)
+                                            _full['imap_id'] = _imap_id
+                                            _full['imap_folder'] = _folder
+                                            em.update(_full)
+                                            email_cache.put(em)
+                                            _upgrades_done += 1
+                                            gather_results.append(f"fetch_email('{ref}'): OK (upgraded to full body)")
+                                            logger.info(f"  Upgraded pool entry {ref} to full body")
+                                        except Exception as _e:
+                                            gather_results.append(f"fetch_email('{ref}'): FETCH FAILED: {_e}")
+                                            logger.warning(f"  Failed to upgrade {ref}: {_e}")
+                                    else:
+                                        gather_results.append(f"fetch_email('{ref}'): no imap_id cached")
+                                else:
+                                    gather_results.append(f"fetch_email('{ref}'): already have full body")
+                            else:
+                                _new_fetches.append(ef)
+
+                        # Fetch genuinely new emails (not Quick-ID upgrades)
+                        emails_to_fetch = [ef for ef in _new_fetches if failed_fetches.get(ef.message_id, 0) < 2]
+                        skipped_emails = [ef.message_id for ef in _new_fetches if failed_fetches.get(ef.message_id, 0) >= 2]
                         if skipped_emails:
                             logger.info(f"  Skipping permanently failed emails: {skipped_emails}")
                             for mid in skipped_emails:
@@ -1483,7 +1976,6 @@ def main(
                             new_emails = fetch_emails_by_id(client, emails_to_fetch, folder_list)
                             # Normalize Message-IDs for comparison: strip angle brackets
                             # that the email parser preserves but the LLM typically omits.
-                            def _mid(s): return s.strip().strip('<>')
                             retrieved_ids = {_mid(e['message_id']) for e in new_emails}
                             gathered_emails.extend(new_emails)
                             for ef in emails_to_fetch:
@@ -1534,7 +2026,7 @@ def main(
                     # An iteration is idle if: no new notes were fetched (all skipped/already loaded),
                     # no notes were written, and no emails were sent.
                     _new_notes_fetched = bool(notes_to_fetch and new_notes) if response.add_notes else False
-                    _new_emails_fetched = bool(response.add_emails and 'new_emails' in dir()) and bool(new_emails)
+                    _new_emails_fetched = bool(new_emails) or bool(_upgrades_done)
                     _produced_output = (
                         bool(response.write_notes)
                         or bool(response.send_emails)
@@ -1599,9 +2091,135 @@ def main(
                 except Exception as e:
                     logger.exception(f"Failed to clean up continuation email {continuation_message_id}")
 
+def _module_mtimes() -> Dict[str, float]:
+    """Return {filepath: mtime} for all .py files alongside this script."""
+    import glob
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    result = {}
+    for path in glob.glob(os.path.join(script_dir, '*.py')):
+        try:
+            result[path] = os.path.getmtime(path)
+        except OSError:
+            pass
+    return result
+
+
+def run_daemon(
+    max_continuous_iterations: int = 8,
+    start_note_keys: Optional[List[str]] = None,
+    folder: str = 'INBOX',
+    reconnect_delay: int = 30,
+):
+    """
+    Run orchestrator as a persistent IMAP IDLE daemon.
+
+    Uses two separate IMAP connections:
+      - idle_conn  : dedicated to IDLE; never used for anything else
+      - work_conn  : opened per-batch inside main(), closed when done
+
+    On startup, processes any existing UNSEEN mail before entering IDLE.
+    Re-enters IDLE after each processing run and after the 28-minute
+    keepalive timeout (safely under the typical 30-min server limit).
+
+    Reconnects automatically after transient errors.
+
+    After every IDLE wake (mail or keepalive timeout) checks whether any
+    .py module in the script directory has been modified since startup.
+    If so, re-execs the process in place (os.execv) so the new code is
+    loaded.  The PID is preserved, so the pidfile remains valid.
+    """
+    import time
+
+    if start_note_keys is None:
+        start_note_keys = ['envoy/start']
+
+    logger.info("=== Envoy Daemon starting ===")
+    logger.info(f"Watching folder: {folder} via IMAP IDLE")
+
+    # Snapshot module mtimes at startup so we can detect changes.
+    baseline_mtimes = _module_mtimes()
+    logger.info(f"Watching {len(baseline_mtimes)} module(s) for hot-reload")
+
+    while True:
+        idle_conn = None
+        try:
+            idle_conn = IMAPClient(IMAP_HOST)
+            logger.info("IDLE connection established")
+            idle_conn.select_folder(folder)
+
+            # Process anything already waiting before we block on IDLE
+            _daemon_process_pending(max_continuous_iterations, start_note_keys, folder)
+
+            while True:
+                idle_conn.idle_start()
+                logger.info("IDLE: watching for new mail...")
+                got_mail = idle_conn.idle_check(timeout=1680)
+                idle_conn.idle_done()
+
+                # Check for module changes after every wake.
+                # baseline_mtimes.get(p) returns None for new files,
+                # which != any float mtime, so new files are caught too.
+                current_mtimes = _module_mtimes()
+                changed = [
+                    os.path.basename(p)
+                    for p, mt in current_mtimes.items()
+                    if baseline_mtimes.get(p) != mt
+                ]
+                if changed:
+                    logger.info(f"Module(s) changed: {', '.join(changed)} — re-execing")
+                    idle_conn.close()
+                    idle_conn = None
+                    os.execv(sys.executable, [sys.executable] + sys.argv)
+                    # execv replaces the process; the line below is unreachable
+                    # but satisfies linters and makes the intent explicit.
+                    return
+
+                if got_mail:
+                    logger.info("IDLE: new mail signalled — processing")
+                    _daemon_process_pending(max_continuous_iterations, start_note_keys, folder)
+                    logger.info("IDLE: processing done — re-entering IDLE")
+                else:
+                    logger.info("IDLE: keepalive timeout — re-entering IDLE")
+
+        except KeyboardInterrupt:
+            logger.info("Daemon interrupted — exiting")
+            break
+        except ConnectionError as e:
+            logger.warning(f"IDLE connection lost: {e} — reconnecting in {reconnect_delay}s")
+            time.sleep(reconnect_delay)
+        except Exception as e:
+            logger.exception(f"Daemon error — reconnecting in {reconnect_delay}s")
+            time.sleep(reconnect_delay)
+        finally:
+            if idle_conn is not None:
+                try:
+                    idle_conn.close()
+                except Exception:
+                    pass
+
+
+def _daemon_process_pending(
+    max_continuous_iterations: int,
+    start_note_keys: List[str],
+    folder: str,
+):
+    """Open a fresh IMAP connection, run main(), close it. Used by run_daemon()."""
+    try:
+        main(
+            max_continuous_iterations=max_continuous_iterations,
+            start_note_keys=start_note_keys,
+            folder=folder,
+            search_criteria='UNSEEN',
+        )
+    except Exception:
+        logger.exception("Error during daemon processing batch — continuing")
+
+
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description='Envoy email orchestrator')
+    parser.add_argument('--daemon', action='store_true',
+                        help='Run as persistent IMAP IDLE daemon (default: one-shot)')
     parser.add_argument('--max-iterations', type=int, default=8,
                         help='Maximum continuous iterations before sending continuation email (default: 8)')
     parser.add_argument('--start-notes', type=str, default='envoy/start',
@@ -1615,14 +2233,26 @@ if __name__ == '__main__':
     # Parse start notes list
     start_note_keys = [key.strip() for key in args.start_notes.split(',')]
 
-    try:
-        main(
-            max_continuous_iterations=args.max_iterations,
-            start_note_keys=start_note_keys,
-            folder=args.folder,
-            search_criteria=args.search
-        )
-    except Exception as e:
-        logger.exception("Fatal error in main")  # PROGRAMMING_RULES: always log stack trace
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)  # PROGRAMMING_RULES: exit nonzero on error
+    if args.daemon:
+        try:
+            run_daemon(
+                max_continuous_iterations=args.max_iterations,
+                start_note_keys=start_note_keys,
+                folder=args.folder,
+            )
+        except Exception as e:
+            logger.exception("Fatal error in daemon")
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
+    else:
+        try:
+            main(
+                max_continuous_iterations=args.max_iterations,
+                start_note_keys=start_note_keys,
+                folder=args.folder,
+                search_criteria=args.search
+            )
+        except Exception as e:
+            logger.exception("Fatal error in main")  # PROGRAMMING_RULES: always log stack trace
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)  # PROGRAMMING_RULES: exit nonzero on error

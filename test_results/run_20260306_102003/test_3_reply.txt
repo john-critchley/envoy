@@ -1,0 +1,30 @@
+Subject: Re: Test 3/6: Email search across a folder
+Date: Fri, 06 Mar 2026 10:22:46 +0000
+============================================================
+Here are the results for folder **Projects/Z80-sudoku-challenge**:
+
+**Total emails:** 16
+
+**Subjects:**
+1. Z80 programming
+2. Re: Z80 programming
+3. Re: Z80 programming
+4. Re: Z80 programming
+5. Re: Z80 programming
+6. Re: Z80 programming
+7. Re: Z80 programming
+8. Z80 instruction set now in notes — please continue the
+9. Re: Z80 programming
+10. Re: Z80 programming
+11. Re: Z80 programming
+12. Re: Z80 programming - Status Update
+13. Re: Z80 programming - Status Update
+14. Re: Z80 programming - Status Update
+15. Re: Z80 programming - Status Update
+16. Re: Z80 programming - Status Update
+
+**Most recent email:**
+- Subject: Re: Z80 programming - Status Update
+- Date: Sun, 22 Feb 2026 12:11:50 +0000
+
+Let me know if you'd like these grouped into threads or summarised.
