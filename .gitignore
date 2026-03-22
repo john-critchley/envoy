@@ -17,6 +17,7 @@ out.txt
 _*.py
 
 # Runtime logs and data
+daemon.pid
 cron.log
 *.log
 requests/

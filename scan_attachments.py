@@ -15,12 +15,34 @@ from collections import Counter, defaultdict
 
 IMAP_HOST = 'imap'
 
-def scan_attachments():
+def count_attachments(raw_messages):
+    """
+    Count attachments in a list of raw RFC822 message bytes.
+    Returns (summary, filenames, total_emails, total_with_attachments).
+    """
     summary = Counter()
     filenames = defaultdict(Counter)
     total_emails = 0
     total_with_attachments = 0
+    for raw in raw_messages:
+        if not raw:
+            continue
+        msg = BytesParser(policy=policy.default).parsebytes(raw)
+        total_emails += 1
+        if msg.is_multipart():
+            for part in msg.walk():
+                cdisp = part.get_content_disposition()
+                if cdisp == 'attachment':
+                    ctype = part.get_content_type()
+                    fname = part.get_filename() or '(no filename)'
+                    summary[ctype] += 1
+                    filenames[ctype][fname] += 1
+                    total_with_attachments += 1
+    return summary, filenames, total_emails, total_with_attachments
 
+
+def scan_attachments():
+    raw_messages = []
     with IMAPClient(IMAP_HOST) as client:
         folders = client.list_folders()
         print(f"Scanning {len(folders)} folder(s)...\n")
@@ -39,22 +61,9 @@ def scan_attachments():
                 if status != 'OK' or not data or data[0] is None:
                     continue
                 raw = data[0][1] if isinstance(data[0], tuple) else b''
-                if not raw:
-                    continue
-                msg = BytesParser(policy=policy.default).parsebytes(raw)
-                total_emails += 1
-                if msg.is_multipart():
-                    for part in msg.walk():
-                        cdisp = part.get_content_disposition()
-                        if cdisp == 'attachment':
-                            ctype = part.get_content_type()
-                            fname = part.get_filename() or '(no filename)'
-                            summary[ctype] += 1
-                            filenames[ctype][fname] += 1
-                            total_with_attachments += 1
-                else:
-                    # Single-part message, unlikely to have attachments
-                    pass
+                raw_messages.append(raw)
+
+    summary, filenames, total_emails, total_with_attachments = count_attachments(raw_messages)
     print(f"\nScanned {total_emails} emails.")
     print(f"Found {total_with_attachments} attachments.")
     print("\nAttachment type summary:")
@@ -62,6 +71,7 @@ def scan_attachments():
         print(f"  {ctype}: {count}")
         for fname, fcount in filenames[ctype].most_common():
             print(f"    - {fname} ({fcount})")
+
 
 if __name__ == '__main__':
     scan_attachments()

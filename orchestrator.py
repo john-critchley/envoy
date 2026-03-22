@@ -39,9 +39,10 @@ import notes_client
 
 from imap_client import IMAPClient
 from envoy_schema import (
-    EnvoyResponse, EmailFetch,
+    EnvoyResponse, EmailFetch, AttachmentFetch,
     NON_TERMINAL_PHASES, TERMINAL_PHASES, WAITING_PHASE,
 )
+from list_email_attachments import filter_text
 from webdav_deliver import WebDAVDelivery
 import openai
 
@@ -169,26 +170,36 @@ def parse_email_message(raw_bytes: bytes) -> Dict[str, Any]:
         the parsed dict will include 'continuation': <dict>.
     """
     msg = BytesParser(policy=policy.default).parsebytes(raw_bytes)
-    # Extract text body and check for JSON attachments
+    # Extract text body, JSON continuation, and attachment metadata/content
     body = ""
     continuation = None
+    attachments = []         # [{filename, content_type, size}, ...]
+    attachment_content = {}  # filename -> decoded text (None for binary)
+
     if msg.is_multipart():
         for part in msg.walk():
             content_type = part.get_content_type()
-            if content_type == 'text/plain' and not body:
+            cdisp = part.get_content_disposition()
+            if content_type == 'text/plain' and not body and cdisp != 'attachment':
                 body = part.get_content()
-            elif content_type == 'application/json':
-                try:
-                    payload = part.get_content()
-                    if isinstance(payload, bytes):
-                        payload = payload.decode('utf-8')
-                    data = json.loads(payload)
-                    if isinstance(data, dict) and data.get('type') == 'continuation':
-                        continuation = data
-                except (json.JSONDecodeError, UnicodeDecodeError):
-                    pass
+            elif cdisp == 'attachment':
+                raw_payload = part.get_payload(decode=True) or b''
+                fname = part.get_filename() or '(no filename)'
+                # Check if this is a continuation JSON before adding to attachments
+                if content_type == 'application/json':
+                    try:
+                        data = json.loads(raw_payload.decode('utf-8'))
+                        if isinstance(data, dict) and data.get('type') == 'continuation':
+                            continuation = data
+                            continue  # Don't expose continuation.json as an attachment
+                    except (json.JSONDecodeError, UnicodeDecodeError):
+                        pass
+                size = len(raw_payload)
+                attachments.append({'filename': fname, 'content_type': content_type, 'size': size})
+                attachment_content[fname] = filter_text(content_type, raw_payload)
     else:
         body = msg.get_content()
+
     parsed = {
         'message_id': msg.get('Message-ID', ''),
         'from': msg.get('From', ''),
@@ -199,11 +210,15 @@ def parse_email_message(raw_bytes: bytes) -> Dict[str, Any]:
         'references': msg.get('References', ''),
         'body': body
     }
+    if attachments:
+        parsed['attachments'] = attachments
+        parsed['_attachment_content'] = attachment_content
     if continuation:
         parsed['continuation'] = continuation
         logger.info(f"Parsed continuation email: {parsed['subject']} (iteration {continuation.get('iteration', '?')}, total {continuation.get('total_iterations', '?')})")
     else:
-        logger.info(f"Parsed email: {parsed['subject']} from {parsed['from']} (Message-ID: {parsed['message_id']})")
+        att_info = f", {len(attachments)} attachment(s)" if attachments else ""
+        logger.info(f"Parsed email: {parsed['subject']} from {parsed['from']} (Message-ID: {parsed['message_id']}{att_info})")
     return parsed
 
 
@@ -682,6 +697,7 @@ def call_llm(
     working_note: str = "",
     gathered_notes: Optional[List[Dict[str, Any]]] = None,
     gathered_emails: Optional[List[Dict[str, Any]]] = None,
+    gathered_attachments: Optional[List[Dict[str, Any]]] = None,
     contents_note: Optional[Dict[str, Any]] = None,
     folder_list: Optional[List[str]] = None,
     failed_fetches: Optional[Dict[str, int]] = None,
@@ -723,6 +739,8 @@ def call_llm(
         gathered_notes = []
     if gathered_emails is None:
         gathered_emails = []
+    if gathered_attachments is None:
+        gathered_attachments = []
     if attempted_searches is None:
         attempted_searches = []
 
@@ -879,6 +897,17 @@ def call_llm(
             else:
                 email_content += f"\n\nBody:\n{body}"
 
+            atts = email_msg.get('attachments')
+            if atts:
+                att_lines = [f"\nAttachments ({len(atts)}):"]
+                for att in atts:
+                    decoded = "text" if email_msg.get('_attachment_content', {}).get(att['filename']) is not None else "binary"
+                    att_lines.append(f"  {att['filename']}  {att['content_type']}  {att['size']} bytes  [{decoded}]")
+                att_lines.append(
+                    f"Use add_attachments with email_ref '#{i}' and the filename to fetch content."
+                )
+                email_content += "\n".join(att_lines)
+
             messages.append({"role": "user", "content": email_content})
 
         # Note any thread ancestors that could not be found
@@ -911,7 +940,26 @@ def call_llm(
                     email_content += f"\n\n[Headers only — use add_emails with Quick-ID #{i} to fetch full body]"
                 else:
                     email_content += f"\n\nBody:\n{body}"
+                atts = email_msg.get('attachments')
+                if atts:
+                    att_lines = [f"\nAttachments ({len(atts)}):"]
+                    for att in atts:
+                        decoded = "text" if email_msg.get('_attachment_content', {}).get(att['filename']) is not None else "binary"
+                        att_lines.append(f"  {att['filename']}  {att['content_type']}  {att['size']} bytes  [{decoded}]")
+                    att_lines.append(
+                        f"Use add_attachments with email_ref '#{i}' and the filename to fetch content."
+                    )
+                    email_content += "\n".join(att_lines)
                 messages.append({"role": "user", "content": email_content})
+
+        # Gathered attachment content (fetched in previous iteration via add_attachments)
+        if gathered_attachments:
+            for ga in gathered_attachments:
+                att_content = (
+                    f"〶 Attachment content: {ga['email_ref']} / {ga['filename']}\n"
+                    f"{ga['content']}"
+                )
+                messages.append({"role": "user", "content": att_content})
 
         # Search results (header-only summaries from search_emails)
         if search_results:
@@ -1308,6 +1356,7 @@ def dispatch_immediate_actions(
     client: IMAPClient,
     response: EnvoyResponse,
     gather_results: List[str],
+    mid_to_email: Optional[Dict[str, Any]] = None,
     sent_to_addresses: Optional[set] = None,
 ) -> None:
     """
@@ -1357,7 +1406,7 @@ def dispatch_immediate_actions(
                 # Build References chain: look up the in_reply_to email's own references
                 out_refs = None
                 if reply_to:
-                    parent = mid_to_email.get(reply_to)
+                    parent = (mid_to_email or {}).get(reply_to)
                     if parent:
                         _p_refs = parent.get('references', '').strip()
                         _p_mid  = parent.get('message_id', '').strip()
@@ -1510,13 +1559,8 @@ def send_continuation_email(
     # Store a copy in IMAP Sent for debugging / immediate recovery
     try:
         from imap_client import IMAPClient as _IMAPClient
-        import netrc as _netrc
-        _secrets = _netrc.netrc()
-        _auth = _secrets.authenticators('imap')
-        _c = _IMAPClient('imap')
-        _c.login(_auth[0], _auth[2])
-        _c.append('Sent', mime_msg.as_bytes())
-        _c.logout()
+        with _IMAPClient('imap') as _c:
+            _c.append('Sent', mime_msg.as_bytes())
         logger.info("Stored continuation copy in Sent folder.")
     except Exception:
         pass  # Sent copy is best-effort
@@ -1642,6 +1686,7 @@ def main(
                 bundle_key = continuation.get('bundle_key', '')
                 current_phase = continuation.get('current_phase', 'gathering')
                 idle_count = continuation.get('idle_count', 0)
+                gathered_attachments = []
             else:
                 logger.info(f"Processing email Message-ID: {original_message_id}")
                 bundle_key = ''
@@ -1650,6 +1695,7 @@ def main(
                 working_note = ""
                 gathered_notes = []
                 gathered_emails = []
+                gathered_attachments = []
                 iteration_history = []
                 total_iteration_count = 0
                 failed_fetches = {}  # id -> attempt count
@@ -1758,6 +1804,7 @@ def main(
                     working_note=working_note,
                     gathered_notes=gathered_notes,
                     gathered_emails=gathered_emails,
+                    gathered_attachments=gathered_attachments,
                     contents_note=contents_note,
                     folder_list=folder_list,
                     failed_fetches=failed_fetches,
@@ -1809,6 +1856,8 @@ def main(
                         logger.info(f"  Will request notes: {response.add_notes}")
                     if response.add_emails:
                         logger.info(f"  Will request emails by ID: {[ef.message_id for ef in response.add_emails]}")
+                    if response.add_attachments:
+                        logger.info(f"  Will fetch attachments: {[(af.email_ref, af.filename) for af in response.add_attachments]}")
                     if response.list_folders:
                         logger.info("  Will request folder listing")
                     if response.search_emails:
@@ -1828,7 +1877,9 @@ def main(
 
                 # --- Dispatch immediate actions (every phase) ---
                 gather_results = []
-                dispatch_immediate_actions(client, response, gather_results, sent_to_addresses=sent_to_addresses)
+                _all_emails_now = thread_pool + gathered_emails
+                _mid_to_email = {em['message_id']: em for em in _all_emails_now if em.get('message_id')}
+                dispatch_immediate_actions(client, response, gather_results, mid_to_email=_mid_to_email, sent_to_addresses=sent_to_addresses)
 
                 # --- Terminal phases ---
                 if effective_status == 'complete':
@@ -1884,6 +1935,8 @@ def main(
                         requests_summary.append(f"{len(response.add_notes)} note(s)")
                     if response.add_emails:
                         requests_summary.append(f"{len(response.add_emails)} email(s) by ID")
+                    if response.add_attachments:
+                        requests_summary.append(f"{len(response.add_attachments)} attachment(s)")
                     if response.list_folders:
                         requests_summary.append("folder listing")
                     if response.search_emails:
@@ -1987,6 +2040,38 @@ def main(
                                     gather_results.append(f"fetch_email('{ef.message_id}'): NOT FOUND in any folder")
                             logger.info(f"  Retrieved {len(new_emails)}/{len(emails_to_fetch)} email(s)")
                         iteration_info['emails_fetched'] = [ef.message_id for ef in response.add_emails]
+
+                    # Fetch requested attachment content
+                    if response.add_attachments:
+                        _all_pool = thread_pool + gathered_emails
+                        _qid_map = {f"#{idx}": em for idx, em in enumerate(_all_pool, 1)}
+                        for af in response.add_attachments:
+                            ref = af.email_ref
+                            fname = af.filename
+                            em = _qid_map.get(ref)
+                            if em is None:
+                                gather_results.append(f"fetch_attachment('{ref}', '{fname}'): email not found — check Quick-ID")
+                                logger.warning(f"  Attachment fetch: email ref '{ref}' not found in pool")
+                                continue
+                            em_atts = em.get('attachments', [])
+                            att_meta = next((a for a in em_atts if a['filename'] == fname), None)
+                            if att_meta is None:
+                                gather_results.append(f"fetch_attachment('{ref}', '{fname}'): attachment not found in email")
+                                logger.warning(f"  Attachment fetch: '{fname}' not in email {ref}")
+                                continue
+                            content = em.get('_attachment_content', {}).get(fname)
+                            if content is None:
+                                gather_results.append(
+                                    f"fetch_attachment('{ref}', '{fname}'): "
+                                    f"binary type {att_meta['content_type']} cannot be decoded to text"
+                                )
+                                logger.info(f"  Attachment fetch: '{fname}' is binary ({att_meta['content_type']}), skipped")
+                            else:
+                                gathered_attachments.append({'email_ref': ref, 'filename': fname, 'content': content})
+                                gather_results.append(
+                                    f"fetch_attachment('{ref}', '{fname}'): OK ({len(content)} chars)"
+                                )
+                                logger.info(f"  Attachment fetch: '{fname}' from {ref} — {len(content)} chars")
 
                     # Refresh folder list if requested
                     if response.list_folders:

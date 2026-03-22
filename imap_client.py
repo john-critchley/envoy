@@ -143,8 +143,10 @@ class IMAPClient:
         status, data = self.connection.fetch(message_id, parts)
         if status != 'OK':
             raise imaplib.IMAP4.error(f"Fetch failed: {status}")
-        
-        return data[0][1]
+        for item in data:
+            if isinstance(item, tuple):
+                return item[1]
+        raise imaplib.IMAP4.error(f"No RFC822 body in fetch response for message {message_id!r}: {repr(data)[:200]}")
     
     def create_folder(self, folder_name: str):
         """

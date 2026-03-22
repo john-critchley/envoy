@@ -45,6 +45,12 @@ class EmailFetch(EnvoyBaseModel):
     folder: str = Field(description="IMAP folder where this email is expected (searched first). Empty string to use default search order.")
 
 
+class AttachmentFetch(EnvoyBaseModel):
+    """Request to fetch attachment content from an email already in context."""
+    email_ref: str = Field(description="Quick-ID of the email containing the attachment (e.g. '#1')")
+    filename: str = Field(description="Filename of the attachment to fetch")
+
+
 class EmailSearch(EnvoyBaseModel):
     """Search criteria for finding emails via IMAP. Returns headers only (not body)."""
     folder: str = Field(description="IMAP folder to search (e.g. 'INBOX', 'Done', 'Archive'). Empty string defaults to INBOX.")
@@ -112,6 +118,16 @@ class EnvoyResponse(EnvoyBaseModel):
     )
     add_emails: List[EmailFetch] = Field(
         description="Emails to fetch by Message-ID and add to the document set for the next call (empty array if none)"
+    )
+    add_attachments: List[AttachmentFetch] = Field(
+        default_factory=list,
+        description=(
+            "Attachment content to fetch from emails already in context. "
+            "Each entry specifies the email Quick-ID (e.g. '#1') and attachment filename. "
+            "Fetched content is decoded to text and added to context for the next iteration. "
+            "Only text-decodable types are supported (text/*, application/json). "
+            "Empty array if none."
+        )
     )
     list_folders: bool = Field(
         description="Set to true to request a listing of all IMAP folders (returned in next iteration context)"
