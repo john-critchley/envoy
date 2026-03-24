@@ -632,6 +632,15 @@ def parse_email_headers(raw_header_bytes: bytes, flags_str: str, folder: str) ->
     return result
 
 
+def _imap_quote(value: str) -> str:
+    """Escape a value for use inside an IMAP quoted-string (RFC 3501 §4.3).
+
+    Only two characters need escaping: backslash → \\\\ and double-quote → \\".
+    Backslash must be escaped first to avoid double-escaping.
+    """
+    return value.replace('\\', '\\\\').replace('"', '\\"')
+
+
 def search_emails_imap(client: IMAPClient, search: 'EmailSearch') -> List[Dict[str, Any]]:
     """
     Search for emails using IMAP search criteria.
@@ -653,9 +662,9 @@ def search_emails_imap(client: IMAPClient, search: 'EmailSearch') -> List[Dict[s
     # Build IMAP search criteria
     criteria_parts = []
     if search.sender:
-        criteria_parts.append(f'FROM "{search.sender}"')
+        criteria_parts.append(f'FROM "{_imap_quote(search.sender)}"')
     if search.subject_contains:
-        criteria_parts.append(f'SUBJECT "{search.subject_contains}"')
+        criteria_parts.append(f'SUBJECT "{_imap_quote(search.subject_contains)}"')
     if search.since:
         from datetime import datetime
         date_obj = datetime.fromisoformat(search.since.split('T')[0])
