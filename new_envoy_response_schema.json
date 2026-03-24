@@ -204,6 +204,69 @@
       ],
       "title": "NoteWrite",
       "type": "object"
+    },
+    "PatchNotesAction": {
+      "additionalProperties": false,
+      "description": "A block-level patch operation on a JSONHTL note. Prefer over write_notes for targeted edits.",
+      "properties": {
+        "key": {
+          "description": "Note key to patch",
+          "title": "Key",
+          "type": "string"
+        },
+        "op": {
+          "description": "Operation: 'append_block' \u2014 add a block to the end of content; 'insert_block' \u2014 insert a block before position N; 'replace_block' \u2014 replace the block at position N; 'delete_block' \u2014 remove the block at position N; 'patch_meta' \u2014 update metadata fields (title, version, updated) without touching content.",
+          "title": "Op",
+          "type": "string"
+        },
+        "block": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "JSONHTL block for append_block, insert_block, replace_block. Null for other ops.",
+          "title": "Block"
+        },
+        "index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "0-based block index for insert_block, replace_block, delete_block. Null for other ops.",
+          "title": "Index"
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Metadata fields to update for patch_meta (e.g. {\"version\": 5, \"updated\": \"2026-03-24\"}). Null for other ops.",
+          "title": "Fields"
+        }
+      },
+      "required": [
+        "key",
+        "op",
+        "block",
+        "index",
+        "fields"
+      ],
+      "title": "PatchNotesAction",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -260,11 +323,19 @@
       "type": "array"
     },
     "write_notes": {
-      "description": "Notes to write to the store. Executed immediately on every phase.",
+      "description": "Notes to write to the store. Executed immediately on every phase. Use for new notes or full rewrites.",
       "items": {
         "$ref": "#/$defs/NoteWrite"
       },
       "title": "Write Notes",
+      "type": "array"
+    },
+    "patch_notes": {
+      "description": "Block-level patch operations on existing notes. Executed immediately on every phase. Prefer over write_notes for targeted edits (marking items done, appending entries, correcting a single block). Use write_notes for new notes or when restructuring. Empty list if no patches.",
+      "items": {
+        "$ref": "#/$defs/PatchNotesAction"
+      },
+      "title": "Patch Notes",
       "type": "array"
     },
     "send_emails": {
@@ -324,6 +395,7 @@
     "search_emails",
     "drop",
     "write_notes",
+    "patch_notes",
     "send_emails",
     "move_emails",
     "delete_emails",

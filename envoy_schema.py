@@ -9,7 +9,7 @@ The LLM can return empty values for unused fields.
 """
 
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 
 
 # Base configuration for all models - ensures additionalProperties: false
@@ -21,6 +21,30 @@ class NoteWrite(EnvoyBaseModel):
     """A write operation to the notes store."""
     key: str = Field(description="Key in the notes store, e.g. 'projects/envoy/status'")
     value: str = Field(description="JSON string to store at this key (will be parsed as JSON)")
+
+
+class PatchNotesAction(EnvoyBaseModel):
+    """A block-level patch operation on a JSONHTL note. Prefer over write_notes for targeted edits."""
+    key: str = Field(description="Note key to patch")
+    op: str = Field(
+        description=(
+            "Operation: "
+            "'append_block' — add a block to the end of content; "
+            "'insert_block' — insert a block before position N; "
+            "'replace_block' — replace the block at position N; "
+            "'delete_block' — remove the block at position N; "
+            "'patch_meta' — update metadata fields (title, version, updated) without touching content."
+        )
+    )
+    block: Optional[dict] = Field(
+        description="JSONHTL block for append_block, insert_block, replace_block. Null for other ops."
+    )
+    index: Optional[int] = Field(
+        description="0-based block index for insert_block, replace_block, delete_block. Null for other ops."
+    )
+    fields: Optional[dict] = Field(
+        description="Metadata fields to update for patch_meta (e.g. {\"version\": 5, \"updated\": \"2026-03-24\"}). Null for other ops."
+    )
 
 
 class AttachmentOut(EnvoyBaseModel):
@@ -166,7 +190,14 @@ class EnvoyResponse(EnvoyBaseModel):
     # --- Actions (dispatched immediately on every phase) ---
 
     write_notes: List[NoteWrite] = Field(
-        description="Notes to write to the store. Executed immediately on every phase."
+        description="Notes to write to the store. Executed immediately on every phase. Use for new notes or full rewrites."
+    )
+    patch_notes: List[PatchNotesAction] = Field(
+        description=(
+            "Block-level patch operations on existing notes. Executed immediately on every phase. "
+            "Prefer over write_notes for targeted edits (marking items done, appending entries, correcting a single block). "
+            "Use write_notes for new notes or when restructuring. Empty list if no patches."
+        )
     )
     send_emails: List[EmailOut] = Field(
         description=(

@@ -39,7 +39,7 @@ import notes_client
 
 from imap_client import IMAPClient
 from envoy_schema import (
-    EnvoyResponse, EmailFetch, AttachmentFetch,
+    EnvoyResponse, EmailFetch, AttachmentFetch, PatchNotesAction,
     NON_TERMINAL_PHASES, TERMINAL_PHASES, WAITING_PHASE,
 )
 from list_email_attachments import filter_text
@@ -1402,6 +1402,25 @@ def dispatch_immediate_actions(
             except Exception as e:
                 logger.exception(f"  Failed to write note {note_write.key}")
                 gather_results.append(f"write_note('{note_write.key}'): FAILED - {e}")
+
+    # Patch notes
+    if response.patch_notes:
+        logger.info(f"Patching {len(response.patch_notes)} note(s)...")
+        for patch in response.patch_notes:
+            try:
+                result = notes_client.patch_doc(
+                    patch.key, patch.op,
+                    block=patch.block,
+                    index=patch.index,
+                    fields=patch.fields,
+                )
+                if isinstance(result, dict) and 'error' in result:
+                    raise RuntimeError(result['error'])
+                logger.info(f"  Patched note: {patch.key} op={patch.op}")
+                gather_results.append(f"patch_note('{patch.key}', op='{patch.op}'): OK")
+            except Exception as e:
+                logger.exception(f"  Failed to patch note {patch.key}")
+                gather_results.append(f"patch_note('{patch.key}'): FAILED - {e}")
 
     # Delete notes
     if response.delete_notes:
