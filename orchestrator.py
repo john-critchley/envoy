@@ -82,10 +82,21 @@ def _build_message(to: str, subject: str, body: str,
         msg['References'] = references
     msg.set_content(body)
     for att in (attachments or []):
+        ct = att.get('content_type', 'text/plain')
+        if '/' in ct:
+            maintype, subtype = ct.split('/', 1)
+        else:
+            maintype, subtype = 'text', 'plain'
+        if maintype not in ('text',) and ct != 'application/json':
+            logger.warning(
+                f"  Attachment '{att['filename']}': unsupported content type '{ct}', "
+                "sending as text/plain"
+            )
+            maintype, subtype = 'text', 'plain'
         msg.add_attachment(
             att['content'].encode('utf-8'),
-            maintype='text',
-            subtype='plain',
+            maintype=maintype,
+            subtype=subtype,
             filename=att['filename'],
         )
     return msg
@@ -1253,11 +1264,15 @@ def send_confirmation_reply(
             for em in response.send_emails:
                 actions_summary.append(f"\n--- Email sent to {em.to} ---")
                 actions_summary.append(f"Subject: {em.subject}")
+                if em.attachments:
+                    for a in em.attachments:
+                        actions_summary.append(f"[Attachment: {a.filename} ({a.content_type})]")
                 actions_summary.append(em.body)
                 actions_summary.append("---")
         else:
             for em in response.send_emails:
-                actions_summary.append(f"  - To: {em.to}, Subject: {em.subject}")
+                att_note = f", {len(em.attachments)} attachment(s)" if em.attachments else ""
+                actions_summary.append(f"  - To: {em.to}, Subject: {em.subject}{att_note}")
             actions_summary.append("(Full email bodies attached as sent_emails.txt)")
     if response.move_emails:
         actions_summary.append(f"Moved {len(response.move_emails)} emails:")
@@ -1422,6 +1437,10 @@ def dispatch_immediate_actions(
                         out_refs = (_p_refs + ' ' + _p_mid).strip() if _p_refs else _p_mid
                     else:
                         out_refs = reply_to  # best effort: at least include the parent MID
+                out_attachments = [
+                    {'filename': a.filename, 'content': a.content, 'content_type': a.content_type}
+                    for a in (email_out.attachments or [])
+                ] or None
                 send_email(
                     client,
                     to=email_out.to,
@@ -1429,8 +1448,10 @@ def dispatch_immediate_actions(
                     body=email_out.body,
                     in_reply_to=reply_to,
                     references=out_refs or None,
+                    attachments=out_attachments,
                 )
-                logger.info(f"  Sent email to: {email_out.to} subject='{email_out.subject}'")
+                att_info = f" with {len(email_out.attachments)} attachment(s)" if email_out.attachments else ""
+                logger.info(f"  Sent email to: {email_out.to} subject='{email_out.subject}'{att_info}")
                 gather_results.append(f"send_email(to='{email_out.to}', subject='{email_out.subject}'): OK")
                 if sent_to_addresses is not None:
                     sent_to_addresses.add(map_email_address(email_out.to))

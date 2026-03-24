@@ -23,6 +23,23 @@ class NoteWrite(EnvoyBaseModel):
     value: str = Field(description="JSON string to store at this key (will be parsed as JSON)")
 
 
+class AttachmentOut(EnvoyBaseModel):
+    """A file to attach to an outgoing email."""
+    filename: str = Field(
+        description="Filename for the attachment, e.g. 'report.md', 'data.csv', 'fix.py'"
+    )
+    content: str = Field(
+        description="Text content of the attachment. Must be valid UTF-8 text."
+    )
+    content_type: str = Field(
+        description=(
+            "MIME content type. Must be a text/* type or application/json. "
+            "Examples: 'text/plain', 'text/csv', 'text/x-python', 'text/markdown', "
+            "'text/html', 'application/json'. Default to 'text/plain' when in doubt."
+        )
+    )
+
+
 class EmailOut(EnvoyBaseModel):
     """An outgoing email."""
     to: str = Field(description="Recipient email address")
@@ -30,6 +47,15 @@ class EmailOut(EnvoyBaseModel):
     body: str = Field(description="Email body text")
     in_reply_to: str = Field(
         description="Message-ID of the email this replies to, for threading (empty string if not a reply)"
+    )
+    attachments: List[AttachmentOut] = Field(
+        default_factory=list,
+        description=(
+            "Files to attach to this email. Each must have a filename, text content, and content_type. "
+            "Use for reports, code files, CSV data, or any output too long or structured to inline. "
+            "Keep the email body as a brief cover note when attaching. "
+            "Empty list if no attachments."
+        )
     )
 
 
