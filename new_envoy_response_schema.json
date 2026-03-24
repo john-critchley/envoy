@@ -131,7 +131,8 @@
         "to",
         "subject",
         "body",
-        "in_reply_to"
+        "in_reply_to",
+        "attachments"
       ],
       "title": "EmailOut",
       "type": "object"
@@ -318,6 +319,7 @@
     "status",
     "add_notes",
     "add_emails",
+    "add_attachments",
     "list_folders",
     "search_emails",
     "drop",

@@ -87,13 +87,13 @@ if SCHEMA_AVAILABLE:
     except Exception as e:
         failures.append(f"  Case 1: AttachmentOut construction raised: {e}")
 
-    # Case 2: EmailOut with empty attachments (default)
+    # Case 2: EmailOut with explicit empty attachments
     try:
-        em = EmailOut(to='a@b.com', subject='Hi', body='Hello', in_reply_to='')
+        em = EmailOut(to='a@b.com', subject='Hi', body='Hello', in_reply_to='', attachments=[])
         check(2, hasattr(em, 'attachments'), "EmailOut missing 'attachments' field")
-        check(2, em.attachments == [], f"default attachments should be [] got {em.attachments!r}")
+        check(2, em.attachments == [], f"empty attachments should be [] got {em.attachments!r}")
     except Exception as e:
-        failures.append(f"  Case 2: EmailOut default attachments raised: {e}")
+        failures.append(f"  Case 2: EmailOut empty attachments raised: {e}")
 
     # Case 3: EmailOut with populated attachments
     try:
@@ -112,7 +112,8 @@ if SCHEMA_AVAILABLE:
         resp = EnvoyResponse(
             status='composing',
             add_notes=[], add_emails=[], add_attachments=[], list_folders=False,
-            search_emails=[], drop=[], write_notes=[], send_emails=[em],
+            search_emails=[], drop=[], write_notes=[],
+            send_emails=[EmailOut(to='z@z.com', subject='T', body='B', in_reply_to='', attachments=[att])],
             move_emails=[], delete_emails=[], delete_notes=[],
             bundle_key='', working_note='', reasoning='test',
         )
@@ -249,7 +250,7 @@ if SCHEMA_AVAILABLE and ORCH_AVAILABLE:
 
     # Case 11b: email with no attachments passes attachments=None (not empty list)
     try:
-        em_no_att = EmailOut(to='x@y.com', subject='S', body='B', in_reply_to='')
+        em_no_att = EmailOut(to='x@y.com', subject='S', body='B', in_reply_to='', attachments=[])
         resp2 = EnvoyResponse(
             status='complete',
             add_notes=[], add_emails=[], add_attachments=[], list_folders=False,
@@ -274,7 +275,7 @@ if SCHEMA_AVAILABLE and ORCH_AVAILABLE:
     try:
         att = AttachmentOut(filename='analysis.csv', content='x,y', content_type='text/csv')
         em = EmailOut(to='user@test.com', subject='Data', body='See attached.',
-                      in_reply_to='', attachments=[att])
+                      in_reply_to='<orig@x>', attachments=[att])
         resp = EnvoyResponse(
             status='complete',
             add_notes=[], add_emails=[], add_attachments=[], list_folders=False,

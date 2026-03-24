@@ -49,7 +49,6 @@ class EmailOut(EnvoyBaseModel):
         description="Message-ID of the email this replies to, for threading (empty string if not a reply)"
     )
     attachments: List[AttachmentOut] = Field(
-        default_factory=list,
         description=(
             "Files to attach to this email. Each must have a filename, text content, and content_type. "
             "Use for reports, code files, CSV data, or any output too long or structured to inline. "
@@ -146,7 +145,6 @@ class EnvoyResponse(EnvoyBaseModel):
         description="Emails to fetch by Message-ID and add to the document set for the next call (empty array if none)"
     )
     add_attachments: List[AttachmentFetch] = Field(
-        default_factory=list,
         description=(
             "Attachment content to fetch from emails already in context. "
             "Each entry specifies the email Quick-ID (e.g. '#1') and attachment filename. "
