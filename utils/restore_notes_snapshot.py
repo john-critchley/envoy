@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -47,6 +48,10 @@ def restore_entry(snapshot_dir: Path, key: str, rel_file: str, apply: bool) -> N
     subprocess.run(["notes", "load", key, str(src_file)], check=True)
 
 
+def default_error_report_path(snapshot_dir: Path) -> Path:
+    return snapshot_dir / "restore_errors.json"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Restore notes snapshot from backups directory")
     parser.add_argument(
@@ -69,6 +74,15 @@ def main() -> int:
         type=int,
         default=0,
         help="Maximum number of entries to process (default: all)",
+    )
+    parser.add_argument(
+        "--continue-on-error",
+        action="store_true",
+        help="Continue restoring after an entry fails and write an error report",
+    )
+    parser.add_argument(
+        "--error-report",
+        help="Path to write JSON error report (default: <snapshot>/restore_errors.json)",
     )
     args = parser.parse_args()
 
@@ -95,8 +109,14 @@ def main() -> int:
     print(f"Mode: {mode}")
     print(f"Snapshot: {snapshot_dir}")
     print(f"Entries selected: {len(selected)} (from total {len(entries)})")
+    if args.continue_on_error:
+        report_path = Path(args.error_report) if args.error_report else default_error_report_path(snapshot_dir)
+        print(f"Continue-on-error enabled. Error report: {report_path}")
+    else:
+        report_path = None
 
     restored = 0
+    errors: List[Dict[str, str]] = []
     for idx, entry in enumerate(selected, start=args.start_index):
         key = entry.get("key", "")
         rel_file = entry.get("file", "")
@@ -107,13 +127,45 @@ def main() -> int:
             restore_entry(snapshot_dir, key, rel_file, args.apply)
             restored += 1
         except subprocess.CalledProcessError as exc:
-            print(f"ERROR: notes load failed at index {idx} (key={key!r}): {exc}", file=sys.stderr)
-            return 1
+            err = {
+                "index": str(idx),
+                "key": key,
+                "file": rel_file,
+                "error": f"notes load failed: {exc}",
+            }
+            if not args.continue_on_error:
+                print(f"ERROR: notes load failed at index {idx} (key={key!r}): {exc}", file=sys.stderr)
+                return 1
+            print(f"WARN: notes load failed at index {idx} (key={key!r}) - continuing")
+            errors.append(err)
         except Exception as exc:
-            print(f"ERROR: restore failed at index {idx} (key={key!r}): {exc}", file=sys.stderr)
-            return 1
+            err = {
+                "index": str(idx),
+                "key": key,
+                "file": rel_file,
+                "error": f"restore failed: {exc}",
+            }
+            if not args.continue_on_error:
+                print(f"ERROR: restore failed at index {idx} (key={key!r}): {exc}", file=sys.stderr)
+                return 1
+            print(f"WARN: restore failed at index {idx} (key={key!r}) - continuing")
+            errors.append(err)
 
     print(f"Done. Processed {restored} entries.")
+    if errors:
+        assert report_path is not None
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_payload = {
+            "snapshot": str(snapshot_dir),
+            "total_selected": len(selected),
+            "restored": restored,
+            "failed": len(errors),
+            "errors": errors,
+            "notes_url": os.environ.get("NOTES_URL", "http://127.0.0.1:8021"),
+        }
+        with report_path.open("w", encoding="utf-8") as f:
+            json.dump(report_payload, f, indent=2)
+        print(f"Completed with {len(errors)} error(s). Report written to: {report_path}")
     if not args.apply:
         print("No changes were made. Re-run with --apply to restore.")
     return 0
