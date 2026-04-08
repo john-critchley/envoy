@@ -737,7 +737,7 @@ def call_llm(
     search_results: Optional[List[Dict[str, Any]]] = None,
     attempted_searches: Optional[List[str]] = None,
     model: str = 'gpt-5.2-chat-latest',
-    max_continuous_iterations: int = 8,
+    max_continuous_iterations: Optional[int] = None,
     total_iteration_count: int = 1,
     state_note: Optional[Dict[str, Any]] = None,
     bundle_notes: Optional[List[Dict[str, Any]]] = None,
@@ -851,7 +851,7 @@ def call_llm(
 
         # Iteration info with available phases
         iter_content = (
-            f"〶 Iteration {iteration}/{max_continuous_iterations} this run "
+            f"〶 Iteration {iteration}/{'∞' if max_continuous_iterations is None else max_continuous_iterations} this run "
             f"(total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS})\n"
             f"Current phase: {current_phase}\n"
         )
@@ -1349,7 +1349,7 @@ def send_confirmation_reply(
         logger.exception(f"Failed to send confirmation reply to {original_email['from']}")
 
 
-MAX_TOTAL_ITERATIONS = 24  # Hard limit across all continuations
+MAX_TOTAL_ITERATIONS = None  # None = unlimited; set to an int to re-enable the hard cap
 
 
 def _parse_note_value(key: str, value: str) -> dict:
@@ -1655,7 +1655,7 @@ def load_phase_registry() -> set:
 
 def main(
     api_key: Optional[str] = None,
-    max_continuous_iterations: int = 8,
+    max_continuous_iterations: Optional[int] = None,
     start_note_keys: Optional[List[str]] = None,
     folder: str = 'INBOX',
     search_criteria: str = 'UNSEEN'
@@ -1665,7 +1665,7 @@ def main(
 
     Args:
         api_key: OpenAI API key (defaults to OPENAI_API_KEY env var)
-        max_continuous_iterations: Maximum iterations before sending continuation email (default 8)
+        max_continuous_iterations: Maximum iterations before sending continuation email (None = unlimited)
         start_note_keys: List of note keys to load as context (defaults to ['envoy/start'])
         folder: IMAP folder to check (default: INBOX)
         search_criteria: IMAP search criteria (default: UNSEEN)
@@ -1746,7 +1746,7 @@ def main(
             continuation_message_id = original_message_id if continuation else None
             if continuation:
                 total_iterations = continuation.get('total_iterations', 0)
-                if total_iterations >= MAX_TOTAL_ITERATIONS:
+                if MAX_TOTAL_ITERATIONS is not None and total_iterations >= MAX_TOTAL_ITERATIONS:
                     logger.warning(f"Continuation email hit max total iterations ({MAX_TOTAL_ITERATIONS}) - skipping. Moving to Done.")
                     # Move continuation email to Done
                     client.select_folder(folder)
@@ -1830,7 +1830,7 @@ def main(
                 client, email_msg, email_cache, folder_list, _bundle_note_for_chain
             )
 
-            while iteration <= max_continuous_iterations:
+            while max_continuous_iterations is None or iteration <= max_continuous_iterations:
                 total_iteration_count += 1
 
                 # Select model from phase note (phase owns the model; LLM never chooses)
@@ -1851,7 +1851,7 @@ def main(
                 if state_note_doc and isinstance(state_note_doc, dict):
                     phase_model_alias = state_note_doc.get('model', DEFAULT_MODEL)
                     current_model = MODEL_TIERS.get(phase_model_alias, MODEL_TIERS[DEFAULT_MODEL])
-                logger.info(f"=== Iteration {iteration}/{max_continuous_iterations} (total: {total_iteration_count}/{MAX_TOTAL_ITERATIONS}) === phase={current_phase} model={current_model} idle={idle_count}")
+                logger.info(f"=== Iteration {iteration}/{'∞' if max_continuous_iterations is None else max_continuous_iterations} (total: {total_iteration_count}/{'∞' if MAX_TOTAL_ITERATIONS is None else MAX_TOTAL_ITERATIONS}) === phase={current_phase} model={current_model} idle={idle_count}")
 
                 # Build available-phases block for LLM context.
                 # Derives next phases from the phase note; degrades current-phase option with idle_count.
@@ -2289,12 +2289,12 @@ def main(
                     working_note = response.working_note
 
                     # Check total iteration limit across continuations
-                    if total_iteration_count >= MAX_TOTAL_ITERATIONS:
+                    if MAX_TOTAL_ITERATIONS is not None and total_iteration_count >= MAX_TOTAL_ITERATIONS:
                         logger.warning(f"Hit max total iterations ({MAX_TOTAL_ITERATIONS}) - stopping")
                         break
 
                     # Check if we've hit the per-run iteration limit
-                    if iteration >= max_continuous_iterations:
+                    if max_continuous_iterations is not None and iteration >= max_continuous_iterations:
                         logger.warning(f"Hit max continuous iterations ({max_continuous_iterations}) - sending continuation email")
                         send_continuation_email(
                             original_email=email_msg,
@@ -2344,7 +2344,7 @@ def _module_mtimes() -> Dict[str, float]:
 
 
 def run_daemon(
-    max_continuous_iterations: int = 8,
+    max_continuous_iterations: Optional[int] = None,
     start_note_keys: Optional[List[str]] = None,
     folder: str = 'INBOX',
     reconnect_delay: int = 30,
@@ -2459,8 +2459,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Envoy email orchestrator')
     parser.add_argument('--daemon', action='store_true',
                         help='Run as persistent IMAP IDLE daemon (default: one-shot)')
-    parser.add_argument('--max-iterations', type=int, default=8,
-                        help='Maximum continuous iterations before sending continuation email (default: 8)')
+    parser.add_argument('--max-iterations', type=int, default=None,
+                        help='Maximum continuous iterations before sending continuation email (default: unlimited)')
     parser.add_argument('--start-notes', type=str, default='envoy/start',
                         help='Comma-separated list of context note keys (default: envoy/start)')
     parser.add_argument('--folder', type=str, default='INBOX',
