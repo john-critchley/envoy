@@ -13,11 +13,17 @@
           "description": "Filename of the attachment to fetch",
           "title": "Filename",
           "type": "string"
+        },
+        "attachment_index": {
+          "anyOf": [{"type": "integer"}, {"type": "null"}],
+          "description": "1-based index of the attachment as shown in the listing [N]. Use when the email has duplicate filenames to specify which one. If omitted, the first attachment matching the filename is returned.",
+          "title": "Attachment Index"
         }
       },
       "required": [
         "email_ref",
-        "filename"
+        "filename",
+        "attachment_index"
       ],
       "title": "AttachmentFetch",
       "type": "object"
@@ -222,14 +228,13 @@
         "block": {
           "anyOf": [
             {
-              "additionalProperties": true,
-              "type": "object"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "JSONHTL block for append_block, insert_block, replace_block. Null for other ops.",
+          "description": "JSONHTL block as a JSON string for append_block, insert_block, replace_block. Null for other ops. E.g. '{\"para\": [\"text\"]}'.",
           "title": "Block"
         },
         "index": {
@@ -247,14 +252,13 @@
         "fields": {
           "anyOf": [
             {
-              "additionalProperties": true,
-              "type": "object"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Metadata fields to update for patch_meta (e.g. {\"version\": 5, \"updated\": \"2026-03-24\"}). Null for other ops.",
+          "description": "Metadata fields as a JSON string for patch_meta. E.g. '{\"version\": 5, \"updated\": \"2026-03-24\"}'. Null for other ops.",
           "title": "Fields"
         }
       },

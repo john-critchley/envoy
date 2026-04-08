@@ -1,4 +1,39 @@
 $defs:
+  AttachmentFetch:
+    additionalProperties: false
+    description: Request to fetch attachment content from an email already in context.
+    properties:
+      email_ref:
+        description: Quick-ID of the email containing the attachment (e.g. '#1')
+        title: Email Ref
+        type: string
+      filename:
+        description: Filename of the attachment to fetch
+        title: Filename
+        type: string
+    required:
+    - email_ref
+    - filename
+    title: AttachmentFetch
+    type: object
+  EmailFetch:
+    additionalProperties: false
+    description: Fetch an email by Message-ID, with a folder hint.
+    properties:
+      folder:
+        description: IMAP folder where this email is expected (searched first). Empty
+          string to use default search order.
+        title: Folder
+        type: string
+      message_id:
+        description: Message-ID of the email to fetch
+        title: Message Id
+        type: string
+    required:
+    - message_id
+    - folder
+    title: EmailFetch
+    type: object
   EmailMove:
     additionalProperties: false
     description: Move an email to a different IMAP folder.
@@ -46,21 +81,23 @@ $defs:
     type: object
   EmailSearch:
     additionalProperties: false
-    description: Search criteria for finding emails via IMAP.
+    description: Search criteria for finding emails via IMAP. Returns headers only
+      (not body).
     properties:
       before:
         description: Emails before this date ISO format (empty string for no filter)
         title: Before
         type: string
-      flags:
-        description: 'Filter by IMAP flags: ''SEEN'' (read), ''UNSEEN'' (unread),
-          ''FLAGGED'', ''ANSWERED'', or empty string for no flag filter'
-        title: Flags
-        type: string
       folder:
         description: IMAP folder to search (e.g. 'INBOX', 'Done', 'Archive'). Empty
-          string for default folder.
+          string defaults to INBOX.
         title: Folder
+        type: string
+      search_flags:
+        description: Space-separated IMAP flags to filter by. Each flag must match.
+          E.g. 'SEEN' (read only), 'UNSEEN' (unread only), 'FLAGGED' (starred), 'UNSEEN
+          FLAGGED' (unread AND starred). Empty string for no flag filter.
+        title: Search Flags
         type: string
       sender:
         description: Filter by sender address (empty string for no filter)
@@ -80,7 +117,7 @@ $defs:
     - subject_contains
     - since
     - before
-    - flags
+    - search_flags
     title: EmailSearch
     type: object
   NoteWrite:
@@ -105,11 +142,21 @@ description: 'Unified response contract for all Envoy LLM calls.
 
   All fields are required - use empty values for unused fields.'
 properties:
-  add_emails:
-    description: Message-IDs to fetch and add to the document set for the next call
-      (empty array if none)
+  add_attachments:
+    description: Attachment content to fetch from emails already in context. Each
+      entry specifies the email Quick-ID (e.g. '#1') and attachment filename. Fetched
+      content is decoded to text and added to context for the next iteration. Only
+      text-decodable types are supported (text/*, application/json). Empty array if
+      none.
     items:
-      type: string
+      $ref: '#/$defs/AttachmentFetch'
+    title: Add Attachments
+    type: array
+  add_emails:
+    description: Emails to fetch by Message-ID and add to the document set for the
+      next call (empty array if none)
+    items:
+      $ref: '#/$defs/EmailFetch'
     title: Add Emails
     type: array
   add_notes:
@@ -119,11 +166,25 @@ properties:
       type: string
     title: Add Notes
     type: array
+  bundle_key:
+    description: Key of the context bundle note for this thread (e.g. 'bundles/z80-sudoku').
+      The bundle note lists notes to auto-load on each iteration for this task. Set
+      this on the first iteration when you identify the topic; the orchestrator carries
+      it forward automatically. Empty string if no bundle applies.
+    title: Bundle Key
+    type: string
   delete_emails:
-    description: Message-IDs of emails to delete (empty array if none)
+    description: Message-IDs of emails to delete. Executed on complete and escalate
+      only (empty array if none).
     items:
       type: string
     title: Delete Emails
+    type: array
+  delete_notes:
+    description: Note keys to permanently delete. Executed immediately on every phase.
+    items:
+      type: string
+    title: Delete Notes
     type: array
   drop:
     description: Keys or Message-IDs to remove from the document set (empty array
@@ -132,35 +193,65 @@ properties:
       type: string
     title: Drop
     type: array
+  list_folders:
+    description: Set to true to request a listing of all IMAP folders (returned in
+      next iteration context)
+    title: List Folders
+    type: boolean
   move_emails:
-    description: Emails to move between IMAP folders (empty array if none)
+    description: Emails to move between IMAP folders. Executed on complete and escalate
+      only (empty array if none).
     items:
       $ref: '#/$defs/EmailMove'
     title: Move Emails
     type: array
-  next_model:
-    description: 'Model tier for the next iteration: ''nano'', ''mini'', or ''full''.
-      Only relevant when status is ''gathering''.'
-    title: Next Model
-    type: string
   reasoning:
     description: Brief explanation of what was decided and why. Included in the confirmation
       email and logged.
     title: Reasoning
     type: string
   search_emails:
-    $ref: '#/$defs/EmailSearch'
-    description: Search criteria to find emails (use empty strings for no search)
+    description: List of email searches to perform, one per folder. Each search returns
+      headers only (Date, Subject, From, To, CC, Message-ID, In-Reply-To, read/starred
+      status). Use add_emails to fetch full bodies for specific messages. Empty array
+      for no search.
+    items:
+      $ref: '#/$defs/EmailSearch'
+    title: Search Emails
+    type: array
   send_emails:
-    description: Emails to send (empty array if none)
+    description: 'Emails to send. Dispatched immediately on every phase. On ''waiting'':
+      these are sent before the continuation email is issued and the run stops. Use
+      this for progress updates, clarifying questions, external agent calls, or final
+      replies.'
     items:
       $ref: '#/$defs/EmailOut'
     title: Send Emails
     type: array
   status:
-    description: 'Current state: ''gathering'' = need more documents before deciding,
-      ''complete'' = done, execute actions and send confirmation, ''escalate'' = cannot
-      handle this, flag to owner'
+    description: "Current processing phase. Non-terminal phases continue to the next\
+      \ iteration; terminal phases stop after dispatching actions. Each phase auto-loads\
+      \ its envoy/states/{phase} instruction note. \nNON-TERMINAL phases:\n  'triage'\
+      \      = First pass: read the email, understand sender and intent, decide\n\
+      \                  what type of task this is and which phase to enter next.\n\
+      \                  Do not send emails yet.\n  'gathering'   = Load context:\
+      \ fetch notes, search emails, retrieve reference material.\n               \
+      \   Emails advisory: external agent calls and clarifying questions OK;\n   \
+      \               final replies belong in composing.\n  'summarising' = Condense\
+      \ loaded material into scratch/ notes, drop originals from\n               \
+      \   context. Do not send emails.\n  'working'     = General processing: analysis,\
+      \ research, writing. write_notes heavily.\n                  Progress-update\
+      \ emails to user are acceptable.\n  'coding'      = Code-writing: load existing\
+      \ code first, implement one routine per\n                  iteration. Verify\
+      \ logic before moving on.\n  'composing'   = Prepare outbound emails. Primary\
+      \ email-sending phase.\n  'waiting'     = Voluntarily park: dispatches send_emails\
+      \ immediately, sends a\n                  continuation email, then stops this\
+      \ run. Use when awaiting a reply\n                  from user or external agent\
+      \ before continuing.\n\nTERMINAL phases:\n  'complete'    = All work done. Dispatches\
+      \ all remaining actions and stops.\n  'escalate'    = Cannot handle this. Flags\
+      \ for human intervention and stops.\n\nsend_emails, write_notes, and delete_notes\
+      \ are dispatched on ALL phases.\nmove_emails and delete_emails are dispatched\
+      \ on complete and escalate only."
     title: Status
     type: string
   working_note:
@@ -169,7 +260,7 @@ properties:
     title: Working Note
     type: string
   write_notes:
-    description: Notes to write to the store (empty array if none)
+    description: Notes to write to the store. Executed immediately on every phase.
     items:
       $ref: '#/$defs/NoteWrite'
     title: Write Notes
@@ -178,14 +269,16 @@ required:
 - status
 - add_notes
 - add_emails
+- list_folders
 - search_emails
 - drop
 - write_notes
 - send_emails
 - move_emails
 - delete_emails
+- delete_notes
+- bundle_key
 - working_note
-- next_model
 - reasoning
 title: EnvoyResponse
 type: object

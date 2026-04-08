@@ -36,14 +36,14 @@ class PatchNotesAction(EnvoyBaseModel):
             "'patch_meta' — update metadata fields (title, version, updated) without touching content."
         )
     )
-    block: Optional[dict] = Field(
-        description="JSONHTL block for append_block, insert_block, replace_block. Null for other ops."
+    block: Optional[str] = Field(
+        description="JSONHTL block as a JSON string for append_block, insert_block, replace_block. Null for other ops. E.g. '{\"para\": [\"text\"]}'."
     )
     index: Optional[int] = Field(
         description="0-based block index for insert_block, replace_block, delete_block. Null for other ops."
     )
-    fields: Optional[dict] = Field(
-        description="Metadata fields to update for patch_meta (e.g. {\"version\": 5, \"updated\": \"2026-03-24\"}). Null for other ops."
+    fields: Optional[str] = Field(
+        description="Metadata fields as a JSON string for patch_meta. E.g. '{\"version\": 5, \"updated\": \"2026-03-24\"}'. Null for other ops."
     )
 
 
@@ -98,6 +98,13 @@ class AttachmentFetch(EnvoyBaseModel):
     """Request to fetch attachment content from an email already in context."""
     email_ref: str = Field(description="Quick-ID of the email containing the attachment (e.g. '#1')")
     filename: str = Field(description="Filename of the attachment to fetch")
+    attachment_index: Optional[int] = Field(
+        description=(
+            "1-based index of the attachment as shown in the listing [N]. "
+            "Use when the email has duplicate filenames to specify which one. "
+            "If omitted, the first attachment matching the filename is returned."
+        )
+    )
 
 
 class EmailSearch(EnvoyBaseModel):
@@ -112,6 +119,8 @@ class EmailSearch(EnvoyBaseModel):
 
 # Non-terminal phases continue to the next iteration.
 # Terminal phases stop processing after dispatching actions.
+# NON_TERMINAL_PHASES is the hardcoded fallback; the orchestrator loads the
+# authoritative list from envoy/states/index at startup via load_phase_registry().
 NON_TERMINAL_PHASES = {'triage', 'gathering', 'summarising', 'working', 'coding', 'composing', 'waiting'}
 TERMINAL_PHASES = {'complete', 'escalate'}
 ALL_PHASES = NON_TERMINAL_PHASES | TERMINAL_PHASES

@@ -64,6 +64,13 @@ _routing_path = os.path.join(os.path.dirname(__file__), 'mail_routing.json')
 with open(_routing_path) as _f:
     LOCAL_SMTP_ADDRESSES: dict = json.load(_f)['local_smtp']
 
+# Addresses that should bypass local SMTP even if present in local_smtp routing.
+# This helps loop-test reliability by avoiding local forwarder-specific spam scoring.
+_force_brevo_env = os.getenv('ENVOY_FORCE_BREVO_FOR', 'envoy_test@critchley.biz')
+FORCE_BREVO_ADDRESSES = {
+    a.strip().lower() for a in _force_brevo_env.split(',') if a.strip()
+}
+
 
 def _build_message(to: str, subject: str, body: str,
                    from_addr: str, in_reply_to: str,
@@ -157,6 +164,9 @@ def resolve_delivery(raw: str):
     _, addr = parseaddr(raw)
     if not addr:
         addr = raw.strip()
+    addr = addr.lower()
+    if addr in FORCE_BREVO_ADDRESSES:
+        return deliver_via_brevo, addr
     if addr in LOCAL_SMTP_ADDRESSES:
         return deliver_via_local_smtp, LOCAL_SMTP_ADDRESSES[addr]
     return deliver_via_brevo, addr
@@ -184,8 +194,8 @@ def parse_email_message(raw_bytes: bytes) -> Dict[str, Any]:
     # Extract text body, JSON continuation, and attachment metadata/content
     body = ""
     continuation = None
-    attachments = []         # [{filename, content_type, size}, ...]
-    attachment_content = {}  # filename -> decoded text (None for binary)
+    attachments = []      # [{filename, content_type, size}, ...]  — metadata only
+    attachment_raw = []   # [{filename, content_type, raw: bytes|None}]  — lazy; None for binary
 
     if msg.is_multipart():
         for part in msg.walk():
@@ -207,7 +217,9 @@ def parse_email_message(raw_bytes: bytes) -> Dict[str, Any]:
                         pass
                 size = len(raw_payload)
                 attachments.append({'filename': fname, 'content_type': content_type, 'size': size})
-                attachment_content[fname] = filter_text(content_type, raw_payload)
+                # Store raw bytes only for text-decodable types; None for binary (avoids retaining large blobs)
+                is_text = content_type.startswith('text/') or content_type == 'application/json'
+                attachment_raw.append({'filename': fname, 'content_type': content_type, 'raw': raw_payload if is_text else None})
     else:
         body = msg.get_content()
 
@@ -223,7 +235,7 @@ def parse_email_message(raw_bytes: bytes) -> Dict[str, Any]:
     }
     if attachments:
         parsed['attachments'] = attachments
-        parsed['_attachment_content'] = attachment_content
+        parsed['_attachment_raw'] = attachment_raw  # positional list; index N-1 = listing [N]
     if continuation:
         parsed['continuation'] = continuation
         logger.info(f"Parsed continuation email: {parsed['subject']} (iteration {continuation.get('iteration', '?')}, total {continuation.get('total_iterations', '?')})")
@@ -920,11 +932,12 @@ def call_llm(
             atts = email_msg.get('attachments')
             if atts:
                 att_lines = [f"\nAttachments ({len(atts)}):"]
-                for att in atts:
-                    decoded = "text" if email_msg.get('_attachment_content', {}).get(att['filename']) is not None else "binary"
-                    att_lines.append(f"  {att['filename']}  {att['content_type']}  {att['size']} bytes  [{decoded}]")
+                for idx, att in enumerate(atts, 1):
+                    is_text = att['content_type'].startswith('text/') or att['content_type'] == 'application/json'
+                    decoded = "text" if is_text else "binary"
+                    att_lines.append(f"  [{idx}] {att['filename']}  {att['content_type']}  {att['size']} bytes  [{decoded}]")
                 att_lines.append(
-                    f"Use add_attachments with email_ref '#{i}' and the filename to fetch content."
+                    f"Use add_attachments with email_ref '#{i}', filename, and attachment_index [N] to fetch content."
                 )
                 email_content += "\n".join(att_lines)
 
@@ -963,11 +976,12 @@ def call_llm(
                 atts = email_msg.get('attachments')
                 if atts:
                     att_lines = [f"\nAttachments ({len(atts)}):"]
-                    for att in atts:
-                        decoded = "text" if email_msg.get('_attachment_content', {}).get(att['filename']) is not None else "binary"
-                        att_lines.append(f"  {att['filename']}  {att['content_type']}  {att['size']} bytes  [{decoded}]")
+                    for idx, att in enumerate(atts, 1):
+                        is_text = att['content_type'].startswith('text/') or att['content_type'] == 'application/json'
+                        decoded = "text" if is_text else "binary"
+                        att_lines.append(f"  [{idx}] {att['filename']}  {att['content_type']}  {att['size']} bytes  [{decoded}]")
                     att_lines.append(
-                        f"Use add_attachments with email_ref '#{i}' and the filename to fetch content."
+                        f"Use add_attachments with email_ref '#{i}', filename, and attachment_index [N] to fetch content."
                     )
                     email_content += "\n".join(att_lines)
                 messages.append({"role": "user", "content": email_content})
@@ -1151,6 +1165,7 @@ def execute_actions(
             continue
         target = email_move.folder
         try:
+            client.select_folder(found_folder)
             client.move_message(imap_id, target)
             logger.info(f"  Moved email {real_mid} from {found_folder} to {target}")
         except imaplib.IMAP4.error:
@@ -1396,7 +1411,9 @@ def dispatch_immediate_actions(
         for note_write in response.write_notes:
             try:
                 parsed = _parse_note_value(note_write.key, note_write.value)
-                notes_client.write_doc(note_write.key, parsed)
+                result = notes_client.write_doc(note_write.key, parsed)
+                if isinstance(result, str) and result.startswith("Error"):
+                    raise RuntimeError(result)
                 logger.info(f"  Wrote note: {note_write.key}")
                 gather_results.append(f"write_note('{note_write.key}'): OK")
             except Exception as e:
@@ -1410,9 +1427,9 @@ def dispatch_immediate_actions(
             try:
                 result = notes_client.patch_doc(
                     patch.key, patch.op,
-                    block=patch.block,
+                    block=json.loads(patch.block) if patch.block is not None else None,
                     index=patch.index,
-                    fields=patch.fields,
+                    fields=json.loads(patch.fields) if patch.fields is not None else None,
                 )
                 if isinstance(result, dict) and 'error' in result:
                     raise RuntimeError(result['error'])
@@ -1615,6 +1632,27 @@ def send_continuation_email(
         pass  # Sent copy is best-effort
 
 
+def load_phase_registry() -> set:
+    """Load NON_TERMINAL_PHASES from envoy/states/index note.
+
+    Falls back to the hardcoded defaults in envoy_schema on any error (missing
+    note, malformed JSON, notes server unavailable).  TERMINAL_PHASES is never
+    loaded from notes — it stays hardcoded as a safety invariant.
+    """
+    from envoy_schema import NON_TERMINAL_PHASES as _defaults
+    try:
+        doc = notes_client.read_doc('envoy/states/index')
+        phases = doc.get('non_terminal_phases', [])
+        if phases:
+            loaded = set(phases)
+            logger.info(f"Phase registry loaded from notes: {sorted(loaded)}")
+            return loaded
+        logger.warning("envoy/states/index has no 'non_terminal_phases' field — using hardcoded defaults")
+    except Exception as e:
+        logger.warning(f"Could not load phase registry from notes ({e}) — using hardcoded defaults")
+    return set(_defaults)
+
+
 def main(
     api_key: Optional[str] = None,
     max_continuous_iterations: int = 8,
@@ -1643,6 +1681,9 @@ def main(
     # Set defaults
     if start_note_keys is None:
         start_note_keys = ['envoy/start']
+
+    global NON_TERMINAL_PHASES
+    NON_TERMINAL_PHASES = load_phase_registry()
 
     logger.info("=== Envoy Orchestrator ===")
     logger.info(f"Context notes: {', '.join(start_note_keys)}")
@@ -1679,6 +1720,26 @@ def main(
         # Process each email individually to maintain context and threading
         for email_msg in emails:
             original_message_id = email_msg['message_id']
+
+            # Idempotency guard: if we already sent a reply to this message (it
+            # exists in Sent with a matching In-Reply-To), the move-to-Done must
+            # have failed last time.  Move it now and skip reprocessing.
+            if original_message_id:
+                try:
+                    client.select_folder('Sent')
+                    already_replied = client.search(f'HEADER In-Reply-To "{original_message_id}"')
+                    if already_replied:
+                        logger.warning(
+                            f"Already replied to {original_message_id} — skipping reprocessing, moving to Done."
+                        )
+                        client.select_folder(folder)
+                        imap_ids = client.search(f'HEADER Message-ID "{original_message_id}"')
+                        if imap_ids:
+                            client.move_message(imap_ids[0], 'Done')
+                            client.expunge()
+                        continue
+                except Exception as e:
+                    logger.warning(f"Idempotency check failed (will process anyway): {e}")
 
             # Check if this is a continuation email
             continuation = email_msg.get('continuation')
@@ -1930,6 +1991,19 @@ def main(
                 _mid_to_email = {em['message_id']: em for em in _all_emails_now if em.get('message_id')}
                 dispatch_immediate_actions(client, response, gather_results, mid_to_email=_mid_to_email, sent_to_addresses=sent_to_addresses)
 
+                # If immediate actions (write_notes / patch_notes) had failures and
+                # the LLM declared complete, degrade to working so the LLM sees the
+                # failure on the next iteration and can retry.  Without this guard the
+                # gather_results list is never passed to call_llm again and the failure
+                # is invisible to the LLM.
+                immediate_failures = [r for r in gather_results if ': FAILED' in r]
+                if immediate_failures and effective_status == 'complete':
+                    for f in immediate_failures:
+                        working_note += f"\n⚠️ ACTION FAILED: {f}"
+                        logger.warning(f"  Immediate action failure — degrading complete→working: {f}")
+                    effective_status = 'working'
+                    current_phase = 'working'
+
                 # --- Terminal phases ---
                 if effective_status == 'complete':
                     logger.info("Status is 'complete' - executing terminal actions...")
@@ -2097,30 +2171,61 @@ def main(
                         for af in response.add_attachments:
                             ref = af.email_ref
                             fname = af.filename
+                            att_idx = af.attachment_index  # 1-based or None
                             em = _qid_map.get(ref)
                             if em is None:
                                 gather_results.append(f"fetch_attachment('{ref}', '{fname}'): email not found — check Quick-ID")
                                 logger.warning(f"  Attachment fetch: email ref '{ref}' not found in pool")
                                 continue
-                            em_atts = em.get('attachments', [])
-                            att_meta = next((a for a in em_atts if a['filename'] == fname), None)
-                            if att_meta is None:
-                                gather_results.append(f"fetch_attachment('{ref}', '{fname}'): attachment not found in email")
-                                logger.warning(f"  Attachment fetch: '{fname}' not in email {ref}")
-                                continue
-                            content = em.get('_attachment_content', {}).get(fname)
-                            if content is None:
+                            raw_list = em.get('_attachment_raw', [])
+                            # Resolve by index (1-based) or by filename
+                            if att_idx is not None:
+                                if att_idx < 1 or att_idx > len(raw_list):
+                                    gather_results.append(
+                                        f"fetch_attachment('{ref}', '{fname}', index={att_idx}): "
+                                        f"index out of range (email has {len(raw_list)} attachment(s))"
+                                    )
+                                    logger.warning(f"  Attachment fetch: index {att_idx} out of range for {ref}")
+                                    continue
+                                raw_entry = raw_list[att_idx - 1]
+                            else:
+                                # Filename lookup — warn if duplicates exist
+                                matches = [e for e in raw_list if e['filename'] == fname]
+                                if not matches:
+                                    gather_results.append(f"fetch_attachment('{ref}', '{fname}'): attachment not found in email")
+                                    logger.warning(f"  Attachment fetch: '{fname}' not in email {ref}")
+                                    continue
+                                raw_entry = matches[0]
+                                if len(matches) > 1:
+                                    first_idx = raw_list.index(raw_entry) + 1
+                                    msg = (
+                                        f"fetch_attachment('{ref}', '{fname}'): WARNING — duplicate filename, "
+                                        f"returned index {first_idx}; use attachment_index to specify"
+                                    )
+                                    gather_results.append(msg)
+                                    logger.warning(f"  Attachment fetch: duplicate filename '{fname}' in {ref}, returned index {first_idx}")
+                            # Decode on demand
+                            raw_bytes = raw_entry.get('raw')
+                            if raw_bytes is None:
                                 gather_results.append(
                                     f"fetch_attachment('{ref}', '{fname}'): "
-                                    f"binary type {att_meta['content_type']} cannot be decoded to text"
+                                    f"binary type {raw_entry['content_type']} cannot be decoded to text"
                                 )
-                                logger.info(f"  Attachment fetch: '{fname}' is binary ({att_meta['content_type']}), skipped")
+                                logger.info(f"  Attachment fetch: '{fname}' is binary ({raw_entry['content_type']}), skipped")
                             else:
-                                gathered_attachments.append({'email_ref': ref, 'filename': fname, 'content': content})
-                                gather_results.append(
-                                    f"fetch_attachment('{ref}', '{fname}'): OK ({len(content)} chars)"
-                                )
-                                logger.info(f"  Attachment fetch: '{fname}' from {ref} — {len(content)} chars")
+                                content = filter_text(raw_entry['content_type'], raw_bytes)
+                                if content is None:
+                                    gather_results.append(
+                                        f"fetch_attachment('{ref}', '{fname}'): "
+                                        f"binary type {raw_entry['content_type']} cannot be decoded to text"
+                                    )
+                                    logger.info(f"  Attachment fetch: '{fname}' is binary ({raw_entry['content_type']}), skipped")
+                                else:
+                                    gathered_attachments.append({'email_ref': ref, 'filename': fname, 'content': content})
+                                    gather_results.append(
+                                        f"fetch_attachment('{ref}', '{fname}'): OK ({len(content)} chars)"
+                                    )
+                                    logger.info(f"  Attachment fetch: '{fname}' from {ref} — {len(content)} chars")
 
                     # Refresh folder list if requested
                     if response.list_folders:
