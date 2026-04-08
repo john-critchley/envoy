@@ -1,0 +1,86 @@
+{
+  "title": "Server Usage Instructions",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Server Usage Instructions"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Quick Start"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "# Production server (port 8021)\n./start_notes_server.sh\n\n# Test server (port 8020)  \n./start_test_server.sh\n\n# Direct execution\npython gdata_server.py"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Environment Variables"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "GDATA_SERVER_HTTP=1"
+        },
+        " - Force HTTP mode (for background execution)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "GDATA_SERVER_CONFIG"
+        },
+        " - Path to YAML config file"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "LOG_LEVEL"
+        },
+        " - Logging level (DEBUG, INFO, WARNING, ERROR)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Dual Mode Operation"
+      }
+    },
+    {
+      "para": [
+        "The server automatically detects execution mode:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 HTTP mode: Normal terminal execution starts uvicorn server"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 STDIN mode: Pipe input triggers request/response protocol"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Background HTTP: Use ",
+        {
+          "code": "GDATA_SERVER_HTTP=1"
+        },
+        " to force HTTP mode"
+      ]
+    }
+  ]
+}

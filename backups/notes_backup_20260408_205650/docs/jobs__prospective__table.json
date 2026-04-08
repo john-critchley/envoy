@@ -1,0 +1,185 @@
+{
+  "title": "Prospective Jobs",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Prospective Jobs"
+      }
+    },
+    {
+      "para": [
+        "Last updated: 2026-02-19"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "1. Sigma Computing \u2014 Technical Support Engineer \u2013 EMEA"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Location: EMEA (NYC/SF listed; remote TBD)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fit: Strong match \u2013 deep technical support aligned with Python, SQL, production systems."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Priority rank: 1"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Detail note: ",
+        {
+          "link": {
+            "href": "jobs/prospective/sigma-tech-support-emea",
+            "text": "jobs/prospective/sigma-tech-support-emea"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "2. SPREAD \u2014 Forward Deployed Engineer"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Location: Berlin (remote feasibility TBD)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fit: Strong technical and customer-facing engineering fit."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Priority rank: 2"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Detail note: ",
+        {
+          "link": {
+            "href": "jobs/prospective/spread-forward-deployed",
+            "text": "jobs/prospective/spread-forward-deployed"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "3. Contentful \u2014 Customer Support Engineer"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Location: London (hybrid)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fit: Good match \u2013 API/cloud technical support."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Priority rank: 3"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "4. Acentra Health \u2014 Machine Learning Engineer / AI Engineer"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Location: US-based"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fit: Aspirational \u2013 strong conceptual fit but likely requires production ML experience."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Priority rank: 4"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "5. Capital On Tap \u2014 Real Time Analyst"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Location: Cardiff"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fit: Partial match \u2013 likely underutilises engineering depth."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Priority rank: 5"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "6. Checkatrade \u2014 Operations AI Associate"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Location: UK"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fit: Moderate match \u2013 likely operational rather than engineering-heavy."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Priority rank: 6"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "7. Various (LTK, Mayzax, Regional) \u2014 Data Analyst Roles"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Location: US/Brazil/Denmark (various)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fit: Mixed fit \u2013 technical alignment but location/juniority concerns."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Priority rank: 7"
+      ]
+    }
+  ]
+}

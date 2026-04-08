@@ -1,0 +1,206 @@
+{
+  "title": "API & Key Setup Reference",
+  "created": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "API & Key Setup Reference"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "1. OpenAI API Key"
+      }
+    },
+    {
+      "para": [
+        "Stored in: ~/.bashrcs/api_keys (chmod 700)."
+      ]
+    },
+    {
+      "para": [
+        "Purpose: Used by Envoy and related tools when calling OpenAI models."
+      ]
+    },
+    {
+      "para": [
+        "Setup:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "# ~/.bashrcs/api_keys\nexport OPENAI_API_KEY=\"<your-key-here>\""
+      }
+    },
+    {
+      "para": [
+        "Cron usage (must explicitly source):"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": ". /home/john/.bashrcs/api_keys"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "2. Brevo SMTP Relay Credentials"
+      }
+    },
+    {
+      "para": [
+        "Used by Envoy for outbound mail delivery (smtp-relay.brevo.com:587)."
+      ]
+    },
+    {
+      "para": [
+        "Credentials stored in ~/.netrc (not in code)."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "machine smtp-relay.brevo.com\n  login a3b06e001@smtp-brevo.com\n  password <brevo-smtp-password>"
+      }
+    },
+    {
+      "para": [
+        "Envoy orchestrator reads via netrc and connects with STARTTLS + LOGIN."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "3. Microsoft Outlook POP3 (popit3) OAuth"
+      }
+    },
+    {
+      "para": [
+        "Inbound mail for critchley.biz is fetched from Outlook via POP3 using OAuth2."
+      ]
+    },
+    {
+      "para": [
+        "Token acquisition handled by popit3/msauth (browser-based OAuth flow)."
+      ]
+    },
+    {
+      "para": [
+        "Refresh token is stored locally (see popit3 configuration and msauth script)."
+      ]
+    },
+    {
+      "para": [
+        "If re-authentication required:"
+      ]
+    },
+    {
+      "para": [
+        "1. Run the msauth WSGI flow.",
+        "2. Complete browser login.",
+        "3. Store updated refresh token in popit3 config."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "4. MCP OAuth (External Access to gdata)"
+      }
+    },
+    {
+      "para": [
+        "Environment file on noodle: ~/.oauth_env (chmod 600)."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "export OAUTH_CLIENT_ID=claude-mcp\nexport OAUTH_CLIENT_SECRET=<secret>\nexport OAUTH_PASSWORD=<hashed-password>\nexport OAUTH_ISSUER=https://www.critchley.biz\nexport OAUTH_TOKEN_FILE=/home/john/.oauth_tokens.json"
+      }
+    },
+    {
+      "para": [
+        "Server must source ~/.oauth_env before starting gdata_mcp_server.py."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "5. Claude Code Bearer Token (Local MCP Access)"
+      }
+    },
+    {
+      "para": [
+        "Stored in: /home/john/.oauth_tokens.json on noodle."
+      ]
+    },
+    {
+      "para": [
+        "Used by Claude Code via ~/.claude.json on pomelo (Authorization: Bearer <token>)."
+      ]
+    },
+    {
+      "para": [
+        "Token generation example (10-year TTL):"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "python3 -c \"import secrets,json,time; t=secrets.token_urlsafe(32); d=json.load(open('/home/john/.oauth_tokens.json')); d['tokens'][t]={'exp':time.time()+315360000}; open('/home/john/.oauth_tokens.json','w').write(json.dumps(d))\""
+      }
+    },
+    {
+      "para": [
+        "After generation, update ~/.claude.json with the new Bearer token."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "6. IMAP / WebDAV Credentials"
+      }
+    },
+    {
+      "para": [
+        "IMAP host: imap (Dovecot via stunnel). Credentials in ~/.netrc."
+      ]
+    },
+    {
+      "para": [
+        "WebDAV maildir: webdav.critchley.biz/mail/john \u2014 credentials in ~/.netrc."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Security Notes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Never commit keys to git."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Use 600/700 permissions on all key files."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cron must explicitly source required environment files."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Rotate bearer and OAuth tokens periodically."
+      ]
+    }
+  ]
+}

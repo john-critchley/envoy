@@ -1,0 +1,180 @@
+{
+  "title": "Ask - Multi-File Document Analysis Tool",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Ask - Multi-File Document Analysis Tool"
+      }
+    },
+    {
+      "para": [
+        "A flexible Python utility to analyze multiple files using OpenAI language models with optional structured output. Core tool powering both ad-hoc document analysis and job application automation."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Quick Overview"
+      }
+    },
+    {
+      "para": [
+        "Ask is a command-line tool that accepts multiple files (DOCX, PDF, ODT, TXT, MD, JSON, HTML, etc.), sends them to OpenAI with optional system prompt, and returns analysis with optional structured JSON output matching a provided schema."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Primary Use Cases"
+      }
+    },
+    {
+      "para": [
+        "Document Analysis \u2014 Compare, summarize, extract information from files",
+        "Job Application Automation \u2014 Generate tailored CVs and cover letters from job postings",
+        "Code Review \u2014 Analyze source code for issues",
+        "General Multi-Document Q&A"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Features"
+      }
+    },
+    {
+      "para": [
+        "Multiple file format support (DOCX, PDF, ODT, TXT, MD, JSON, XML, HTML, code files)",
+        "Automatic text extraction from binary formats",
+        "OpenAI API integration (configurable model, default gpt-4o-mini)",
+        "Optional structured output via JSON schema (from file, JSON string, or YAML)",
+        "System prompt support for roleplay and context",
+        "Document reference awareness (LLM knows source filenames)",
+        "--no-document-references mode for clean output without headers",
+        "Saves output to file or stdout"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Detailed Documentation"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/architecture",
+            "text": "Architecture"
+          }
+        },
+        " \u2014 Data flow and component design"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/design-decisions",
+            "text": "Design Decisions"
+          }
+        },
+        " \u2014 Why design choices were made"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/quick-reference",
+            "text": "Quick Reference"
+          }
+        },
+        " \u2014 Command examples and cheat sheet"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/deployment",
+            "text": "Deployment"
+          }
+        },
+        " \u2014 Infrastructure, credentials, dependencies"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/integration",
+            "text": "Integration"
+          }
+        },
+        " \u2014 Connection to PopIt3 email system"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Job Application Sub-System"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/jobs",
+            "text": "Jobs Overview"
+          }
+        },
+        " \u2014 Job application automation sub-project"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/jobs/workflow",
+            "text": "Workflow"
+          }
+        },
+        " \u2014 Step-by-step job application process"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/jobs/schema",
+            "text": "Schema"
+          }
+        },
+        " \u2014 JSON output structure for applications"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask/jobs/document-generation",
+            "text": "Document Generation"
+          }
+        },
+        " \u2014 DOCX file creation from JSON"
+      ]
+    }
+  ]
+}

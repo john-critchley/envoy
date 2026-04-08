@@ -1,0 +1,36 @@
+{
+  "heading": {
+    "level": 1,
+    "text": "INFORMATION"
+  },
+  "content": [
+    {
+      "para": [
+        "This area is for storing useful information that may be relevant across multiple projects or generally important. ",
+        "You (the assistant) were asked to create this area to collect such information, so that in the future, when I say 'here is information that you should note for later', you will store it here without needing a full description each time."
+      ]
+    },
+    {
+      "para": [
+        "Information is organized by category, with each item linked and summarized for easy review."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "INFORMATION/web-tls",
+            "text": "Web/TLS Issues"
+          }
+        }
+      ]
+    }
+  ],
+  "tags": [
+    "meta",
+    "reference"
+  ],
+  "version": 3,
+  "created": "2026-02-18"
+}

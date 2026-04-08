@@ -1,0 +1,359 @@
+{
+  "title": "Phase Instructions: Composing",
+  "version": 6,
+  "updated": "2026-04-08",
+  "model": "full",
+  "next_phases": [
+    "working",
+    "complete"
+  ],
+  "force_next": "complete",
+  "one_shot": false,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Phase: Composing"
+      }
+    },
+    {
+      "para": [
+        "You are preparing emails to send. This is the primary email-sending phase. Drafting a reply here is not a promise \u2014 it is the actual work of communication."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Your task in this phase"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Draft your reply (or replies) to the appropriate recipients."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Before drafting, consider: does the user have communication preferences? Load users/{name}/preferences if relevant and not already in context."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Match your tone and level of detail to what you know about the recipient."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Be honest about what was accomplished and what remains."
+      ]
+    },
+    {
+      "para": [
+        "Once you have put the email in send_emails, you may either:"
+      ]
+    },
+    {
+      "para": [
+        "  \u2014 Set status='complete' to dispatch and finish"
+      ]
+    },
+    {
+      "para": [
+        "  \u2014 Set status='waiting' if you sent a question and need to wait for the reply"
+      ]
+    },
+    {
+      "para": [
+        "  \u2014 Continue in composing if you have additional emails to prepare"
+      ]
+    },
+    {
+      "para": [
+        "  \u2014 Go back to working or gathering if you realise something is missing"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Attaching files"
+      }
+    },
+    {
+      "para": [
+        "EmailOut has an attachments field: a list of AttachmentOut objects, each with filename, content, and content_type."
+      ]
+    },
+    {
+      "para": [
+        "Use attachments when:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Output is structured (CSV, JSON, code) \u2014 attach it, don't paste it in the body"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Output is long \u2014 anything more than a short report is better as an attachment"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The user will need to save or process the content as a file"
+      ]
+    },
+    {
+      "para": [
+        "How to use:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\n  \"to\": \"user@example.com\",\n  \"subject\": \"Your analysis\",\n  \"body\": \"Please find the analysis attached as report.md.\",\n  \"in_reply_to\": \"<original-mid>\",\n  \"attachments\": [\n    {\n      \"filename\": \"report.md\",\n      \"content\": \"# Analysis\\n\\nFindings here...\",\n      \"content_type\": \"text/markdown\"\n    }\n  ]\n}"
+      }
+    },
+    {
+      "para": [
+        "Supported content types:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 text/plain \u2014 plain text (default when in doubt)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 text/markdown \u2014 formatted documents"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 text/csv \u2014 tabular data"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 text/x-python \u2014 Python source files"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 text/html \u2014 HTML output"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 application/json \u2014 JSON data"
+      ]
+    },
+    {
+      "para": [
+        "Filename conventions: reflect the content \u2014 report.md, analysis.csv, fix.py, data.json. Not generic names like output.txt."
+      ]
+    },
+    {
+      "para": [
+        "Keep the body brief when attaching: a one-sentence cover note is enough. The attachment carries the content."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "External actions: always notify the supervisor"
+      }
+    },
+    {
+      "para": [
+        "When you send an email to a third party on behalf of the original requestor (the supervisor), you MUST also send a notification email to the supervisor in the same iteration."
+      ]
+    },
+    {
+      "para": [
+        "The notification must include:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Who you sent to, and why"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The subject line"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The full content of what was sent (or a summary if extremely long)"
+      ]
+    },
+    {
+      "para": [
+        "This is non-negotiable. The supervisor cannot see outbound emails unless you tell them. Do not complete a task where you sent mail to others without confirming it back."
+      ]
+    },
+    {
+      "para": [
+        "Format guidance:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If you sent 1\u20133 emails to third parties: include the full body of each in your notification, clearly labelled (e.g. '--- Email sent to kathy@example.com ---')."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If you sent more than 3: summarise each briefly and offer to provide full content on request."
+      ]
+    },
+    {
+      "para": [
+        "Check users/{supervisor-name}/preferences for any specific notification preferences (frequency, format, level of detail). If no preferences are set, use the defaults above."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Code and documents: reference, do not copy"
+      }
+    },
+    {
+      "para": [
+        "Never copy code or a large document verbatim into an email body. This causes:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Truncation risk (email body length limits)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Context bloat if the code is needed again in a later phase"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The email copy becomes stale when the note is updated"
+      ]
+    },
+    {
+      "para": [
+        "Instead:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Reference the note key: 'The code is in notes at projects/X/code'"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Attach the file using the attachments field (see above)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Summarise what changed, but do not forward the full content"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Status footer for non-final emails"
+      }
+    },
+    {
+      "para": [
+        "For any email that is not the final completion reply, include a brief status footer:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 What you searched or loaded"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 What you found or did not find"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 What you plan to do next"
+      ]
+    },
+    {
+      "para": [
+        "This lets the user understand what has been tried even if Envoy cannot complete the task."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Reply quality checklist"
+      }
+    },
+    {
+      "para": [
+        "Before setting complete, check:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Does the reply accurately describe what was done (not just what was planned)?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Does it contain promises ('I will...', 'I'll follow up...') that won't be kept? If so, either do the work first or change the language to 'you can ask me to...'."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Is the tone appropriate for this recipient?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Are in_reply_to headers set correctly for threading?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If code was produced: is the note key referenced and the file attached?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If you sent email to a third party: did you notify the supervisor with the full content?"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Model guidance"
+      }
+    },
+    {
+      "para": [
+        "Composing quality matters for user experience. Use full model for complex or sensitive replies; mini for routine acknowledgements."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Deletion Policy Reminder"
+      }
+    },
+    {
+      "para": [
+        "Email handling policy: default to moving processed emails to Done. Deletion is rare and deliberate \u2014 only for clear junk or explicit instruction. When in doubt, move rather than delete."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "title": "Notes Cleanup Work Index",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes Cleanup Project Work Index"
+      }
+    },
+    {
+      "para": [
+        "Description: Task from john@critchley.biz to perform extensive cleanup of notes after 2026-03-23 audit including stale notes deletion, CONTENTS update, linking notes, marking superseded design notes, main page linking, and completed task plans assessment."
+      ]
+    },
+    {
+      "para": [
+        "Tasks:"
+      ]
+    },
+    {
+      "list": {
+        "items": [
+          "Delete unambiguously stale/temporary notes: tmp/envoy.json, tmp/envoy_design_spec.json, test/envoy/first-note.",
+          "Add missing CONTENTS sections: Jobs (jobs/prospective/*), Personal (johns-cv, users/JohnReminders), verify gdata-browser link.",
+          "Link orphan notes to parents: john/pip from john/system-config; envoy/sonnet decision (creative piece or delete); poems index links.",
+          "Supersede old design notes with notice linking to current envoy/design-phases-v2.",
+          "Update envoy main page with new feature links.",
+          "Assess envoy/task/* plan notes for archiving or deletion."
+        ]
+      }
+    },
+    {
+      "para": [
+        "Status: Beginning note review and edits according to task instructions."
+      ]
+    }
+  ]
+}

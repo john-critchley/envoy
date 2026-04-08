@@ -1,0 +1,43 @@
+{
+  "title": "Plan \u2014 Key Setup Documentation",
+  "version": 1,
+  "created": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Plan \u2014 Document API & Microsoft POP3 Keys"
+      }
+    },
+    {
+      "para": [
+        "1. Search notes system for references to API keys, bearer tokens, Microsoft POP3 credentials, Outlook, Azure, Brevo, SMTP, and related setup instructions."
+      ]
+    },
+    {
+      "para": [
+        "2. Read and extract all relevant configuration details and setup procedures from identified notes."
+      ]
+    },
+    {
+      "para": [
+        "3. Consolidate findings into a structured draft covering: (a) API bearer keys, (b) Microsoft POP3 keys, (c) where stored, (d) how to provision/rotate, (e) security considerations."
+      ]
+    },
+    {
+      "para": [
+        "4. Create new permanent note at key-setup with clear sections and setup steps."
+      ]
+    },
+    {
+      "para": [
+        "5. Verify completeness by re-checking likely integration points (Envoy, PopIt3, SMTP, MCP, WebDAV)."
+      ]
+    },
+    {
+      "para": [
+        "6. Delete this plan note once task is complete."
+      ]
+    }
+  ]
+}

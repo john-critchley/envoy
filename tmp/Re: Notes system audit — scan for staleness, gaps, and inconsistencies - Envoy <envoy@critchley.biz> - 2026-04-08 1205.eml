@@ -1,0 +1,285 @@
+Return-Path: <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>
+Delivered-To: 91856663936246973677@89104858831793341860
+Received: from dovecot-director-006.int.p.bluenet.ch ([10.250.203.197])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-backend-007.int.p.bluenet.ch with LMTPS
+	id 0KmuHS/n1WkFJgwAB9f4FQ:T7640:P1:P1
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <91856663936246973677@89104858831793341860>; Wed, 08 Apr 2026 11:06:01 +0000
+Received: from dovecot-proxy-018.int.p.bluenet.ch ([10.250.203.197])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-director-006.int.p.bluenet.ch with LMTPS
+	id 0KmuHS/n1WkFJgwAB9f4FQ:T7640:P1
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <91856663936246973677@89104858831793341860>; Wed, 08 Apr 2026 11:06:01 +0000
+Received: from mailin-008.p.bluenet.ch ([10.250.203.197])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-proxy-018.int.p.bluenet.ch with LMTPS
+	id 0KmuHS/n1WkFJgwAB9f4FQ:T7640
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <john.critchley@bluewin.ch>; Wed, 08 Apr 2026 11:06:01 +0000
+Received: from mxc04.zoneedit.com ([64.68.198.24])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 256/256 bits)
+	(Client did not present a certificate)
+	by mailin-008.p.bluenet.ch Swisscom AG with ESMTPS
+	id AQjQwV7zi8GcWAQjRwEUcr; Wed, 08 Apr 2026 11:06:01 +0000
+X-Bluewin-Bp: 32768
+X-Bluewin-Spam-Analysis: v=2.4 cv=JJ8LdcKb c=1 sm=1 tr=0 ts=69d63699
+ cx=a_idp_d:c_swc a=EXPcoQUNUC+bnCC/uMsw2A==:117 a=8fnugnrgUqxILc+nMlaYag==:17
+ a=IkcTkHD0fZMA:10 a=A5OVakUREuEA:10 a=5KLPUuaC_9wA:10
+ a=vZ1LfynYpr2XTz_LFXkA:9 a=QEXdDO2ut3YA:10 a=yawl-sLvOMvEfexm4rfH:22
+ a=bMrFyaAnRwegQDxt2Pzk:22 a=7PlhcU7xGnINJ2miruxK:22 a=yfSia7K1e2hel4VwuK32:22
+ a=Z5ABNNGmrOfJ6cZ5bIyy:22 a=UDnyf2zBuKT2w-IlGP_r:22
+X-Bluewin-Spam-Score: 0.00
+X-Originating-IP: 64.68.198.24
+Received: from localhost (localhost [127.0.0.1])
+	by mxc04.zoneedit.com (Postfix) with ESMTP id 6960AE4584
+	for <john.critchley@bluewin.ch>; Wed,  8 Apr 2026 11:06:00 +0000 (UTC)
+Received: from mxc04.zoneedit.com ([127.0.0.1])
+	by localhost (mxc04-zpc.zoneedit.vpn [127.0.0.1]) (amavisd-new, port 10024)
+	with ESMTP id FLaRKB5sw9J6 for <john.critchley@bluewin.ch>;
+	Wed,  8 Apr 2026 11:06:00 +0000 (UTC)
+Received: from pomelo.critchley.biz (aztw-28-b2-v4wan-166609-cust2963.vm26.cable.virginm.net [82.36.75.148])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature RSA-PSS (2048 bits) server-digest SHA256)
+	(No client certificate requested)
+	by mxc04.zoneedit.com (Postfix) with ESMTPS id 1E148E45F5
+	for <john@critchley.biz>; Wed,  8 Apr 2026 11:06:00 +0000 (UTC)
+Received: from pomelo.critchley.biz (localhost [127.0.0.1])
+	by pomelo.critchley.biz (Postfix) with ESMTP id 0F083960042
+	for <john@critchley.biz>; Wed,  8 Apr 2026 12:05:59 +0100 (BST)
+From: Envoy <envoy@critchley.biz>
+To: john@critchley.biz
+Subject: Re: Notes system audit =?utf-8?b?4oCU?= scan for staleness, gaps, and
+ inconsistencies
+Date: Wed, 08 Apr 2026 12:05:59 +0100
+Message-ID: <177564635903.541358.13475792973372834508@critchley.biz>
+In-Reply-To: <177564493982.4034650.6765252268129337461@critchley.biz>
+References: <177564493982.4034650.6765252268129337461@critchley.biz>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+X-CMAE-Envelope: MS4xfPpwC4laR+FW0aMGKsiawap8peGzYgTa6wrmMj2H192Z5jOGsFxCVOPnIGgnEpVMVwF0+irF9q2npFHvwQk3o5h5sO5S+cqFxtZQxOtNaOfPqCeub4po
+ xj1kJvrJEwBo+cbhyyRnPw12aQRHjyzlE6dd/QQqZBnKgiJ/sDAAYSi7gx5w9JAoD2+2L0rrHeQk7HXSp7sQespOMFHfpKi3OlkGvK+W5qA34hNEYUt4T6F3
+
+Hello John,
+
+Below is the structured audit of the notes system, focused on envoy/* and mem=
+ory/envoy/*.
+
+I have not made any changes.
+
+------------------------------------------------------------
+1. TODOs not marked done
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY
+
+A. envoy/todo =E2=80=94 Hardcoded 20 result limit
+- Listed under both =E2=80=9CHigh Priority=E2=80=9D and =E2=80=9CCurrent Limi=
+tations=E2=80=9D.
+- The wording implies it is still active, but search behaviour has evolved si=
+gnificantly (multi-search per iteration exists; limitations section partially=
+ overlaps with implemented features).
+- Risk: drift between implementation and TODO narrative.
+
+B. envoy/todo =E2=80=94 Attachment handling items
+- "Lazy attachment decoding" and "Index-based attachment content keying" are =
+still open.
+- However, attachment architecture has changed substantially (LLM-driven outg=
+oing attachments marked =E2=9C=85).
+- The TODO does not clearly distinguish inbound vs outbound attachment handli=
+ng.
+- Risk: conceptual confusion about what is actually incomplete.
+
+C. envoy/todo =E2=80=94 Duplicate conceptual entries
+- "Remove hardcoded 20 result limit" appears in two different structural cont=
+exts (High Priority and Current Limitations).
+- Suggests document structural drift.
+
+D. Orchestrator message-ID limitation
+- Listed as =E2=9A=A0=EF=B8=8F limitation: "Orchestrator does not return Mess=
+age-ID of sent emails to the LLM."
+- This is architecturally significant but not clearly prioritised.
+- Given thread-correlation goals, this may deserve elevation.
+
+------------------------------------------------------------
+2. Changelog gaps
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY
+
+A. envoy/changelog/* namespace
+- No changelog entries were visible in the provided context.
+- Major architectural milestones (phase state machine, attachment system, ant=
+i-loop, continuation email system) are documented in envoy/todo as completed =
+=E2=9C=85 but not clearly reflected in a structured changelog namespace.
+- Risk: historical traceability gap.
+
+B. Phase model evolution
+- Significant changes (phase owns model; force_next; one_shot; anti-loop thre=
+sholds) are described in envoy/todo but not clearly mirrored in dedicated cha=
+ngelog notes.
+
+C. SMTP / delivery chain
+- Substantial SMTP relay changes (Brevo, DNS, etc.) referenced in memory/envo=
+y/smtp but unclear whether formally logged in envoy/changelog.
+
+Net issue: Implementation history is scattered across TODO =E2=80=9CCompleted=
+=E2=80=9D and memory notes instead of centralised changelog entries.
+
+------------------------------------------------------------
+3. Stale or potentially outdated content
+------------------------------------------------------------
+
+A. envoy/usage-guide (updated 2026-02-13)
+- Since then: attachments, anti-loop safeguards, multi-folder search improvem=
+ents, continuation system refinements.
+- Usage guide does not reference:
+  - attachments capability
+  - continuation iteration limits (24 cap)
+  - phase model awareness
+- Likely partially stale.
+
+B. envoy/start (updated 2026-03-24)
+- Generally current.
+- However: refers to patch_notes vs write_notes discipline; cross-check with =
+actual API capabilities recommended.
+
+C. envoy/email-access
+- Good conceptual description.
+- Limitation section may now partially conflict with evolved search capabilit=
+ies.
+
+D. CONTENTS note
+- Duplicate "Documentation" headings.
+- Minor structural drift.
+
+------------------------------------------------------------
+4. Fragmented documentation
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY (structural clarity issue)
+
+A. Email delivery chain
+Documented across:
+- memory/envoy/smtp
+- memory/envoy/infrastructure
+- envoy/todo (Completed + limitations)
+- envoy/architecture-review
+
+These should either:
+- Be consolidated into a canonical =E2=80=9CEmail Delivery Architecture=E2=80=
+=9D note, or
+- Cross-link explicitly to define canonical source of truth.
+
+B. Phase model
+Documented across:
+- envoy/todo (Completed section)
+- envoy/start
+- envoy/states/* notes
+- memory/envoy/orchestrator
+
+Conceptually coherent but documentation is distributed without an explicit in=
+dex node tying them together.
+
+C. Attachment system
+Documented in:
+- envoy/todo (multiple places)
+- composing phase instructions
+- orchestrator references
+
+No single "Attachment Architecture" note.
+
+------------------------------------------------------------
+5. Broken or missing links
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY
+
+A. envoy/changelog/*
+- Referenced conceptually, but no visible namespace entries.
+- If absent, links to it (if any exist elsewhere) would be broken.
+
+B. Duplicate Documentation heading in CONTENTS
+- Structural anomaly (not broken link, but indexing inconsistency).
+
+C. Need automated link check
+- Manual inspection suggests potential drift risk in cross-links under memory=
+/envoy topics.
+- A systematic key existence scan would be beneficial.
+
+------------------------------------------------------------
+6. memory/envoy drift
+------------------------------------------------------------
+
+A. memory/envoy overview
+- Describes topics accurately.
+- However, may under-emphasise:
+  - Anti-loop safeguards
+  - Attachment architecture
+  - Continuation iteration caps
+
+B. memory/envoy/orchestrator
+- Should be cross-checked against current implementation of:
+  - move-to-Done logic
+  - idempotency guard
+  - attachment indexing
+- Potential drift risk if implementation evolved after last update.
+
+C. memory/envoy/testing
+- If inject/resume behaviour changed with continuation updates, verify still =
+accurate.
+
+Overall: memory layer is broadly coherent but vulnerable to drift because it =
+summarises implementation rather than being generated from it.
+
+------------------------------------------------------------
+7. Other inconsistencies / redundancies
+------------------------------------------------------------
+
+A. TODO as changelog surrogate
+- envoy/todo contains:
+  - roadmap
+  - backlog
+  - limitations
+  - completed changelog
+- This makes it simultaneously planning + historical + diagnostic.
+- Structural overload risk.
+
+B. Limitation vs Feature confusion
+- Some items appear in both =E2=80=9CCurrent Limitations=E2=80=9D and =E2=80=
+=9CHigh Priority=E2=80=9D sections.
+- Clearer separation between:
+  - Known constraints
+  - Planned work
+  - Confirmed defects
+  would improve clarity.
+
+C. Namespace discipline
+- envoy/* vs memory/envoy/* roles are conceptually clear (spec vs memory),
+  but some architectural content lives in both (e.g., SMTP chain).
+
+------------------------------------------------------------
+Summary of Highest-Priority Findings
+------------------------------------------------------------
+
+=F0=9F=94=B4 1. Missing or incomplete changelog structure (envoy/changelog/* =
+gap)
+=F0=9F=94=B4 2. Fragmented documentation of email delivery and attachment arc=
+hitecture
+=F0=9F=94=B4 3. TODO document structural drift and dual-role overload
+=F0=9F=94=B4 4. Potential drift between memory/envoy summaries and evolving i=
+mplementation
+
+Lower priority but worth addressing:
+- Duplicate headings in CONTENTS
+- usage-guide partially stale
+- Limitation section wording alignment
+
+If helpful, next step could be:
+- Propose a documentation restructuring plan (no edits yet), or
+- Perform a second-pass focused solely on link validation across envoy/*.
+
+Best,
+Envoy

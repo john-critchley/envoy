@@ -1,0 +1,111 @@
+{
+  "title": "Design: IMAP Search String Escaping",
+  "version": 2,
+  "created": "2026-03-24",
+  "updated": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Design: IMAP Search String Escaping"
+      }
+    },
+    {
+      "para": [
+        "Status: ",
+        {
+          "strong": "IMPLEMENTED 2026-03-24"
+        },
+        " \u2014 orchestrator.py, committed on branch thread-chain."
+      ]
+    },
+    {
+      "para": [
+        "Fixes the IMAP search injection risk identified in the 2026-03-24 code review. Small, self-contained change."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Problem"
+      }
+    },
+    {
+      "para": [
+        "search_emails_imap() builds IMAP search criteria via f-string interpolation:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "criteria_parts.append(f'FROM \"{search.sender}\"')\ncriteria_parts.append(f'SUBJECT \"{search.subject_contains}\"')"
+      }
+    },
+    {
+      "para": [
+        "Per RFC 3501, an IMAP quoted-string may not contain an unescaped double-quote or backslash. If the value contains either character (e.g. a sender address like John \"The Boss\" Smith or a subject with a backslash), the resulting IMAP command is malformed. The IMAP server will return a parse error or, in the worst case, interpret the injected syntax."
+      ]
+    },
+    {
+      "para": [
+        "The values come from the LLM's structured output, which in turn is derived from the content of incoming emails \u2014 external untrusted input."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "RFC 3501 Quoted-String Escaping Rule"
+      }
+    },
+    {
+      "para": [
+        "Section 4.3 of RFC 3501 defines the quoted-string grammar:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "quoted    = DQUOTE *QUOTED-CHAR DQUOTE\nQUOTED-CHAR = <any TEXT-CHAR except quoted-specials> / \"\\\\\\\"\"\nquoted-specials = DQUOTE / \"\\\\\""
+      }
+    },
+    {
+      "para": [
+        "Exactly two characters must be escaped inside a quoted IMAP string: double-quote (\") becomes \\\" and backslash (\\) becomes \\\\. Nothing else needs escaping."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation"
+      }
+    },
+    {
+      "para": [
+        "Added _imap_quote() immediately before search_emails_imap() in orchestrator.py:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "def _imap_quote(value: str) -> str:\n    \"\"\"Escape a value for use inside an IMAP quoted-string (RFC 3501 \u00a74.3).\n\n    Only two characters need escaping: backslash \u2192 \\\\\\\\ and double-quote \u2192 \\\\\".\n    Backslash must be escaped first to avoid double-escaping.\n    \"\"\"\n    return value.replace('\\\\', '\\\\\\\\').replace('\"', '\\\\\"')\n\n# Applied in search_emails_imap():\nif search.sender:\n    criteria_parts.append(f'FROM \"{_imap_quote(search.sender)}\"')\nif search.subject_contains:\n    criteria_parts.append(f'SUBJECT \"{_imap_quote(search.subject_contains)}\"')"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Test Cases (all pass)"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "assert _imap_quote('normal') == 'normal'\nassert _imap_quote('has\"quote') == 'has\\\\\"quote'\nassert _imap_quote('has\\\\slash') == 'has\\\\\\\\slash'\nassert _imap_quote('both\\\\\"') == 'both\\\\\\\\\\\\\"'"
+      }
+    },
+    {
+      "para": [
+        "Verified by running: python3 -c \"from orchestrator import _imap_quote; <asserts above>\""
+      ]
+    }
+  ]
+}

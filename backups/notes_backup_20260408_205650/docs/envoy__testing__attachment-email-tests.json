@@ -1,0 +1,83 @@
+{
+  "title": "Attachment Email Testing Checklist",
+  "version": 2,
+  "created": "2026-03-16",
+  "updated": "2026-03-17",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Attachment Email Testing Checklist"
+      }
+    },
+    {
+      "para": [
+        "End-to-end tests sending emails WITH attachments to envoy from envoy_test@critchley.biz, injected directly into INBOX."
+      ]
+    },
+    {
+      "para": [
+        "**Status:** Pre-refactor baseline confirmed 2026-03-17. Re-run after the attachment/LLM refactor."
+      ]
+    },
+    {
+      "para": [
+        "**Two bugs found and fixed during this run:** (1) `mid_to_email` NameError in `dispatch_immediate_actions` \u2014 all outbound replies were silently failing. (2) The same bug was already present as the IMAP Sent copy issue (fixed earlier). See `memory/envoy/bugs`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Checklist"
+      }
+    },
+    {
+      "list": {
+        "ordered": false,
+        "items": [
+          {
+            "status": "baseline-confirmed",
+            "title": "A \u2014 Plain text: asks to resend (correctly identifies missing content)",
+            "detail": "envoy/testing/attachment-email-tests/A-text-summary"
+          },
+          {
+            "status": "baseline-confirmed",
+            "title": "B \u2014 JSON: no reply body captured; Widget Gamma/309 absent",
+            "detail": "envoy/testing/attachment-email-tests/B-json-extraction"
+          },
+          {
+            "status": "baseline-confirmed",
+            "title": "C \u2014 Save to notes: note created with placeholder [Content from the attached task list as text]",
+            "detail": "envoy/testing/attachment-email-tests/C-save-to-notes"
+          },
+          {
+            "status": "baseline-confirmed",
+            "title": "D \u2014 Multiple attachments: asks to resend (correctly names both files)",
+            "detail": "envoy/testing/attachment-email-tests/D-multi-attachment"
+          }
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Findings"
+      }
+    },
+    {
+      "para": [
+        "Tests A and D: envoy correctly identifies that named attachments are missing and asks for resend. Good baseline behaviour."
+      ]
+    },
+    {
+      "para": [
+        "Test C: envoy knows it should write a note and picks the right key, but hallucinates a placeholder instead of real content. Most revealing failure mode."
+      ]
+    },
+    {
+      "para": [
+        "Test B: reply not captured in log preview. Worth re-checking manually."
+      ]
+    }
+  ]
+}

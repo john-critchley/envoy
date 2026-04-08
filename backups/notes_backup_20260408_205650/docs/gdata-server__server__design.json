@@ -1,0 +1,113 @@
+{
+  "title": "Server Design Architecture",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Server Design Architecture"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Architecture"
+      }
+    },
+    {
+      "para": [
+        "FastAPI application with lazy database initialization to prevent import-time GDBM locking issues."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Dual Protocol Support"
+      }
+    },
+    {
+      "para": [
+        "\u2022 HTTP REST API via uvicorn server"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 STDIN protocol for pipe/redirect operations"
+      ]
+    },
+    {
+      "para": [
+        "Mode detection based on ",
+        {
+          "code": "sys.stdin.isatty()"
+        },
+        " and environment variables."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Request Handling"
+      }
+    },
+    {
+      "para": [
+        "Unified request handling through ",
+        {
+          "code": "handle_*_request"
+        },
+        " functions:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 GET: Document retrieval with raw JSON response"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 PUT: Document storage with direct JSON string handling"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 DELETE: Document removal with 404 handling"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 POST: Administrative operations (keys, dump, flush, stop)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Configuration System"
+      }
+    },
+    {
+      "para": [
+        "Hierarchical configuration loading:"
+      ]
+    },
+    {
+      "para": [
+        "1. Environment variables override all"
+      ]
+    },
+    {
+      "para": [
+        "2. YAML configuration file"
+      ]
+    },
+    {
+      "para": [
+        "3. Built-in defaults"
+      ]
+    },
+    {
+      "para": [
+        "No configuration file required - pure environment variable operation supported."
+      ]
+    }
+  ]
+}

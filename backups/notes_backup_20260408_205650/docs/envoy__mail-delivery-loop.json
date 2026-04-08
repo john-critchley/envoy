@@ -1,0 +1,43 @@
+{
+  "title": "Mail Delivery Loop",
+  "version": 2,
+  "updated": "2026-04-02",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Mail Delivery Loop"
+      }
+    },
+    {
+      "para": [
+        "How email reaches Envoy and how outbound mail is routed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Important Update"
+      }
+    },
+    {
+      "para": [
+        "Current deliverability status, tooling, and next steps are documented in envoy/deliverability-handoff-2026-04-02.",
+        "Use that note as the primary handoff for ongoing development."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Paths"
+      }
+    },
+    {
+      "para": [
+        "~/py/envoy/requests - inbound envoy mail spool",
+        "~/py/envoy/responses - envoy_test response spool",
+        "~/py/popit3/out.log - popit3 processing logs"
+      ]
+    }
+  ]
+}

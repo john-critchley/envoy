@@ -1,0 +1,211 @@
+{
+  "title": "John's System Configuration",
+  "version": 3,
+  "updated": "2026-03-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "John's System Configuration"
+      }
+    },
+    {
+      "para": [
+        "Documentation of personal system configuration patterns and conventions."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Topics"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "john/system-config/socks5",
+            "text": "SOCKS5 Proxy via Noodle"
+          }
+        },
+        " \u2014 stunnel + s5pin.py for reaching remote services as local ports"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Modular Shell Configuration"
+      }
+    },
+    {
+      "para": [
+        "Uses a modular approach to shell configuration rather than one monolithic .bashrc file."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "~/.bashrc Pattern"
+      }
+    },
+    {
+      "para": [
+        "The main ~/.bashrc loops over files in ~/.bashrcs/ and sources them IF they are executable."
+      ]
+    },
+    {
+      "para": [
+        "Benefits:",
+        "\u2022 Easy enable/disable: chmod +x to enable, chmod -x to disable",
+        "\u2022 Modular: separate concerns into different files",
+        "\u2022 No commenting out blocks of code",
+        "\u2022 Clean organization"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Shell preferences"
+      }
+    },
+    {
+      "para": [
+        "\u2022 No colour in the shell prompt or output \u2014 plain text only.",
+        "\u2022 PS1 set via ",
+        {
+          "code": "~/.bashrcs/ps1"
+        },
+        " (executable). Current format: ",
+        {
+          "code": "\\D{%a %d %b} \\u@\\h:\\w\\$ "
+        },
+        " \u2014 gives e.g. ",
+        {
+          "code": "Fri 06 Mar john@pomelo:~/py/envoy$ "
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Example: API Keys"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "~/.bashrcs/api_keys"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Contains: OpenAI API key exports"
+      ]
+    },
+    {
+      "para": [
+        "Permissions: 700 (read/write/execute for owner only)"
+      ]
+    },
+    {
+      "para": [
+        "Usage in cron: ",
+        {
+          "code": ". /home/john/.bashrcs/api_keys"
+        },
+        " \u2014 sources the file to load environment variables"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "System-Level: /etc/rcs/"
+      }
+    },
+    {
+      "para": [
+        "Similar pattern exists at system level:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Directory: ",
+        {
+          "code": "/etc/rcs/"
+        },
+        "\u2022 Run from: ",
+        {
+          "code": "rc.local"
+        },
+        "\u2022 Purpose: System-level initialization scripts",
+        "\u2022 Same executable flag pattern for enable/disable"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cron Environment"
+      }
+    },
+    {
+      "para": [
+        "Cron runs with minimal environment \u2014 doesn't source ~/.bashrc or ~/.profile"
+      ]
+    },
+    {
+      "para": [
+        "Solution: Explicitly source needed config files in crontab:"
+      ]
+    },
+    {
+      "codeblock": {
+        "body": ". /home/john/.bashrcs/api_keys; python3 orchestrator.py",
+        "lang": "bash"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Mail Infrastructure"
+      }
+    },
+    {
+      "para": [
+        "IMAP: Dovecot on cv.critchley.biz (port 993 IMAPS). Accessed locally via stunnel on port 143 (/etc/stunnel/stunnel.conf). Envoy connects to hostname `imap` (resolves to localhost).",
+        "WebDAV maildir: webdav.critchley.biz/mail/john \u2014 used by both Envoy and popit3. Credentials in ~/.netrc.",
+        "Local SMTP: Postfix on localhost. Some providers (Hotmail, Swisscom/bluewin) block SMTP from this host."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Email Accounts"
+      }
+    },
+    {
+      "para": [
+        "\u2022 envoy@critchley.biz \u2014 Envoy's IMAP account",
+        "\u2022 jsr_critchley@hotmail.com \u2014 Outlook/Hotmail (SMTP: smtp-mail.outlook.com:587, OAuth2)",
+        "\u2022 john.critchley@bluewin.ch \u2014 Swisscom/bluewin account",
+        "\u2022 john@critchley.biz \u2014 Primary address"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Best Practices"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Keep sensitive files (like api_keys) with 600 or 700 permissions",
+        "\u2022 Use absolute paths in cron jobs",
+        "\u2022 Source only what's needed for each cron job",
+        "\u2022 Document which scripts depend on which config files"
+      ]
+    }
+  ]
+}

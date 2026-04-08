@@ -1,0 +1,58 @@
+{
+  "title": "Task Plan \u2014 Notes System Review (Envoy + Whole System)",
+  "created": "2026-04-08",
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes System Review \u2014 Plan"
+      }
+    },
+    {
+      "para": [
+        "1. Review envoy/architecture-review for internal consistency with envoy/todo and envoy/usage-guide."
+      ]
+    },
+    {
+      "para": [
+        "2. Identify contradictions, stale references, or missing cross-links between those three notes."
+      ]
+    },
+    {
+      "para": [
+        "3. Apply direct fixes where safe (cross-links, wording clarifications, stale references)."
+      ]
+    },
+    {
+      "para": [
+        "4. Perform targeted stale-link scan across all envoy/* notes (broken links, deleted notes, outdated guidance)."
+      ]
+    },
+    {
+      "para": [
+        "5. Fix directly resolvable issues in envoy/* (incorrect links, minor inconsistencies)."
+      ]
+    },
+    {
+      "para": [
+        "6. Broaden scan to whole notes system (memory/* and top-level notes like README, STATE_OF_PLAY, JSONHTL_SPEC)."
+      ]
+    },
+    {
+      "para": [
+        "7. Identify system-wide staleness, broken links, architectural inconsistencies, or documentation drift."
+      ]
+    },
+    {
+      "para": [
+        "8. Apply safe fixes; list clearly any items requiring human input."
+      ]
+    },
+    {
+      "para": [
+        "9. Before composing final reply, capture any durable architectural insights into appropriate permanent notes."
+      ]
+    }
+  ]
+}

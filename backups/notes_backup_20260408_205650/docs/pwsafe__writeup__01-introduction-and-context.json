@@ -1,0 +1,83 @@
+{
+  "title": "LinkedIn Article Draft \u2014 Introduction and Context",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Extending a 25-Year-Old Password Manager \u2014 With AI as My Pair Programmer"
+      }
+    },
+    {
+      "para": [
+        "Recently I completed a project that felt, at times, like archaeology and science fiction at the same time."
+      ]
+    },
+    {
+      "para": [
+        "The archaeology was working inside ",
+        {
+          "code": "pwsafe"
+        },
+        " \u2014 Password Safe \u2014 a long-established open-source password manager originally designed by Bruce Schneier. It stores credentials in a strongly encrypted local database file (",
+        ".psafe3",
+        "). The codebase is mature, careful, and layered: core logic, UI frontends, cryptography \u2014 all cleanly separated, all written in C++. It has been around long enough to have history, conventions, and the quiet weight of software that people trust with their secrets."
+      ]
+    },
+    {
+      "para": [
+        "The science fiction was how I built the new feature: collaboratively, with AI. I used Claude Code as a coding partner throughout the design and implementation. And when it was time to ask, \"Is this safe?\" I turned to my own tool, ",
+        {
+          "code": "ask"
+        },
+        ", to send the source to multiple OpenAI models for independent security audits."
+      ]
+    },
+    {
+      "para": [
+        "The feature itself sounds simple: open a password database directly from a URL. But the path to get there ran through dynamic plugin loading, WebDAV locking semantics, Unix process behaviour, and a dedicated lock daemon that survives crashes and signal handlers. Along the way, the AI tools found four Critical vulnerabilities that would have been genuinely embarrassing to ship."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Problem: The /z Drive That Shouldn\u2019t Exist"
+      }
+    },
+    {
+      "para": [
+        "Historically, if you wanted to store your Password Safe database on a WebDAV server, you had to mount that server as a filesystem at login. On my machine that meant mapping something like ",
+        {
+          "code": "/z"
+        },
+        " to ",
+        {
+          "code": "https://webdav.critchley.biz/"
+        },
+        " and then opening ",
+        {
+          "code": "/z/mydb.psafe3"
+        },
+        " as if it were local."
+      ]
+    },
+    {
+      "para": [
+        "It worked \u2014 until it didn\u2019t. If the mount wasn\u2019t active, Password Safe failed immediately. Locking was fragile. And the solution wasn\u2019t portable across platforms. It felt like a workaround rather than a first-class capability."
+      ]
+    },
+    {
+      "para": [
+        "What I wanted instead was simple: File \u2192 Open URL\u2026, type ",
+        {
+          "code": "https://\u2026/mydb.psafe3"
+        },
+        ", and have it just work. No OS mount. No fragile sidecar lock files. Proper WebDAV locking held for the entire editing session. And, critically, locks released even if the application crashed."
+      ]
+    },
+    {
+      "para": [
+        "That was the goal. The interesting part was how I got there \u2014 and what it was like to build it with AI as both collaborator and critic."
+      ]
+    }
+  ]
+}

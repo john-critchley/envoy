@@ -1,0 +1,173 @@
+{
+  "title": "pwsafe/transport \u2014 file: plugin (reference/test)",
+  "version": 1,
+  "created": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "file: Plugin \u2014 Reference & Test Transport"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Purpose"
+      }
+    },
+    {
+      "para": [
+        "A plugin implementing the full ",
+        {
+          "code": "PWSTransport"
+        },
+        " interface using plain local file operations. Activated by the ",
+        {
+          "code": "file:"
+        },
+        " scheme (e.g. ",
+        {
+          "code": "file:///home/john/test.psafe3"
+        },
+        "). No network, no external libraries."
+      ]
+    },
+    {
+      "para": [
+        "Primary uses:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **Test the plugin infrastructure** \u2014 exercises the full dispatch/cache/load stack without needing a server\n",
+        "\u2022 **Reference implementation** \u2014 simple enough to read in one sitting; the canonical example for writing new plugins\n",
+        "\u2022 **ABI validation** \u2014 if the ",
+        {
+          "code": "file:"
+        },
+        " plugin loads and works, the plugin interface is correct before any network code is written"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation"
+      }
+    },
+    {
+      "para": [
+        "All five interface functions are trivial:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "fetch(url, local_path)"
+        },
+        " \u2014 strip ",
+        {
+          "code": "file://"
+        },
+        ", copy file to cache path\n",
+        "\u2022 ",
+        {
+          "code": "store(local_path, url)"
+        },
+        " \u2014 strip ",
+        {
+          "code": "file://"
+        },
+        ", copy cache file to destination\n",
+        "\u2022 ",
+        {
+          "code": "exists(url)"
+        },
+        " \u2014 strip prefix, call ",
+        {
+          "code": "stat()"
+        },
+        "\n",
+        "\u2022 ",
+        {
+          "code": "lock"
+        },
+        " / ",
+        {
+          "code": "unlock"
+        },
+        " \u2014 no-op (or optional: create/delete a ",
+        {
+          "code": ".lck"
+        },
+        " sidecar for realism)\n",
+        "\u2022 ",
+        {
+          "code": "pws_plugin_init"
+        },
+        " \u2014 register for scheme ",
+        {
+          "code": "file"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Embedded identity string: ",
+        {
+          "code": "PWS_TRANSPORT_INFO:1:file:Local file transport (testing)"
+        }
+      ]
+    },
+    {
+      "para": [
+        "No external dependencies. Links only against libc. Should build and pass tests before any WebDAV work begins."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Testing Value"
+      }
+    },
+    {
+      "para": [
+        "With the ",
+        {
+          "code": "file:"
+        },
+        " plugin, the full round-trip (open URL \u2192 cache \u2192 modify \u2192 save \u2192 push back) can be tested with:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "pwsafe file:///tmp/test.psafe3"
+      }
+    },
+    {
+      "para": [
+        "This tests: plugin loading, identity string parsing, scheme dispatch, cache path resolution, ",
+        {
+          "code": "FOpen"
+        },
+        "/",
+        {
+          "code": "FClose"
+        },
+        " hooks, offline fallback path \u2014 everything except the network."
+      ]
+    }
+  ]
+}

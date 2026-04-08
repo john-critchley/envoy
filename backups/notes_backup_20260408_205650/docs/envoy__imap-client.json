@@ -1,0 +1,209 @@
+{
+  "title": "IMAP Client Module",
+  "version": 1,
+  "created": "2026-02-10",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "IMAP Client Module"
+      }
+    },
+    {
+      "para": [
+        "Simple, reliable IMAP interface for Envoy using Python's standard ",
+        {
+          "code": "imaplib"
+        },
+        ". Credentials are read from ",
+        {
+          "code": "~/.netrc"
+        },
+        " using the ",
+        {
+          "code": "netrc"
+        },
+        " module."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "File"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "imap_client.py"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Credentials Setup"
+      }
+    },
+    {
+      "para": [
+        "Add an entry to ",
+        {
+          "code": "~/.netrc"
+        },
+        ":"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "machine imap.example.com\nlogin user@example.com\npassword yourpassword"
+      }
+    },
+    {
+      "para": [
+        "The file must have restricted permissions: ",
+        {
+          "code": "chmod 600 ~/.netrc"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Usage as Library"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "from imap_client import IMAPClient\n\nwith IMAPClient('imap.example.com') as client:\n    client.select_folder('INBOX')\n    messages = client.search('UNSEEN')\n    for msg_id in messages:\n        data = client.fetch(msg_id)\n        # process message..."
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Usage as Script"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "python imap_client.py imap.example.com INBOX"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Methods"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "list_folders()"
+        },
+        " \u2014 List all folders in the mailbox"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "select_folder(folder)"
+        },
+        " \u2014 Select a folder for operations"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "search(criteria)"
+        },
+        " \u2014 Search for messages. Examples: 'ALL', 'UNSEEN', 'FROM \"sender@example.com\"'"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "fetch(message_id)"
+        },
+        " \u2014 Fetch full message by ID"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "move_message(message_id, destination_folder)"
+        },
+        " \u2014 Move message to another folder"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "delete_message(message_id)"
+        },
+        " \u2014 Mark message for deletion"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "expunge()"
+        },
+        " \u2014 Permanently delete marked messages"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design Decisions"
+      }
+    },
+    {
+      "para": [
+        "Uses standard library ",
+        {
+          "code": "imaplib"
+        },
+        " \u2014 No external dependencies"
+      ]
+    },
+    {
+      "para": [
+        "Credentials from ",
+        {
+          "code": ".netrc"
+        },
+        " \u2014 Standard Unix approach, secure"
+      ]
+    },
+    {
+      "para": [
+        "Context manager support \u2014 Ensures cleanup on errors"
+      ]
+    },
+    {
+      "para": [
+        "Exceptions propagate \u2014 Caller decides error handling strategy"
+      ]
+    },
+    {
+      "para": [
+        "Works as both script and library \u2014 Follows main() pattern from PROGRAMMING_RULES"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Example: Processing Inbox"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "from imap_client import IMAPClient\n\nwith IMAPClient('mail.critchley.biz') as client:\n    # Select inbox\n    status, count = client.select_folder('INBOX')\n    print(f\"Messages in INBOX: {count}\")\n    \n    # Find unread messages\n    unread = client.search('UNSEEN')\n    \n    for msg_id in unread:\n        # Fetch and process\n        message_data = client.fetch(msg_id)\n        \n        # Move to Active folder after processing\n        client.move_message(msg_id, 'Active')\n    \n    # Commit deletions\n    client.expunge()"
+      }
+    }
+  ]
+}

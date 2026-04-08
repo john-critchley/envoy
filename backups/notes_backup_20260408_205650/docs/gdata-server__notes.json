@@ -1,0 +1,72 @@
+{
+  "title": "Notes Client Interface",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes Client Interface"
+      }
+    },
+    {
+      "para": [
+        "Python-based client providing both command-line interface and importable module for programmatic access to the notes system."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Dual Interface"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Command-line tool: ",
+        {
+          "code": "notes read key"
+        },
+        ", ",
+        {
+          "code": "notes write key content"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Python module: ",
+        {
+          "code": "import notes_client; notes_client.read_doc(key)"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Components"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/notes/usage",
+            "text": "Usage Examples"
+          }
+        },
+        " - Command-line and module usage patterns"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/notes/design",
+            "text": "Design Architecture"
+          }
+        },
+        " - Module structure and API design"
+      ]
+    }
+  ]
+}

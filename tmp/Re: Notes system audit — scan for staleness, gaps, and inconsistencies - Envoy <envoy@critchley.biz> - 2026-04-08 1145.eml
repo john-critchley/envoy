@@ -1,0 +1,326 @@
+Return-Path: <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>
+Delivered-To: 91856663936246973677@89104858831793341860
+Received: from dovecot-director-001.int.p.bluenet.ch ([10.250.205.74])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-backend-007.int.p.bluenet.ch with LMTPS
+	id wA8FKzkR1mkOGAwA4iUdYg:T3259:P1:P1
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <91856663936246973677@89104858831793341860>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from dovecot-proxy-025.int.p.bluenet.ch ([10.250.205.74])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-director-001.int.p.bluenet.ch with LMTPS
+	id wA8FKzkR1mkOGAwA4iUdYg:T3259:P1
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <91856663936246973677@89104858831793341860>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from mailin-003.p.bluenet.ch ([10.250.205.74])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-proxy-025.int.p.bluenet.ch with LMTPS
+	id wA8FKzkR1mkOGAwA4iUdYg:T3259
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <john.critchley@bluewin.ch>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from mxc04.zoneedit.com ([64.68.198.24])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 256/256 bits)
+	(Client did not present a certificate)
+	by mailin-003.p.bluenet.ch Swisscom AG with ESMTPS
+	id AQggwaKHmxq81AQghwoTxo; Wed, 08 Apr 2026 11:03:12 +0000
+X-Bluewin-Bp: 32768
+X-Bluewin-Spam-Analysis: v=2.4 cv=S77pBosP c=1 sm=1 tr=0 ts=69d635f0
+ cx=a_idp_d:c_swc a=EXPcoQUNUC+bnCC/uMsw2A==:117 a=8fnugnrgUqxILc+nMlaYag==:17
+ a=IkcTkHD0fZMA:10 a=A5OVakUREuEA:10 a=5KLPUuaC_9wA:10
+ a=m4D8AwALxmUjUVK9D6gA:9 a=QEXdDO2ut3YA:10
+X-Bluewin-Spam-Score: 0.00
+X-Originating-IP: 64.68.198.24
+Received: from localhost (localhost [127.0.0.1])
+	by mxc04.zoneedit.com (Postfix) with ESMTP id A771779A6C
+	for <john.critchley@bluewin.ch>; Wed,  8 Apr 2026 11:03:10 +0000 (UTC)
+Received: from mxc04.zoneedit.com ([127.0.0.1])
+	by localhost (mxc04-zpc.zoneedit.vpn [127.0.0.1]) (amavisd-new, port 10024)
+	with ESMTP id vQkuK4vuMifz for <john.critchley@bluewin.ch>;
+	Wed,  8 Apr 2026 11:03:10 +0000 (UTC)
+Received: from pomelo.critchley.biz (aztw-28-b2-v4wan-166609-cust2963.vm26.cable.virginm.net [82.36.75.148])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature RSA-PSS (2048 bits) server-digest SHA256)
+	(No client certificate requested)
+	by mxc04.zoneedit.com (Postfix) with ESMTPS id 4947CC5696
+	for <john@critchley.biz>; Wed,  8 Apr 2026 11:03:09 +0000 (UTC)
+Received: from pomelo.critchley.biz (localhost [127.0.0.1])
+	by pomelo.critchley.biz (Postfix) with ESMTP id 2D656960608
+	for <john@critchley.biz>; Wed,  8 Apr 2026 11:45:11 +0100 (BST)
+From: Envoy <envoy@critchley.biz>
+To: john@critchley.biz
+Subject: Re: Notes system audit =?utf-8?b?4oCU?= scan for staleness, gaps, and
+ inconsistencies
+Date: Wed, 08 Apr 2026 11:45:11 +0100
+Message-ID: <177564511118.541358.11024352631628487115@critchley.biz>
+In-Reply-To: <177564493982.4034650.6765252268129337461@critchley.biz>
+References: <177564493982.4034650.6765252268129337461@critchley.biz>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+X-CMAE-Envelope: MS4xfJJ5Geo5wnhA1GAWoXSMPF3cF51lsN7Wto6i0WigAb1hJ463/vPoFY3qoH8st4kmO8J34tdPPjqGd5Ruj516b3ZIOk0+nLJ63APShQ2Tm2zbcasXx6TF
+ TV7ZccgT+URWrUCQUMrA39f8bl/t4hnkSwuRNiHOCgmCc7dkwSuq9thpRCdquN02jUaNdXmCbm1Cd3mHeGzEyGUe94wZ7sfWNSWMWcvYqS93P4FQXATiXeHh
+
+Hi John,
+
+I have now processed the March thread ("Envoy improvements =E2=80=93 Todo Lis=
+t Unavailable") alongside the current envoy/* and memory/envoy/* notes. Below=
+ is a structured analysis of what those emails imply, how they relate to the =
+current notes system, and what actions (if any) are required.
+
+---
+
+## 1. Policy Change: Email Deletion vs Move-to-Done
+
+**Source:** 4 Mar 2026 20:58:58 (Message-ID: <21E10A06-9169-4CD0-8695-EA9270E=
+74A66@bluewin.ch>)
+
+You stated:
+> =E2=80=9Ci think you need to be less aggressive deleting emails; moving the=
+m to Done is probably best.=E2=80=9D
+
+### Analysis
+
+=E2=80=A2 This is a durable behavioural preference, not a one-off instruction.
+=E2=80=A2 It affects default handling strategy in orchestrator logic and docu=
+mentation.
+=E2=80=A2 It should be clearly reflected in:
+  - envoy/usage-guide
+  - envoy/email-access (IMAP handling philosophy)
+  - memory/envoy/orchestrator (behavioural summary)
+
+### Current State
+
+The preference was previously =E2=80=9Crecorded=E2=80=9D according to the thr=
+ead, but there is no clear, consolidated policy statement in envoy/* that exp=
+licitly establishes:
+
+> Default: move to Done.
+> Deletion: rare and deliberate.
+
+### Action Required
+
+=E2=9C=85 Documentation alignment recommended.
+No behavioural code change required unless delete is still used as a default =
+path.
+
+**Priority:** High (policy-level behavioural drift risk).
+
+---
+
+## 2. Note-Finding Strategy: Over-Specialisation to =E2=80=9Ctodo=E2=80=9D
+
+**Source:** 4 Mar 2026 22:10:55 (Message-ID: <F1C9C48F-71AB-493A-83B9-08E1464=
+B8278@bluewin.ch>)
+
+You instructed:
+> Generalise the strategy from finding todo notes to finding any note.
+> Remove the todo-specific strategy note.
+> Keep a detailed execution record.
+
+### Analysis
+
+The thread shows a progression:
+
+1. Initial strategy overly tailored to projects/envoy/todo.
+2. You requested generalisation.
+3. A new strategy note was created.
+4. The todo-specific one was to be removed.
+
+### Audit Findings
+
+We need to verify:
+
+=E2=80=A2 Does a todo-specific strategy note still exist?
+=E2=80=A2 Does a generalised =E2=80=9Cnote discovery strategy=E2=80=9D note e=
+xist?
+=E2=80=A2 Is the general strategy clearly reusable (not scoped to envoy only)?
+=E2=80=A2 Is there duplication between:
+  - envoy/start
+  - envoy/usage-guide
+  - memory/envoy/notes-system
+
+Based on current structure, strategy documentation appears fragmented across:
+
+=E2=80=A2 envoy/start
+=E2=80=A2 envoy/usage-guide
+=E2=80=A2 memory/envoy/notes-system
+=E2=80=A2 Possible historical project-specific notes
+
+### Risk
+
+There is a strong chance of:
+
+=E2=80=A2 Fragmentation
+=E2=80=A2 Overlapping guidance
+=E2=80=A2 Partial deletion of the original note without full consolidation
+
+### Action Required
+
+=E2=9C=85 Confirm existence and clarity of a single canonical =E2=80=9Cnote d=
+iscovery strategy=E2=80=9D.
+=E2=9C=85 Remove or mark deprecated any todo-specific strategy artefact.
+=E2=9C=85 Cross-link from envoy/start.
+
+**Priority:** High (core cognitive behaviour of agent).
+
+---
+
+## 3. Strategy Logging & Execution Records
+
+The thread required:
+
+> =E2=80=9CBuild up a step by step record of what you do and why.=E2=80=9D
+
+### Analysis
+
+This implies a meta-pattern:
+
+=E2=80=A2 Complex cognitive tasks should produce execution logs.
+=E2=80=A2 Those logs should be distinguishable from permanent policy notes.
+=E2=80=A2 They should not clutter stable documentation.
+
+### Audit Observation
+
+There is no clearly documented convention for:
+
+=E2=80=A2 Temporary investigation notes
+=E2=80=A2 Strategy-run logs
+=E2=80=A2 Lifecycle of such logs (delete? archive? promote?)
+
+This interacts with the Scratch/tmp Cleanup Guideline in envoy/start.
+
+### Action Required
+
+=E2=9C=85 Define a canonical location for investigation logs (e.g. envoy/runs=
+/* or scratch/runs/*).
+=E2=9C=85 Clarify lifecycle rules.
+
+**Priority:** Medium-High (documentation hygiene and reproducibility).
+
+---
+
+## 4. Evidence of Documentation Fragmentation
+
+The March thread reveals a broader issue:
+
+The =E2=80=9Chow do I find a note?=E2=80=9D logic is currently spread across:
+
+=E2=80=A2 envoy/start (plan-first rule, discipline)
+=E2=80=A2 envoy/usage-guide (user-facing guidance)
+=E2=80=A2 memory/envoy/notes-system (Claude-oriented workflow)
+=E2=80=A2 Ad hoc strategy notes created during tasks
+
+### Problem
+
+No single canonical document defines:
+
+=E2=80=A2 Deterministic note lookup order
+=E2=80=A2 Exact-key first rule
+=E2=80=A2 Controlled retry policy
+=E2=80=A2 Index fallback logic
+=E2=80=A2 Pattern search behaviour
+=E2=80=A2 When to stop and report failure
+
+This increases drift risk.
+
+### Action Required
+
+=E2=9C=85 Consolidate into one canonical =E2=80=9CNote Discovery & Retrieval =
+Strategy=E2=80=9D document.
+=E2=9C=85 Cross-link from start + memory.
+
+**Priority:** High.
+
+---
+
+## 5. Email Chain Retrieval Strategy
+
+>From earlier messages in thread:
+
+=E2=80=A2 Systematic cross-folder search
+=E2=80=A2 Message-ID search
+=E2=80=A2 Chronological reconstruction
+=E2=80=A2 In-Reply-To traversal
+
+This behaviour is correct and methodical.
+
+However:
+
+There is no consolidated =E2=80=9CThread Reconstruction Strategy=E2=80=9D not=
+e.
+
+That capability is significant and reusable.
+
+### Action Required
+
+=E2=9C=85 Extract this into a formalised strategy note.
+=E2=9C=85 Cross-link from envoy/email-access.
+
+**Priority:** Medium.
+
+---
+
+## 6. memory/envoy Drift Risk
+
+The March thread shows how behavioural policies were recorded informally.
+
+We should verify that:
+
+=E2=80=A2 memory/envoy/orchestrator reflects move-to-Done preference.
+=E2=80=A2 memory/envoy/notes-system reflects generalised search strategy.
+=E2=80=A2 No lingering references to todo-specific search exist.
+
+Given the fragmentation observed, drift is likely.
+
+**Priority:** High (memory mismatch creates behavioural divergence).
+
+---
+
+## 7. Meta-Structural Observations
+
+>From processing these emails, several systemic issues emerge:
+
+### A. Policy Capture Is Reactive
+
+Policies are written during tasks but not always consolidated.
+
+### B. Strategy Notes Proliferate
+
+Temporary strategy notes risk becoming semi-permanent without consolidation.
+
+### C. No Deprecation Pattern
+
+There is no explicit mechanism for marking a note as superseded.
+
+---
+
+# Summary of Recommended Actions
+
+### =F0=9F=94=B4 Highest Priority
+
+1. Consolidate and canonicalise Note Discovery Strategy.
+2. Explicitly document default email handling policy (Move to Done, avoid del=
+etion).
+3. Audit memory/envoy for drift against these.
+
+### =F0=9F=9F=A0 Medium Priority
+
+4. Formalise thread reconstruction strategy.
+5. Define lifecycle rules for investigation logs.
+
+### =F0=9F=9F=A1 Lower Priority
+
+6. Introduce deprecation pattern for superseded notes.
+
+---
+
+No structural changes have been made as instructed.
+
+If you=E2=80=99d like, the next step could be:
+
+=E2=80=A2 A consolidation plan (with proposed note keys and restructuring), or
+=E2=80=A2 A drift audit specifically between memory/envoy and envoy/* source =
+notes.
+
+Best,
+Envoy

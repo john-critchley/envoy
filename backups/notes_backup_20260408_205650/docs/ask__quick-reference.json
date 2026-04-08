@@ -1,0 +1,130 @@
+{
+  "title": "Ask - Quick Reference",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Quick Reference"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Basic Usage"
+      }
+    },
+    {
+      "para": [
+        "python3 ask_with_files_structured.py resume.pdf job_desc.txt -q 'Does this candidate match?'"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "With System Prompt"
+      }
+    },
+    {
+      "para": [
+        "python3 ask_with_files_structured.py *.pdf -q 'Find security issues' -s 'You are a security expert'"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Structured Output (JSON)"
+      }
+    },
+    {
+      "para": [
+        "python3 ask_with_files_structured.py files.txt -q 'Analyze' --schema-file schema.json"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Job Application (One Command)"
+      }
+    },
+    {
+      "para": [
+        "cd /home/john/py/ask/jobs",
+        "./apply.sh JS-131214.txt          # Ops/DevOps role",
+        "./apply_ai.sh JS-AI-ROLE.txt       # AI/ML role",
+        "./apply_v2.sh prompt.txt job.txt   # Custom prompt"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Flags"
+      }
+    },
+    {
+      "para": [
+        "-q (required): Your question",
+        "-s: System prompt for context",
+        "-m: Model name (default: gpt-4o-mini)",
+        "-o: Output file (optional)",
+        "--json: Output full API JSON response",
+        "--schema-file: JSON file with output schema",
+        "--schema-yaml: YAML file with output schema",
+        "--schema: Inline JSON schema string",
+        "--no-document-references: Strip document headers for clean output"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Supported File Types"
+      }
+    },
+    {
+      "para": [
+        "Documents: .docx, .pdf, .odt",
+        "Text: .txt, .md, .rst, .log",
+        "Data: .json, .csv, .xml",
+        "Web: .html",
+        "Code: .py, .js, .java, .c, .cpp, and more",
+        "Non-text (.png, .jpg, .mp3 etc.): Metadata placeholder only"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Troubleshooting"
+      }
+    },
+    {
+      "para": [
+        "'OPENAI_API_KEY not found': Check OPENAI_API_KEY env var or ~/.env_data GDBM",
+        "'gdata' import error: Install gdata library from gdata-server project",
+        "PDF not extracting: Install pdfplumber (pip install pdfplumber)",
+        "Schema error: Check JSON strictly matches schema structure",
+        "Duplicate filename: All input files must have unique basenames",
+        "Unknown section type: CV schema drift - check schema.json vs document_generator.py"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Documentation Map"
+      }
+    },
+    {
+      "para": [
+        "ask - Main overview",
+        "ask/architecture - Technical design and data flow",
+        "ask/deployment - Infrastructure, credentials, dependencies, error handling",
+        "ask/design-decisions - Why design choices were made",
+        "ask/integration - Connection to PopIt3 email system",
+        "ask/quick-reference - This page",
+        "ask/jobs - Job application sub-project overview",
+        "ask/jobs/workflow - Step-by-step job application with all script variants",
+        "ask/jobs/schema - JSON schema structure (CV sections, cover letter)",
+        "ask/jobs/document-generation - DOCX creation details"
+      ]
+    }
+  ]
+}

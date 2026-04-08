@@ -1,0 +1,302 @@
+{
+  "title": "Case Study: Code Delivery and Retrieval Failure",
+  "version": 2,
+  "updated": "2026-02-22",
+  "tags": [
+    "case-study",
+    "lessons-learned"
+  ],
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Case Study: Code Delivery and Retrieval Failure"
+      }
+    },
+    {
+      "para": [
+        "Date: 2026-02-22. Task: write a JSONHTL\u2192HTML converter in Python, document it in notes, send the source code by email."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Should Have Happened"
+      }
+    },
+    {
+      "para": [
+        "1. Write the code and store it in a note (e.g. ",
+        {
+          "code": "projects/jsonhtl-converter/code"
+        },
+        ")",
+        "2. Create a work index note early (bundle_key), listing all working notes for the task",
+        "3. Email the user: reference the note key + attach the file \u2014 do not copy code into the email body",
+        "4. If code is updated, update the note in place. Email a change summary referencing the same key, with an updated attachment. Never forward the full code verbatim through email.",
+        "5. If asked for the code again: load the note, attach, send \u2014 one iteration"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Actually Happened"
+      }
+    },
+    {
+      "para": [
+        "**16:31** \u2014 Request received. Envoy created and stored the code correctly in notes at ",
+        {
+          "code": "projects/JSOHTL-HTML-converter/code"
+        },
+        " (note the typo: JSOHTL not JSONHTL). Also created index and bundle notes. Sent v1 code inline in the email body \u2014 the email was ",
+        {
+          "strong": "truncated mid-function"
+        },
+        " because it exceeded email length limits."
+      ]
+    },
+    {
+      "para": [
+        "**18:02** \u2014 Envoy updated the code (v2: markdown classes, structural hardening, no inline CSS) and updated the note. Then sent an email describing all the changes \u2014 ",
+        {
+          "strong": "but included no actual code and no attachment"
+        },
+        ". Just a changelog summary. The user received a description of improvements they couldn't see."
+      ]
+    },
+    {
+      "para": [
+        "**18:09** \u2014 User: \"send me the code again please.\" Envoy ran 6 iterations loading only ",
+        {
+          "code": "envoy/start"
+        },
+        " and ",
+        {
+          "code": "CONTENTS"
+        },
+        " \u2014 ",
+        {
+          "strong": "never loaded the note it had just written"
+        },
+        ". Searched emails by Message-ID. Across all 6 iterations the approach never changed \u2014 same searches, same result (not found). Declared the note \"not found\" \u2014 factually wrong."
+      ]
+    },
+    {
+      "para": [
+        "**18:15** \u2014 User: \"Isn't it held in a note like I asked?\" Envoy replied: \"the note containing the full updated code is not currently found in the notes system.\" It was there the whole time. Envoy searched emails when it should have loaded a note."
+      ]
+    },
+    {
+      "para": [
+        "**19:01** \u2014 Two more apology emails asking the user to resend. Total: 7 Envoy replies, 0 containing code. ~2.5 hours wasted. Code was safe in the note the entire time."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Where Was the v2 Code Found?"
+      }
+    },
+    {
+      "para": [
+        "In the notes system at ",
+        {
+          "code": "projects/JSOHTL-HTML-converter/code"
+        },
+        " \u2014 exactly where Envoy stored it. Never lost. Found by direct inspection of the notes database. Extracted and saved to ",
+        {
+          "code": "~/py/envoy/jsonhtl_to_html.py"
+        },
+        " (219 lines, syntax-valid). The note was stored in old-style text format with double-encoded JSON, which caused a parse error if you tried to re-JSON-parse the content field \u2014 but the notes server reads it correctly."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Code Should Not Travel Through Emails"
+      }
+    },
+    {
+      "para": [
+        "The fundamental design error: large code or documents should ",
+        {
+          "strong": "not"
+        },
+        " be copied into email bodies. This causes:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Truncation risk \u2014 emails have length limits; silently cutting off code is worse than not sending it",
+        "\u2022 Context bloat \u2014 if the code is needed again in a later phase, it gets copied again, growing the LLM context",
+        "\u2022 Copying errors \u2014 any transcription or re-paste introduces risk of silent changes",
+        "\u2022 Loss of source of truth \u2014 the note is the authoritative version; the email copy becomes stale"
+      ]
+    },
+    {
+      "para": [
+        "The correct pattern: code lives in its note. To \"send\" code to a user, reference the note key in the email body and ",
+        {
+          "strong": "attach the file"
+        },
+        " using the note contents. The user gets a copy as an attachment; the note remains the source of truth. When the code is needed again in a later phase, load it fresh from the note \u2014 one add_notes call, no risk of stale copies."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Work Index / Bundle Was Missing From the Start"
+      }
+    },
+    {
+      "para": [
+        "The user explicitly asked for a work index (\"I said about this earlier\"). For any multi-step task, Envoy should create an index note immediately in triage and set bundle_key to it. This index lists:",
+        "\u2022 All working note keys for this task",
+        "\u2022 Current status / plan",
+        "\u2022 Key references (Message-IDs, relevant folder names)",
+        "",
+        "With a bundle note in place, subsequent iterations auto-load all relevant context without the LLM having to re-discover it. If the task spans a continuation, the bundle_key is preserved in the continuation email and everything is immediately available on resumption."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Reporting Inconsistency"
+      }
+    },
+    {
+      "para": [
+        "Some replies had the full automated report (\"Processing Summary... Actions taken:\") and some were plain conversational emails with no status. This is structural:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Automated report comes from ",
+        {
+          "code": "execute_actions()"
+        },
+        " on complete \u2014 includes iteration count, notes accessed, actions taken",
+        "\u2022 Plain email comes from LLM writing ",
+        {
+          "code": "send_emails"
+        },
+        " in composing/gathering phase \u2014 no framework status added",
+        "",
+        "Result: the user cannot tell how much work was done, what was tried, or what failed, from a plain-email reply. LLM-composed non-final emails need a brief status footer."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Repeated Steps Without Variation"
+      }
+    },
+    {
+      "para": [
+        "Across 6+ iterations, every attempt used the same strategy: search emails by Message-ID, fail, repeat. The approach never changed. This is a recurring pattern \u2014 see root cause 6. The LLM has no built-in mechanism to notice it is stuck in a loop. It needs explicit guidance: track what has been tried, and if a strategy fails twice, try something different."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Attachments: Future Work"
+      }
+    },
+    {
+      "para": [
+        "This case highlights the need for proper attachment support in both directions:"
+      ]
+    },
+    {
+      "para": [
+        "**Outbound**: Envoy should be able to attach a file (from a note) to an outbound email. Code, configuration files, and documents should travel as attachments, not as email body text.",
+        "",
+        "**Inbound**: Envoy should detect attachments in incoming emails. Text-type attachments (source files, scripts, config) should be listed as available but ",
+        {
+          "strong": "not auto-loaded into LLM context"
+        },
+        ". The LLM should be able to request a specific attachment explicitly \u2014 the same way it requests notes. This keeps the context small until the content is actually needed.",
+        "",
+        "Non-text formats (PDF, DOCX, images) are a separate consideration. For now: list them, flag them as not yet readable, and let the user know Envoy cannot process them."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Root Causes \u2014 Revised"
+      }
+    },
+    {
+      "para": [
+        "1. **Code copied into email body** \u2014 should have been referenced by note key + sent as attachment",
+        "2. **No work index from the start** \u2014 no bundle note; no persistent list of working notes for this task",
+        "3. **Notes-blind retrieval** \u2014 searched emails instead of loading the note it had just written",
+        "4. **Note key typo** \u2014 stored as JSOHTL (not JSONHTL); user's spelling different; CONTENTS not updated",
+        "5. **No variation after repeated failures** \u2014 same failed strategy repeated 6+ times with no change",
+        "6. **Change summary without content or attachment** \u2014 described changes, sent nothing",
+        "7. **Inconsistent reporting** \u2014 LLM-composed emails had no status context for the user"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Recommendations \u2014 Revised"
+      }
+    },
+    {
+      "para": [
+        "1. **Notes are the file system; email is the channel** \u2014 code and documents live in notes; emails reference them and carry them as attachments",
+        "2. **Create a work index (bundle) at triage for multi-step tasks** \u2014 set bundle_key immediately; list all working note keys in it",
+        "3. **Notes-first for self-stored content** \u2014 if you stored it, load the note before searching emails",
+        "4. **Send code as attachment, not body** \u2014 attach the file from its note; body references the note key",
+        "5. **Match note key spelling to user's language** \u2014 or record both; always update CONTENTS",
+        "6. **Track and vary approach** \u2014 after 2 failures with the same strategy, try something different; log what was tried in working_note",
+        "7. **Consistent status in all outbound emails** \u2014 brief status footer in every non-final reply",
+        "8. **Support attachments in/out** \u2014 inbound: list, don't auto-load; outbound: attach from note"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Concrete Changes Required"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/improvements/2026-02-22",
+            "text": "Concrete Improvements (2026-02-22)"
+          }
+        },
+        " for specific code and notes changes derived from this case."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Links"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "projects/JSOHTL-HTML-converter/code",
+            "text": "Source Code (in notes)"
+          }
+        },
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/improvements/2026-02-22",
+            "text": "Concrete Improvements"
+          }
+        }
+      ]
+    }
+  ]
+}

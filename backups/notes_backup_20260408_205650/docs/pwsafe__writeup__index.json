@@ -1,0 +1,139 @@
+{
+  "title": "pwsafe LinkedIn Article Draft Index",
+  "version": 3,
+  "updated": "2026-03-01",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "LinkedIn Article Draft Index"
+      }
+    },
+    {
+      "para": [
+        "Hub for the pwsafe LinkedIn article. \u2190 Back to ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        },
+        ". Source material is in ",
+        {
+          "link": {
+            "href": "pwsafe/story",
+            "text": "pwsafe/story"
+          }
+        },
+        " (narrative notes from the project)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Drafts"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/writeup/draft-v1",
+            "text": "draft-v1"
+          }
+        },
+        " \u2014 First full draft, produced 2026-02-28 from story notes. Sent to john.q@critchley.biz."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/writeup/draft-v2",
+            "text": "draft-v2"
+          }
+        },
+        " \u2014 Revised draft, produced 2026-02-28 by Envoy incorporating ChatGPT editorial feedback. Adds TL;DR, explains \u2018ask\u2019 tool, breaks up dense text, adds architectural rationale and Lessons Learned section."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Editorial Feedback"
+      }
+    },
+    {
+      "para": [
+        "ChatGPT review (2026-02-28): strong structure and honest AI commentary; needs TL;DR, explain \u2018ask\u2019 tool, break up dense text, add architectural rationale, add Lessons Learned section, editorial polish. See email thread for details."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Chapter Notes"
+      }
+    },
+    {
+      "para": [
+        "Earlier chapter-by-chapter notes (predating the full drafts):"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/writeup/01-introduction-and-context",
+            "text": "01-introduction-and-context"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/writeup/02-architecture-and-design",
+            "text": "02-architecture-and-design"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/writeup/02-architecture-story",
+            "text": "02-architecture-story"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/writeup/03-claude-collaboration",
+            "text": "03-claude-collaboration"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/writeup/08-conclusion",
+            "text": "08-conclusion"
+          }
+        }
+      ]
+    }
+  ]
+}

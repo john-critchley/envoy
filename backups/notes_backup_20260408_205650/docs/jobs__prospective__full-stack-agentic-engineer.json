@@ -1,0 +1,138 @@
+{
+  "title": "Full Stack Agentic Engineer \u2014 Job Target",
+  "version": 2,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Full Stack Agentic Engineer"
+      }
+    },
+    {
+      "para": [
+        "Status: Primary target \u2014 under active investigation"
+      ]
+    },
+    {
+      "para": [
+        "This note is the hub for research into this role type. Satellite notes cover the detail."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Satellite Notes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/what-is-it",
+            "text": "What is it?"
+          }
+        },
+        " \u2014 Definition, landscape, and what employers actually mean by this title"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/why-ideal",
+            "text": "Why it is the ideal position"
+          }
+        },
+        " \u2014 Fit analysis: skills, interests, existing work"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/next-steps",
+            "text": "Next steps"
+          }
+        },
+        " \u2014 Concrete actions: research, applications, portfolio, prep"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/timing-risk",
+            "text": "Timing risk (Betamax problem)"
+          }
+        },
+        " \u2014 Risk that current experiments are too early or diverge from mainstream adoption curve"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Tension"
+      }
+    },
+    {
+      "para": [
+        "The work already underway \u2014 Envoy (agentic email orchestration), pwsafe (hands-off AI-driven changes) \u2014 is genuine agentic engineering. The concern is not capability but timing: arriving with a polished, idiosyncratic system after the market has standardised on something else. This is the Betamax problem and needs honest assessment."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Open Questions"
+      }
+    },
+    {
+      "para": [
+        "\u2022 What do hiring managers actually mean by \u2018agentic engineer\u2019 right now?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Which frameworks/tools are becoming the de facto standard (LangGraph, CrewAI, AutoGen, etc.)?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Is bespoke tooling a liability or a differentiator in interviews?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 What is the right way to frame the existing work to map onto mainstream expectations?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/todo",
+            "text": "TODO / action list"
+          }
+        },
+        " \u2014 All outstanding actions"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/capability-profile",
+            "text": "Capability profile"
+          }
+        },
+        " \u2014 Honest assessment of existing depth and positioning"
+      ]
+    }
+  ]
+}

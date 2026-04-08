@@ -1,0 +1,472 @@
+{
+  "title": "pwsafe \u2014 Loadable Transport Architecture",
+  "version": 4,
+  "created": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 Loadable Transport Architecture"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        },
+        " | See also: ",
+        {
+          "link": {
+            "href": "pwsafe/webdav",
+            "text": "webdav design"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "Design for making remote storage (WebDAV, S3, etc.) a dynamically loadable plugin. The main pwsafe binary gains a small transport dispatch layer; each remote store is a separate ",
+        {
+          "code": ".so"
+        },
+        " that registers itself at load time. Zero changes to crypto, record-parsing, or UI layers."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Foundation: pws_os::LoadLibrary Already Exists"
+      }
+    },
+    {
+      "para": [
+        "pwsafe already has a cross-platform dynamic library abstraction in ",
+        {
+          "code": "src/os/lib.h"
+        },
+        ": ",
+        {
+          "code": "pws_os::LoadLibrary"
+        },
+        ", ",
+        {
+          "code": "pws_os::GetFunction"
+        },
+        ", ",
+        {
+          "code": "pws_os::FreeLibrary"
+        },
+        ". These wrap ",
+        {
+          "code": "dlopen"
+        },
+        "/",
+        {
+          "code": "dlsym"
+        },
+        " on Unix/Mac and ",
+        {
+          "code": "LoadLibrary"
+        },
+        "/",
+        {
+          "code": "GetProcAddress"
+        },
+        " on Windows. The cross-platform boilerplate is already solved."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Part 1 \u2014 Transport Dispatch (changes to pwsafe proper)"
+      }
+    },
+    {
+      "para": [
+        "A new ",
+        {
+          "code": "src/os/transport.h"
+        },
+        " defines the plugin interface as a plain C struct (for ABI stability across compilers):"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "c",
+        "body": "typedef struct {\n  int  abi_version;              // set to PWSTransport_ABI_VERSION\n  const char *scheme;            // e.g. \"http\", \"https\", \"s3\"\n  int  (*fetch )(const char *url, const char *local_path);\n  int  (*store )(const char *local_path, const char *url);\n  int  (*exists)(const char *url);\n  int  (*lock  )(const char *url, char *token_out, size_t len);\n  int  (*unlock)(const char *url, const char *token);\n  void (*cleanup)(void);\n} PWSTransport;"
+      }
+    },
+    {
+      "para": [
+        "A new ",
+        {
+          "code": "src/os/transport.cpp"
+        },
+        " provides:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "pws_register_transport(PWSTransport*)"
+        },
+        " \u2014 called by plugins to register a scheme\n",
+        "\u2022 ",
+        {
+          "code": "pws_find_transport(const char *url)"
+        },
+        " \u2014 returns loaded transport for scheme, or null\n",
+        "\u2022 Plugin loader \u2014 lazy: triggered on first URL open, not at startup. Looks up ",
+        {
+          "code": "pwsafe-<scheme>.so"
+        },
+        " by name in app binary dir (+ cwd in DEVELOPMENT builds). See ",
+        {
+          "link": {
+            "href": "pwsafe/transport/ident",
+            "text": "ident"
+          }
+        },
+        " for full load sequence and lifetime rules.\n",
+        "\u2022 Cache path resolver \u2014 maps URL to deterministic local path, e.g. ",
+        {
+          "code": "~/.pwsafe/cache/<sha256_of_url>.psafe3"
+        },
+        "\n",
+        "\u2022 Offline fallback logic \u2014 if fetch fails and cache exists, warn and continue"
+      ]
+    },
+    {
+      "para": [
+        "Modified ",
+        {
+          "code": "src/os/unix/file.cpp"
+        },
+        " (and Windows equivalent) \u2014 ",
+        {
+          "code": "FOpen"
+        },
+        ", ",
+        {
+          "code": "FClose"
+        },
+        ", ",
+        {
+          "code": "FileExists"
+        },
+        ", ",
+        {
+          "code": "LockFile"
+        },
+        ", ",
+        {
+          "code": "UnlockFile"
+        },
+        " each call ",
+        {
+          "code": "pws_find_transport()"
+        },
+        " first; if a transport is found, delegate to it and work against the local cache file; otherwise fall through to normal local file handling unchanged."
+      ]
+    },
+    {
+      "para": [
+        "The ",
+        {
+          "code": "FILE*"
+        },
+        " map (",
+        {
+          "code": "std::map<FILE*, CacheInfo>"
+        },
+        ") that bridges ",
+        {
+          "code": "FOpen"
+        },
+        " and ",
+        {
+          "code": "FClose"
+        },
+        " lives in ",
+        {
+          "code": "transport.cpp"
+        },
+        ". Plugins never see ",
+        {
+          "code": "FILE*"
+        },
+        "; they only handle URLs and local paths."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Part 2 \u2014 Plugin .so (one per transport)"
+      }
+    },
+    {
+      "para": [
+        "Each plugin is a standalone shared library that:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Links its own dependencies (e.g. libcurl for WebDAV; AWS SDK or libcurl for S3)\n",
+        "\u2022 Exports a single entry point: ",
+        {
+          "code": "void pws_plugin_init(pws_register_fn_t reg)"
+        },
+        "\n",
+        "\u2022 Calls ",
+        {
+          "code": "reg(&my_transport)"
+        },
+        " for each scheme it handles\n",
+        "\u2022 Has zero link dependency on the pwsafe main binary"
+      ]
+    },
+    {
+      "para": [
+        "Example plugins:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "pwsafe-transport-webdav.so"
+        },
+        " \u2014 registers ",
+        {
+          "code": "http"
+        },
+        " and ",
+        {
+          "code": "https"
+        },
+        "; implements WebDAV LOCK/UNLOCK (see ",
+        {
+          "link": {
+            "href": "pwsafe/webdav",
+            "text": "webdav design"
+          }
+        },
+        ")\n",
+        "\u2022 ",
+        {
+          "code": "pwsafe-transport-s3.so"
+        },
+        " \u2014 registers ",
+        {
+          "code": "s3"
+        },
+        "; no locking needed (S3 has no atomic replace either, but single-user use is safe)\n",
+        "\u2022 ",
+        {
+          "code": "pwsafe-transport-sftp.so"
+        },
+        " \u2014 registers ",
+        {
+          "code": "sftp"
+        },
+        "; could use libssh2"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Plugin Init Linkage"
+      }
+    },
+    {
+      "para": [
+        "The plugin calls ",
+        {
+          "code": "pws_register_transport()"
+        },
+        " which lives in the main binary. On Linux this works naturally if the main binary is linked with ",
+        {
+          "code": "-Wl,--export-dynamic"
+        },
+        " (or the symbol is in a shared lib). On Windows, pass the registration function pointer as a parameter to ",
+        {
+          "code": "pws_plugin_init"
+        },
+        " \u2014 this is why the init signature takes ",
+        {
+          "code": "reg"
+        },
+        " as an argument rather than calling a global directly. This is the portable pattern."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "ABI Stability"
+      }
+    },
+    {
+      "para": [
+        "The ",
+        {
+          "code": "abi_version"
+        },
+        " field in ",
+        {
+          "code": "PWSTransport"
+        },
+        " must be set by the plugin to the value of ",
+        {
+          "code": "PWSTransport_ABI_VERSION"
+        },
+        " at compile time. The loader checks this and refuses to load (with a clear error) if versions mismatch. New fields may be appended to the struct; the loader uses ",
+        {
+          "code": "abi_version"
+        },
+        " to know which fields are safe to read. This prevents silent crashes when the interface evolves."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cache and Offline Behaviour"
+      }
+    },
+    {
+      "para": [
+        "Cache management lives entirely in Part 1 (transport.cpp), not in the plugins:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 On open: call ",
+        {
+          "code": "fetch(url, cache_path)"
+        },
+        "; if it fails and cache exists, offer offline mode\n",
+        "\u2022 On save: write to cache_path (normal pwsafe flow); then call ",
+        {
+          "code": "store(cache_path, url)"
+        },
+        "; if it fails, warn \u2014 cache is always consistent\n",
+        "\u2022 Backups (incremental ",
+        {
+          "code": ".ibak"
+        },
+        " files) are taken against the cache path \u2014 no changes to ",
+        {
+          "code": "BackupCurFile()"
+        },
+        "\n",
+        "\u2022 Locking: if ",
+        {
+          "code": "lock()"
+        },
+        " returns a \"not supported\" code, warn once and proceed"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Build System"
+      }
+    },
+    {
+      "para": [
+        "In ",
+        {
+          "code": "CMakeLists.txt"
+        },
+        ":"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "transport.cpp"
+        },
+        " is compiled into the main binary (or a static lib linked into it)\n",
+        "\u2022 Each plugin is a separate ",
+        {
+          "code": "add_library(pwsafe-transport-webdav MODULE ...)"
+        },
+        " target\n",
+        "\u2022 Plugin targets link their own dependencies; the main binary does not link libcurl\n",
+        "\u2022 Plugins are optional: ",
+        {
+          "code": "cmake -DWITH_WEBDAV=ON"
+        },
+        " etc."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Detail Notes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/transport/ident",
+            "text": "ident"
+          }
+        },
+        " \u2014 embedded identity string format, pre-scan, scheme dispatch rules\n",
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/transport/file-plugin",
+            "text": "file-plugin"
+          }
+        },
+        " \u2014 file: plugin as reference implementation and test harness",
+        "\n\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/transport/plan",
+            "text": "plan"
+          }
+        },
+        " \u2014 phased implementation plan with open questions"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Estimated Scope"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "PWSTransport"
+        },
+        " interface + registry + loader: ~150 lines\n",
+        "\u2022 Cache management + offline fallback in ",
+        {
+          "code": "transport.cpp"
+        },
+        ": ~150 lines\n",
+        "\u2022 Dispatch hooks in ",
+        {
+          "code": "file.cpp"
+        },
+        " (Unix + Windows): ~100 lines\n",
+        "\u2022 WebDAV plugin (libcurl GET/PUT/HEAD/OPTIONS/LOCK/UNLOCK): ~300 lines\n",
+        "\u2022 CMake wiring: ~30 lines\n",
+        "Total: ~730 lines. All remote-storage code is isolated in plugins; adding S3 or SFTP later requires no changes to pwsafe itself."
+      ]
+    }
+  ],
+  "updated": "2026-02-24"
+}

@@ -1,0 +1,50 @@
+{
+  "title": "Z80 Sudoku \u2013 Code \u2013 Candidate Mask Builder",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "BuildCandidateMask (Revised Two-Byte Mask)"
+      }
+    },
+    {
+      "para": [
+        "Input: HL = address of target cell ($A000 base)."
+      ]
+    },
+    {
+      "para": [
+        "Output: BC = 9-bit candidate mask (bits 0\u20138 used)."
+      ]
+    },
+    {
+      "para": [
+        "Flags: Z set if BC == 0 (contradiction)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Mask Representation"
+      }
+    },
+    {
+      "para": [
+        "BC initialised to 0x01FF."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 C = bits 0\u20137 \u2192 digits 1\u20138",
+        "\u2022 B bit 0 = bit 8 \u2192 digit 9",
+        "\u2022 Upper bits of B remain 0"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "BuildCandidateMask:\n    LD      BC,01FFh        ; all digits allowed\n    PUSH    HL              ; preserve target pointer\n\n; --- Row elimination ---\n    CALL    EliminateRow\n\n; --- Column elimination ---\n    POP     HL\n    PUSH    HL\n    CALL    EliminateColumn\n\n; --- Box elimination ---\n    POP     HL\n    PUSH    HL\n    CALL    EliminateBox\n\n    POP     HL\n\n    ; Set flags according to BC\n    LD      A,B\n    OR      C\n    RET\n\n; --------------------------------\n; ClearBitInMask\n; Input: A = bit index (0\u20138)\n; Mask in BC\n; Destroys: AF, E\n; --------------------------------\nClearBitInMask:\n    CP      8\n    JR      Z,ClearBit8\n\n    LD      E,1\n    LD      B,A\nShiftLoop:\n    DJNZ    ShiftLoop\n    ; (simple shift placeholder \u2013 can optimise later)\n    ; E now holds bit mask for 0\u20137 case\n    LD      A,E\n    CPL\n    AND     C\n    LD      C,A\n    RET\n\nClearBit8:\n    RES     0,B            ; clear digit 9 bit\n    RET"
+      }
+    }
+  ]
+}

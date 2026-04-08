@@ -1,0 +1,166 @@
+{
+  "title": "Link Conventions",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Link Conventions"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Resolution"
+      }
+    },
+    {
+      "para": [
+        "A link's ",
+        {
+          "code": "href"
+        },
+        " is resolved as follows:"
+      ]
+    },
+    {
+      "para": [
+        "If it starts with ",
+        {
+          "code": "http://"
+        },
+        " or ",
+        {
+          "code": "https://"
+        },
+        ", it is an external web link."
+      ]
+    },
+    {
+      "para": [
+        "Anything else is treated as a key in the local data store. The value is used directly as the key \u2014 no path manipulation or relative resolution is performed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Missing Targets"
+      }
+    },
+    {
+      "para": [
+        "A link may reference a key that does not yet exist. This is valid. It indicates a planned or placeholder document. Renderers should handle missing targets gracefully (e.g. display the link but indicate the target is absent)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Dead Link Recovery"
+      }
+    },
+    {
+      "para": [
+        "When you follow a link and the target note does not exist, do not give up and do not mark it permanently unavailable without first trying to find the note by another route. Keys are sometimes renamed or misspelled at the origin."
+      ]
+    },
+    {
+      "para": [
+        "Use the following approaches in order:"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Approach 1 \u2014 Navigate the hierarchy (cheap)"
+      }
+    },
+    {
+      "para": [
+        "1. Start from ",
+        {
+          "code": "CONTENTS"
+        },
+        " and find the section for the relevant project or topic."
+      ]
+    },
+    {
+      "para": [
+        "2. Load the project index note (e.g. ",
+        {
+          "code": "projects/JSONHTL-HTML-converter/index"
+        },
+        ")."
+      ]
+    },
+    {
+      "para": [
+        "3. Follow links down through sub-pages until you find the note, or one that covers the same ground under a different key."
+      ]
+    },
+    {
+      "para": [
+        "This is the preferred route \u2014 fast, cheap, and likely to succeed if the notes are well-maintained."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Approach 2 \u2014 List all keys (expensive, last resort)"
+      }
+    },
+    {
+      "para": [
+        "If Approach 1 fails, use ",
+        {
+          "code": "notes list"
+        },
+        " to retrieve every key in the system. Scan the list for keys that look similar to the dead one \u2014 same prefix, similar words, or a plausible rename."
+      ]
+    },
+    {
+      "para": [
+        "This is expensive (full key scan) so only use it when Approach 1 is exhausted."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "If you find the note by either route"
+      }
+    },
+    {
+      "para": [
+        "1. Use it to complete your current task."
+      ]
+    },
+    {
+      "para": [
+        "2. Check whether it is orphaned (no link points to it). If so, link it from the appropriate parent note so Approach 1 works next time."
+      ]
+    },
+    {
+      "para": [
+        "3. Fix the original dead link at its source: find the note that contained the wrong ",
+        {
+          "code": "href"
+        },
+        " and correct it to the real key."
+      ]
+    },
+    {
+      "para": [
+        "These two repairs together close the loop so the broken state does not recur."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "External Links"
+      }
+    },
+    {
+      "para": [
+        "The behaviour when following an external link is not yet defined. The target could be a web page, another JSONHTL store, or something else entirely. This is reserved for future work."
+      ]
+    }
+  ]
+}

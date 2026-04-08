@@ -1,0 +1,102 @@
+{
+  "title": "Notes WSGI Server",
+  "version": 2,
+  "created": "2026-03-27",
+  "updated": "2026-03-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes WSGI Server"
+      }
+    },
+    {
+      "para": [
+        "A WSGI script serving the notes system as HTML at https://www.critchley.biz/notes/ via Apache mod_wsgi on noodle. Deployed 2026-03-28."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Deployment"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Script: ",
+        {
+          "code": "/usr/local/www/wsgi-scripts/notes.wsgi"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Apache: ",
+        {
+          "code": "WSGIScriptAlias /notes ..."
+        },
+        " in both HTTP and SSL vhosts on noodle"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Data source: gdata REST API at localhost:8021 (must be running)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Source: ",
+        {
+          "code": "~/py/gdata-server/notes.wsgi"
+        },
+        " \u2014 deployed to noodle via scp"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How It Works"
+      }
+    },
+    {
+      "para": [
+        "PATH_INFO is decoded as the note key. The script fetches the JSONHTL document from the gdata REST API and renders it as HTML. Internal link hrefs (plain keys) are rewritten to ",
+        {
+          "code": "/notes/{key}"
+        },
+        " so navigation works. No static export step \u2014 always reflects current notes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Features"
+      }
+    },
+    {
+      "para": [
+        "\u2022 All JSONHTL block types: para, heading, codeblock, list, table"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Inline elements: links (internal and external), code, bold, italic"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Breadcrumb navigation (e.g. Notes \u203a memory \u203a envoy with each segment linked)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Metadata shown in a small table (version, created, tags, etc.)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Proper 404 page for missing keys"
+      ]
+    }
+  ]
+}

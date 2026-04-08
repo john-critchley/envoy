@@ -1,0 +1,83 @@
+{
+  "title": "Combined Summary: Envoy Memory Notes",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Combined Summary of Envoy Memory Notes"
+      }
+    },
+    {
+      "para": [
+        "This note is a concise combined summary of the specified Envoy memory notes as requested in the [E2E-TEST] continuation test email."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Overview"
+      }
+    },
+    {
+      "para": [
+        "The Envoy project memory notes cover key aspects of the email-native AI agent system including the core agent memory, orchestrator design, testing practices, infrastructure setup, and known bugs and issues."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Memory (memory/envoy)"
+      }
+    },
+    {
+      "para": [
+        "This note provides a top-level overview of the Envoy project memory, linking to subtopics such as notes system conventions, orchestrator phase model, infrastructure details, testing procedures, bug tracking, WebDAV setup, SMTP/email delivery details, and API call design."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Orchestrator (memory/envoy/orchestrator)"
+      }
+    },
+    {
+      "para": [
+        "Detailed notes on the orchestrator include the email thread chain feature design, the phase model with triage, gathering, and working phases, IMAP client architecture, SMTP routing rules for internal and external mail, action dispatch mechanisms, context bundle management, and daemon mode implementation with hot-reload support."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Testing & Debugging (memory/envoy/testing)"
+      }
+    },
+    {
+      "para": [
+        "The testing notes contain active test plans for attachment handling, unit and integration test scripts, logging setups, a full end-to-end testing procedure for the local SMTP loop, debugging workflows, injection testing methods, IMAP tools descriptions, Python environment notes, and cron usage details."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Infrastructure (memory/envoy/infrastructure)"
+      }
+    },
+    {
+      "para": [
+        "Infrastructure notes describe the daemon startup chain, rc script usage, gdata notes server setup and API endpoints, OAuth 2.1 details for external access, bearer token management for MCP connections, related cron jobs, and weekly maintenance routines including autonomous housekeeping and namespace cleanup."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Known Bugs & Issues (memory/envoy/bugs)"
+      }
+    },
+    {
+      "para": [
+        "The bugs note lists recently fixed issues such as fatal dispatch errors, IMAP Sent copy bugs, and message ID normalization problems, as well as open issues including missing action success gates, gathering fallback reliability problems, and SMTP port restrictions, highlighting areas needing attention."
+      ]
+    }
+  ]
+}

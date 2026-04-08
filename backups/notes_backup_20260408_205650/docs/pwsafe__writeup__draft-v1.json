@@ -1,0 +1,282 @@
+{
+  "title": "LinkedIn Article Draft \u2014 Extending pwsafe with Claude Code and Ask",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Extending a 20-Year-Old Password Manager with AI \u2014 And Letting AI Audit It"
+      }
+    },
+    {
+      "para": [
+        "Recently I completed a project that felt, at times, like performing open-heart surgery on a living organism \u2014 with an AI as my surgical partner."
+      ]
+    },
+    {
+      "para": [
+        "The organism was ",
+        {
+          "code": "pwsafe"
+        },
+        ", the long-established open-source password manager originally designed by Bruce Schneier. It\u2019s mature, stable, and deeply trusted. And like many long-lived C++ codebases, it\u2019s careful, layered, and not something you casually \u2018just modify\u2019."
+      ]
+    },
+    {
+      "para": [
+        "The goal was simple to describe and surprisingly complex to achieve: make it possible to open a remote password database over WebDAV just by typing a URL \u2014 no fragile OS-level filesystem mounts required."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The /z Problem"
+      }
+    },
+    {
+      "para": [
+        "Historically, if you wanted your password database stored remotely on a WebDAV server, you had to mount it at the operating system level. On Linux, for example, that might mean mounting something like ",
+        {
+          "code": "/z \u2192 https://webdav.example.com/"
+        },
+        " at login."
+      ]
+    },
+    {
+      "para": [
+        "If the mount wasn\u2019t active, pwsafe simply failed. Locking was unreliable. The setup wasn\u2019t portable across platforms. And from a user experience perspective, it felt like a workaround rather than a feature."
+      ]
+    },
+    {
+      "para": [
+        "What I wanted instead was first-class support: File \u2192 Open URL\u2026, type https://\u2026, done."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Architectural Trick"
+      }
+    },
+    {
+      "para": [
+        "The breakthrough came from noticing something deceptively simple: the entire codebase ultimately opens files through just two functions \u2014 ",
+        {
+          "code": "pws_os::FOpen"
+        },
+        " and ",
+        {
+          "code": "FClose"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "If I could intercept those two calls and detect when the \u2018filename\u2019 was actually a URL, I could transparently route the operation through a transport layer instead of the local filesystem."
+      ]
+    },
+    {
+      "para": [
+        "The result was a small, versioned plugin ABI and a dynamically loaded .so transport plugin. If the user provides a URL, the plugin handles fetching, storing, existence checks, and \u2014 critically \u2014 locking. If it\u2019s a normal path, nothing changes."
+      ]
+    },
+    {
+      "para": [
+        "The core and UI layers of pwsafe remain untouched. From their perspective, they are still just opening files."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Hardest Problem: Locking"
+      }
+    },
+    {
+      "para": [
+        "WebDAV supports server-side locking. That sounds straightforward until you remember that unlocking may need to happen during application shutdown, signal handling, or even a crash."
+      ]
+    },
+    {
+      "para": [
+        "libcurl (used for the WebDAV implementation) is not async-signal-safe. But releasing a lock during shutdown must be reliable."
+      ]
+    },
+    {
+      "para": [
+        "The solution was to fork a dedicated child process \u2014 a lock daemon \u2014 the first time a lock is acquired. That child process owns the lock token and communicates with the parent over a Unix socket. The parent only ever performs async-signal-safe writes to that socket. If the parent crashes or is killed, the kernel closes the socket, the child detects EOF, and releases all locks."
+      ]
+    },
+    {
+      "para": [
+        "It was the most subtle and fragile part of the design. And it\u2019s where AI collaboration became genuinely interesting."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Building It with Claude Code"
+      }
+    },
+    {
+      "para": [
+        "Every line of new C++ in this project was written collaboratively with Claude Code, Anthropic\u2019s AI coding assistant."
+      ]
+    },
+    {
+      "para": [
+        "This wasn\u2019t autocomplete. It was architectural dialogue. We designed the plugin ABI together. We iterated on the lock daemon protocol. We reasoned through fork semantics, file descriptor inheritance, TOCTOU races, and RFC compliance."
+      ]
+    },
+    {
+      "para": [
+        "There were frustrations. Sometimes the model would confidently propose something subtly wrong \u2014 especially around Unix process behaviour. You still have to think. In fact, you have to think harder, because the AI can sound convincing."
+      ]
+    },
+    {
+      "para": [
+        "But the speed of iteration was extraordinary. I could explore design alternatives conversationally. Refactorings that might have taken an afternoon happened in minutes. It felt less like typing code and more like shaping a design in real time."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Then I Let AI Attack It"
+      }
+    },
+    {
+      "para": [
+        "After the implementation was complete, I switched roles: AI as builder became AI as adversary."
+      ]
+    },
+    {
+      "para": [
+        "Using my own Python tool, \u2018ask\u2019, I bundled the relevant source files and sent them to OpenAI models (o3 and gpt-5.2) with a security audit prompt. I asked them to be ruthless."
+      ]
+    },
+    {
+      "para": [
+        "Between them, they found 35 issues before deduplication \u2014 including four Critical vulnerabilities."
+      ]
+    },
+    {
+      "para": [
+        "One was a newline injection vulnerability in the lock daemon\u2019s text-based IPC protocol. Another was a classic TOCTOU race in the plugin loader. A third allowed cross-protocol redirects in libcurl that could have written to local files. None were theoretical. All were real."
+      ]
+    },
+    {
+      "para": [
+        "They would have been embarrassing \u2014 and potentially dangerous \u2014 to ship."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What AI Found \u2014 and What It Missed"
+      }
+    },
+    {
+      "para": [
+        "The audits were impressive. The models systematically scanned code that a human reviewer might skim. They explained attack vectors clearly and suggested concrete fixes."
+      ]
+    },
+    {
+      "para": [
+        "But they weren\u2019t perfect. Both models independently missed a subtle file descriptor inheritance issue: without SOCK_CLOEXEC, a spawned GUI child process could accidentally keep the daemon\u2019s socket alive, preventing lock release. I found that in a manual review."
+      ]
+    },
+    {
+      "para": [
+        "The lesson was clear: AI is a powerful first-pass reviewer, not a final authority."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Testing Like a Systems Engineer"
+      }
+    },
+    {
+      "para": [
+        "To reduce regression risk, I built four separate test suites: unit tests for URL parsing and scheme extraction, standalone tests for the plugin loader, live WebDAV tests against both a remote server and a local wsgidav instance, and lock lifecycle tests that simulate crashes."
+      ]
+    },
+    {
+      "para": [
+        "The goal was containment: if something broke, I wanted to know exactly which layer was responsible."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "So\u2026 Did AI Replace the Developer?"
+      }
+    },
+    {
+      "para": [
+        "No. But it changed the nature of the work."
+      ]
+    },
+    {
+      "para": [
+        "Claude Code accelerated architecture and implementation. The OpenAI models provided an inexpensive, high-signal security review. But judgement \u2014 especially around threat models, Unix semantics, and deployment realities \u2014 still required a human."
+      ]
+    },
+    {
+      "para": [
+        "What surprised me most wasn\u2019t that AI could write C++. It was that it could meaningfully collaborate on design decisions inside a mature, layered, security-sensitive codebase."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Result"
+      }
+    },
+    {
+      "para": [
+        "Today, you can open a remote pwsafe database simply by typing a URL. No OS mount. No fragile sidecar lock files. Proper WebDAV locking held safely across crashes."
+      ]
+    },
+    {
+      "para": [
+        "Under the hood is a transport plugin system that can support future protocols, a hardened lock daemon, and code that has survived three independent audits."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Bigger Takeaway"
+      }
+    },
+    {
+      "para": [
+        "The most interesting part of this project wasn\u2019t WebDAV. It was the workflow:"
+      ]
+    },
+    {
+      "para": [
+        "AI as design partner \u2192 AI as code generator \u2192 AI as security auditor \u2192 Human as final integrator and sceptic."
+      ]
+    },
+    {
+      "para": [
+        "That combination feels powerful."
+      ]
+    },
+    {
+      "para": [
+        "We\u2019re entering a phase where experienced engineers can move faster \u2014 not because the machine replaces them, but because it expands the surface area of what they can safely attempt."
+      ]
+    },
+    {
+      "para": [
+        "This project would have been possible without AI. But it would have taken longer, and I\u2019m less certain it would have been as thoroughly audited."
+      ]
+    },
+    {
+      "para": [
+        "That feels like real leverage."
+      ]
+    }
+  ]
+}

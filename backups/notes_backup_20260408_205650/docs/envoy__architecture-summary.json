@@ -1,0 +1,194 @@
+{
+  "title": "Envoy Architecture Summary",
+  "version": 2,
+  "updated": "2026-02-22",
+  "description": "Concise summary of Envoy architectural decisions and principles",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy \u2013 Architecture Overview"
+      }
+    },
+    {
+      "para": [
+        "Envoy is an email-native, stateless-LLM agent with structured persistent memory. It uses IMAP as a conversational workspace and GData (GDBM-backed notes) as its durable cognitive store."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "High-Level Architecture"
+      }
+    },
+    {
+      "para": [
+        "Envoy is composed of four clearly separated layers:"
+      ]
+    },
+    {
+      "table": {
+        "columns": [
+          "Layer",
+          "Responsibility"
+        ],
+        "rows": [
+          [
+            "GPT (LLM)",
+            "Stateless reasoning; produces structured JSON responses"
+          ],
+          [
+            "Python Orchestrator",
+            "Control logic, context gathering, validation, side-effects"
+          ],
+          [
+            "IMAP Mailbox",
+            "Conversation workspace, task coordination, short/medium-term context"
+          ],
+          [
+            "GData Notes",
+            "Durable long-term memory and structured state"
+          ]
+        ]
+      }
+    },
+    {
+      "para": [
+        "GPT has no persistent memory. All durable knowledge lives in Notes. Context is reconstructed on each call."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Design Principles"
+      }
+    },
+    {
+      "para": [
+        "- Explicit state > implicit memory",
+        "- Small context > large history",
+        "- Inspectable systems > hidden magic",
+        "- Structured data > free text",
+        "- Deterministic behaviour > heuristics",
+        "- Email is not truth storage; Notes are the durable source of truth"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Memory & Context Strategy"
+      }
+    },
+    {
+      "para": [
+        "Layered retrieval is used to minimise token usage:"
+      ]
+    },
+    {
+      "para": [
+        "- Layer 0: Current email (always loaded)",
+        "- Layer 1: Thread summary (short orientation)",
+        "- Layer 2: Recent messages (optional)",
+        "- Layer 3: Historical messages (only if required)"
+      ]
+    },
+    {
+      "para": [
+        "Thread summaries and structured metadata are stored in Notes under /threads/*."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase-Aware Processing Model"
+      }
+    },
+    {
+      "para": [
+        "Processing is iterative with a 9-phase state machine: triage \u2192 gathering \u2192 summarising \u2192 working \u2192 coding \u2192 composing \u2192 complete (or waiting/escalate). The LLM sets the phase each iteration."
+      ]
+    },
+    {
+      "para": [
+        "Each LLM call returns structured JSON including status, memory reads/writes, actions, and reasoning."
+      ]
+    },
+    {
+      "para": [
+        "**Action dispatch is split by phase type:**",
+        "- Immediate actions (every non-terminal phase): write_notes, delete_notes, send_emails \u2014 executed by dispatch_immediate_actions() each iteration",
+        "- Terminal actions (complete phase only): move_emails, delete_emails, confirmation reply \u2014 executed by execute_actions()",
+        "",
+        "Self-email checkpoints (continuation emails) enable crash recovery, pause/resume, and visible progress."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email as Control Plane"
+      }
+    },
+    {
+      "para": [
+        "Email serves as both user interface and audit trail."
+      ]
+    },
+    {
+      "para": [
+        "Envoy sends completion or summary replies describing what it did and why. Users may override behaviour by replying."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Folder Layout (Proposed)"
+      }
+    },
+    {
+      "codeblock": {
+        "body": "Inbox/\nActive/\nTasks/\nAgents/\nArchive/\nDone/"
+      }
+    },
+    {
+      "para": [
+        "Folder meanings:",
+        "- Inbox \u2013 new mail",
+        "- Active \u2013 ongoing threads",
+        "- Tasks \u2013 machine-style actions",
+        "- Agents \u2013 inter-agent/internal traffic",
+        "- Archive \u2013 dormant but retained history",
+        "- Done \u2013 completed items safe to purge"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Lifecycle Rules"
+      }
+    },
+    {
+      "para": [
+        "- Active threads remain in Active/ until summarised or dormant.",
+        "- Dormant threads move to Archive/.",
+        "- Completed threads are summarised, archived, and optionally deleted.",
+        "- Task mail is deleted after successful processing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Safety & Operational Constraints"
+      }
+    },
+    {
+      "para": [
+        "The design supports iteration limits, cost tracking, idempotency, explicit recipients, escalation paths, and confirmation emails."
+      ]
+    },
+    {
+      "para": [
+        "Model tiering is used: cheaper models for triage/gathering, full models for coding/reasoning. The LLM hints the next model via the next_model field; defaults are set per state in envoy/states/* notes."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "title": "Notes Audit Task Index",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes Audit Task Index"
+      }
+    },
+    {
+      "para": [
+        "Task description: Perform a thorough audit of the entire notes system for consistency, cohesion, and maintenance, following the 5 main areas listed in the audit email from 2026-03-23."
+      ]
+    },
+    {
+      "list": {
+        "ordered": true,
+        "items": [
+          "Gather changelog notes and review their linkage and coverage.",
+          "Examine the main todo and tracking notes, verify currency and overlaps.",
+          "Check orphaned and unlinked namespaces/notes for usage and linkage.",
+          "Sample and verify link consistencies in key parent/child relationships.",
+          "Assess overall cohesion, staleness, fragmentation, and consistency."
+        ]
+      }
+    },
+    {
+      "para": [
+        "Status: Gathering notes for review."
+      ]
+    }
+  ]
+}

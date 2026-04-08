@@ -1,0 +1,82 @@
+{
+  "title": "Planned Indexes",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Planned Indexes & Storage Improvements"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Keep Raw Store As-Is"
+      }
+    },
+    {
+      "para": [
+        "`~/.email3.mail.gdbm`: UIDL \u2192 raw_bytes. Natural POP3 incremental sync key."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Add Message-ID Index"
+      }
+    },
+    {
+      "para": [
+        "`~/.email3.msgid.gdbm`: normalized_message_id \u2192 uidl. Normalized = lowercased, stripped whitespace, wrapped in `<\u2026>` consistently. Update on ingest: when storing `maildb[uidl] = raw`, parse headers, extract Message-ID, store `msgid_index[msg_id] = uidl`. Gives **O(1)** lookup by Message-ID without scanning."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Optional Reverse Index"
+      }
+    },
+    {
+      "para": [
+        "`~/.email3.uidl.gdbm`: uidl \u2192 message_id. Helps debugging \u2014 quick \"what is this UIDL?\" introspection."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Optional Header Cache"
+      }
+    },
+    {
+      "para": [
+        "`~/.email3.headers.gdbm`: uidl \u2192 {Message-ID, Date, Subject, From, To, \u2026}. Avoids repeatedly parsing raw bytes for common headers. Strictly a performance optimization."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Proposed Code Abstractions"
+      }
+    },
+    {
+      "para": [
+        "`MessageKey` \u2014 small helper: uidl (bytes|None) + message_id (str|None). Acknowledges reality: sometimes you have UIDL (POP3 world), sometimes Message-ID (email world)."
+      ]
+    },
+    {
+      "para": [
+        "`RawMailStore` \u2014 facade wrapping GDBM: uidl \u2192 raw_bytes."
+      ]
+    },
+    {
+      "para": [
+        "`MessageIdIndex` \u2014 facade wrapping GDBM: message_id \u2192 uidl."
+      ]
+    },
+    {
+      "para": [
+        "Higher-level code can then do: `uidl = msgid_index.lookup(msgid)` \u2192 `raw = raw_store.get(uidl)` without scanning."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,327 @@
+{
+  "title": "LinkedIn Article Draft \u2014 Extending pwsafe with Claude Code and Ask (Revised)",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Extending a 20-Year-Old Password Manager with AI \u2014 And Letting AI Audit It"
+      }
+    },
+    {
+      "para": [
+        "TL;DR: I added first-class WebDAV support to the open-source password manager pwsafe by introducing a transport plugin and lock daemon \u2014 without touching its core architecture. I built the feature collaboratively with Claude Code and then used my own OpenAI-powered CLI tool, \u2018ask\u2019, to perform structured security audits. The result: faster iteration, 35 issues found pre-ship (including 4 critical), and a clearer picture of how AI can safely augment legacy systems work."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Is pwsafe \u2014 And What Problem Was I Solving?"
+      }
+    },
+    {
+      "para": [
+        "pwsafe is a battle-tested, open-source C++ password manager originally designed by Bruce Schneier and now community-maintained. It has a long history, a layered architecture, and a strong emphasis on correctness and security."
+      ]
+    },
+    {
+      "para": [
+        "The goal was simple to describe but non-trivial to implement: open a remote password database over WebDAV simply by typing a URL \u2014 no fragile OS-level filesystem mounts required."
+      ]
+    },
+    {
+      "para": [
+        "For readers unfamiliar with it: WebDAV (Web Distributed Authoring and Versioning) is an extension of HTTP that allows remote file storage, retrieval, and locking. In theory, it makes remote files behave like local ones. In practice, integrating it cleanly into a mature C++ codebase is delicate."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The /z Problem"
+      }
+    },
+    {
+      "para": [
+        "Historically, if you wanted your database stored remotely, you mounted a WebDAV share at the OS level (for example, /z \u2192 https://webdav.example.com/)."
+      ]
+    },
+    {
+      "para": [
+        "If the mount wasn\u2019t active, pwsafe failed. Locking was unreliable. The setup wasn\u2019t portable. It felt like a workaround, not a feature."
+      ]
+    },
+    {
+      "para": [
+        "What I wanted instead: File \u2192 Open URL\u2026, type https://\u2026, done."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Architectural Trick \u2014 Without Breaking the Core"
+      }
+    },
+    {
+      "para": [
+        "The breakthrough came from a simple observation: the entire codebase ultimately opens files through just two functions \u2014 pws_os::FOpen and FClose."
+      ]
+    },
+    {
+      "para": [
+        "That meant I didn\u2019t need to refactor the world. I needed an interception point."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "The Design"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Detect when the \u2018filename\u2019 is actually a URL",
+        "\u2022 Route those operations through a transport abstraction",
+        "\u2022 Keep the core and UI layers completely unaware"
+      ]
+    },
+    {
+      "para": [
+        "The result was a small, versioned plugin ABI and a dynamically loaded .so transport plugin. Local files behave exactly as before. URLs are handled by the plugin."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Why a Plugin + Daemon?"
+      }
+    },
+    {
+      "para": [
+        "Alternatives considered:",
+        "\u2022 Directly embedding WebDAV logic into the core",
+        "\u2022 Treating remote files as a special case scattered through the codebase",
+        "\u2022 Relying entirely on OS mounts"
+      ]
+    },
+    {
+      "para": [
+        "Those approaches would have:",
+        "\u2022 Increased coupling",
+        "\u2022 Made future protocol support harder",
+        "\u2022 Risked destabilising mature code"
+      ]
+    },
+    {
+      "para": [
+        "The plugin abstraction isolates transport concerns. Tomorrow it could support S3 or another protocol without touching core logic. The lock daemon isolates lifecycle and signal-safety complexity away from UI code. Containment was the guiding principle."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Hardest Problem: Locking"
+      }
+    },
+    {
+      "para": [
+        "WebDAV supports server-side locking \u2014 but unlocking may need to happen during shutdown, signal handling, or even a crash. libcurl is not async-signal-safe. That\u2019s a problem."
+      ]
+    },
+    {
+      "para": [
+        "The solution:",
+        "\u2022 Fork a dedicated child process when acquiring the first lock",
+        "\u2022 Let the child own the lock token",
+        "\u2022 Communicate over a Unix domain socket",
+        "\u2022 Release locks automatically if the parent crashes (socket EOF)"
+      ]
+    },
+    {
+      "para": [
+        "It\u2019s subtle, and exactly the kind of code where small mistakes become security issues."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Building It with Claude Code"
+      }
+    },
+    {
+      "para": [
+        "Every line of new C++ was written collaboratively with Claude Code."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "What That Actually Looked Like"
+      }
+    },
+    {
+      "para": [
+        "Example prompt to Claude Code:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "We need a Unix domain socket protocol between parent and lock daemon.\nConstraints:\n- Parent must only perform async-signal-safe operations.\n- Child owns WebDAV lock token.\n- On parent crash, locks must release automatically.\nPropose a minimal protocol and explain failure modes."
+      }
+    },
+    {
+      "para": [
+        "The model proposed:",
+        "\u2022 A line-oriented command protocol",
+        "\u2022 Explicit ACK/NACK responses",
+        "\u2022 EOF-based crash detection",
+        "\u2022 A state diagram for lock ownership"
+      ]
+    },
+    {
+      "para": [
+        "Not all suggestions were correct \u2014 especially around fork semantics \u2014 but the iteration speed was extraordinary. It felt like architectural pair programming."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Enter \u2018ask\u2019: Structured One-Shot Audits"
+      }
+    },
+    {
+      "para": [
+        "Earlier in the project, and again after implementation, I used a personal tool called ask \u2014 a Python CLI that wraps the OpenAI API with structured prompts tailored to tasks like code review, refactoring, and explanation."
+      ]
+    },
+    {
+      "para": [
+        "Unlike Claude Code (interactive and conversational), ask is designed for targeted, one-shot analysis. It bundles selected files and applies a strict audit prompt."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Example Audit Prompt"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "You are a security auditor.\nAnalyse the attached C++ source files for:\n- Memory safety issues\n- TOCTOU races\n- IPC injection risks\n- Protocol parsing flaws\nProvide severity ratings and concrete fixes."
+      }
+    },
+    {
+      "para": [
+        "Using this approach with OpenAI models (o3 and gpt-5.2), the audits surfaced 35 issues before deduplication \u2014 including four critical vulnerabilities."
+      ]
+    },
+    {
+      "para": [
+        "Examples included:",
+        "\u2022 Newline injection in the daemon\u2019s IPC protocol",
+        "\u2022 A TOCTOU race in the plugin loader",
+        "\u2022 Cross-protocol redirects in libcurl that could write to local files"
+      ]
+    },
+    {
+      "para": [
+        "These were not hypothetical. They were real and fixable before release."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What AI Found \u2014 and What It Missed"
+      }
+    },
+    {
+      "para": [
+        "The models were systematic and fast. They flagged edge cases a human might skim."
+      ]
+    },
+    {
+      "para": [
+        "But they missed a subtle file descriptor inheritance issue: without SOCK_CLOEXEC, a spawned GUI child could accidentally keep the daemon socket alive, preventing lock release. That required manual review."
+      ]
+    },
+    {
+      "para": [
+        "AI is a powerful first-pass reviewer. It is not the final authority."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Lessons Learned"
+      }
+    },
+    {
+      "para": [
+        "For developers considering AI-assisted work on legacy systems:"
+      ]
+    },
+    {
+      "para": [
+        "1. Constrain the surface area first. Architectural isolation (plugins, daemons) makes AI collaboration safer."
+      ]
+    },
+    {
+      "para": [
+        "2. Treat AI output as a draft, not a decision. Especially around concurrency and Unix semantics."
+      ]
+    },
+    {
+      "para": [
+        "3. Use structured prompts for audits. Specific threat models produce dramatically better results than vague requests."
+      ]
+    },
+    {
+      "para": [
+        "4. Run multiple models. Different systems catch different classes of issues."
+      ]
+    },
+    {
+      "para": [
+        "5. Keep human threat modelling in the loop. AI is excellent at scanning; humans are better at adversarial imagination."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Result"
+      }
+    },
+    {
+      "para": [
+        "Today, you can open a remote pwsafe database by typing a URL. No OS mount. Proper WebDAV locking. Crash-safe behaviour."
+      ]
+    },
+    {
+      "para": [
+        "Under the hood: a transport plugin system, a hardened lock daemon, and code that has survived three independent audits."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Bigger Takeaway"
+      }
+    },
+    {
+      "para": [
+        "The most interesting part wasn\u2019t WebDAV. It was the workflow:",
+        "AI as design partner \u2192 AI as code generator \u2192 AI as security auditor \u2192 Human as integrator and sceptic."
+      ]
+    },
+    {
+      "para": [
+        "For experienced engineers, this combination expands what you can safely attempt. The machine doesn\u2019t replace judgement \u2014 it amplifies it."
+      ]
+    },
+    {
+      "para": [
+        "If you\u2019re working on mature, security-sensitive systems, the question isn\u2019t whether to use AI. It\u2019s how to design your architecture so that using it makes the system safer, not riskier."
+      ]
+    }
+  ]
+}

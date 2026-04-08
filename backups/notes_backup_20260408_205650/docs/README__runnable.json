@@ -1,0 +1,33 @@
+{
+  "title": "Runnable Document Conventions",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Runnable Document Conventions"
+      }
+    },
+    {
+      "para": [
+        "This is a placeholder. Runnable documents will allow codeblocks to be executed, similar in concept to Jupyter notebooks but designed primarily for LLM consumption rather than human interaction."
+      ]
+    },
+    {
+      "para": [
+        "Planned extensions to ",
+        {
+          "code": "codeblock"
+        },
+        " include additional keys such as ",
+        {
+          "code": "name"
+        },
+        " (to reference blocks), ",
+        {
+          "code": "exec"
+        },
+        " (to mark a block as executable), and output capture. These will be defined here when the feature is designed."
+      ]
+    }
+  ]
+}

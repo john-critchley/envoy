@@ -1,0 +1,70 @@
+{
+  "title": "notes-put utility",
+  "version": 1,
+  "created": "2026-03-07",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "notes-put"
+      }
+    },
+    {
+      "para": [
+        "Command-line utility to write a note from stdin. Replaces the ad-hoc inline Python requests.put pattern."
+      ]
+    },
+    {
+      "para": [
+        "Location: ",
+        {
+          "code": "~/bin/notes-put"
+        },
+        " (executable, on PATH)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Usage"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "# From a JSON file\nnotes-put my/key < doc.json\n\n# Inline\necho '{\"title\":\"x\",\"content\":[]}' | notes-put my/key\n\n# Heredoc with Python dict syntax (ast.literal_eval)\nnotes-put my/key <<'EOF'\n{\n    'title': 'My Note',\n    'content': [{'para': ['hello']}]\n}\nEOF"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Features"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          "Accepts JSON or Python dict literal (ast.literal_eval \u2014 safe, supports single quotes and trailing commas)",
+          "Reads from stdin \u2014 works with pipes and heredocs",
+          "NOTES_URL env var respected (default: http://127.0.0.1:8021)",
+          "Exit code 0 on success, 1 on error"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "When to use"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          "notes-put: when constructing the doc in a script and piping to stdin",
+          "notes load -d: when you have a JSON file on disk (the standard 'Write tool + load' workflow)",
+          "notes write: for very short inline content passed as a shell argument"
+        ]
+      }
+    }
+  ]
+}

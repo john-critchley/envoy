@@ -1,0 +1,153 @@
+{
+  "title": "TODO \u2014 Agentic Engineer Job Target",
+  "version": 1,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "TODO \u2014 Agentic Engineer Job Target"
+      }
+    },
+    {
+      "para": [
+        "Parent: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer",
+            "text": "Full Stack Agentic Engineer"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Research"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Deep dive: Envoy vs LangChain/LangGraph \u2014 map architectural equivalences, identify gaps, assess what a LangGraph port would look like. See: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/envoy-vs-langchain",
+            "text": "envoy-vs-langchain"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Survey 10\u201315 current agentic engineer job postings \u2014 extract required skills, common titles, salary bands, company types"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Assess CrewAI and AutoGen \u2014 understand their model, do a toy project in each"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Skills to Acquire"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c LangGraph \u2014 primary target. Build something real; ideally a simplified Envoy-equivalent to understand the mapping. Brings LangChain along for free."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c CrewAI \u2014 multi-agent pattern (Researcher / Writer / Executor). Second priority."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c AutoGen \u2014 Microsoft multi-agent conversational model. Third priority."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c LangSmith \u2014 observability for agent runs. Install alongside LangGraph work."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Vector stores (Chroma or pgvector) \u2014 understand RAG vs key-value memory trade-offs; be able to speak to this in interviews. Don't need to be expert."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Framing & Portfolio"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Reframe Envoy in standard agentic vocabulary \u2014 write a 2-minute verbal pitch: what it perceives, plans, executes, and remembers. Map phase FSM \u2192 LangGraph state graph language."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Formalise MCP talking point \u2014 deployed and working; be able to explain what it does and why it matters."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Decide whether to write a public-facing summary of Envoy (blog post / GitHub README) for portfolio evidence."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Capability note \u2014 written (see ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/capability-profile",
+            "text": "capability-profile"
+          }
+        },
+        ")"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CV & Applications"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Update CV to reflect agentic engineering work explicitly"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Draft covering letter template for agentic engineer roles"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Begin targeted applications once skills gaps are addressed"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Deferred / Parking"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Betamax risk assessment \u2014 revisit once LangGraph spike is done and the mapping is clear. See ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/timing-risk",
+            "text": "timing-risk"
+          }
+        }
+      ]
+    }
+  ]
+}

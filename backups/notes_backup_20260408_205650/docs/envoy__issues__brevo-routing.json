@@ -1,0 +1,100 @@
+{
+  "title": "Monitor: Brevo routing for john@critchley.biz",
+  "version": 1,
+  "created": "2026-03-28",
+  "updated": "2026-03-28",
+  "status": "monitoring",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Monitor: Brevo routing for john@critchley.biz"
+      }
+    },
+    {
+      "para": [
+        "Changed 2026-03-28: ",
+        {
+          "code": "john@critchley.biz"
+        },
+        " and ",
+        {
+          "code": "john.critchley@bluewin.ch"
+        },
+        " removed from ",
+        {
+          "code": "mail_routing.json"
+        },
+        " local_smtp table. Both now route via Brevo."
+      ]
+    },
+    {
+      "para": [
+        "Reason: pomelo's IP (164.39.223.27) has no PTR record. ZoneEdit's MX rejects it with 450 4.7.1. SOCKS5-via-noodle approach was attempted but AWS blocks outbound port 25 from EC2."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What to check"
+      }
+    },
+    {
+      "para": [
+        "Each time you see this note, verify recent delivery worked:"
+      ]
+    },
+    {
+      "para": [
+        "1. Check envoy.log for recent outbound emails to john \u2014 confirm they show ",
+        {
+          "code": "Sending email via Brevo"
+        },
+        " (not local SMTP).",
+        "2. Confirm the email actually arrived at john's Bluewin account.",
+        "3. Try from both home network (Virgin Media) and away \u2014 both should now work since Brevo is used regardless of local IP."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Related infrastructure"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "smtp_socks_proxy.py"
+        },
+        " still runs on localhost:10025 as a Postfix transport for critchley.biz. It is a fallback but its SOCKS5 path is blocked by AWS port 25 restrictions. Direct path may work when on Virgin Media. Not the primary delivery mechanism."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Noodle schedule (important)"
+      }
+    },
+    {
+      "para": [
+        "Noodle (AWS EC2, Singapore) runs 05:58\u201322:59 daily via cron on pomelo.",
+        "When noodle is down:",
+        "\u2022 s5pin tunnels (ports 8021, 8023, 1080) are dead",
+        "\u2022 Notes system unavailable \u2014 envoy will fail to load notes if it tries to run",
+        "\u2022 SOCKS5 proxy unavailable \u2014 smtp_socks_proxy falls back to direct-only",
+        "Mitigating factor: popit3 (which delivers mail to Dovecot) also only runs 06:00\u201322:00. So envoy is unlikely to be triggered overnight. Noodle starts at 05:58, popit3 starts at 06:00 \u2014 timing is tight but intentional."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Update log"
+      }
+    },
+    {
+      "para": [
+        "2026-03-28: Change made, Brevo test delivery confirmed sent. Not yet confirmed received at Bluewin \u2014 still on same network session."
+      ]
+    }
+  ]
+}

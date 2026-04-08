@@ -1,0 +1,721 @@
+{
+  "title": "Envoy Code Overview",
+  "version": 3,
+  "updated": "2026-02-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Code Overview"
+      }
+    },
+    {
+      "para": [
+        "Developer reference for the Envoy codebase at ",
+        {
+          "code": "~/py/envoy/"
+        },
+        ". For architecture rationale see ",
+        {
+          "link": {
+            "href": "envoy/design-spec",
+            "text": "Design Specification"
+          }
+        },
+        "; for IMAP detail see ",
+        {
+          "link": {
+            "href": "envoy/imap-client",
+            "text": "IMAP Client"
+          }
+        },
+        "; for orchestrator internals see ",
+        {
+          "link": {
+            "href": "envoy/orchestrator",
+            "text": "Orchestrator Implementation"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "File Map"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "orchestrator.py"
+        },
+        " \u2014 main processing loop, LLM calls, action execution, continuation emails",
+        "\u2022 ",
+        {
+          "code": "imap_client.py"
+        },
+        " \u2014 thin imaplib wrapper with .netrc auth (context manager)",
+        "\u2022 ",
+        {
+          "code": "envoy_schema.py"
+        },
+        " \u2014 Pydantic models for structured LLM output (strict mode)",
+        "\u2022 ",
+        {
+          "code": "new_envoy_response_schema.json"
+        },
+        " \u2014 inlined JSON Schema for OpenAI API (no $refs)",
+        "\u2022 ",
+        {
+          "code": "test_orchestrator.py"
+        },
+        " \u2014 test harness: inject emails, resume continuations, run orchestrator",
+        "\u2022 ",
+        {
+          "code": "webdav_deliver.py"
+        },
+        " \u2014 alternative email delivery via WebDAV maildir",
+        "\u2022 ",
+        {
+          "code": "inline_schema_refs.py"
+        },
+        " \u2014 utility: inline all $ref in a JSON Schema",
+        "\u2022 ",
+        {
+          "code": "diag_list_emails.py"
+        },
+        " \u2014 diagnostic: list folders/emails with read status",
+        "\u2022 ",
+        {
+          "code": "send_test_email.py"
+        },
+        " \u2014 utility: inject test emails via sendmail",
+        "\u2022 ",
+        {
+          "code": "_orchestrator.py"
+        },
+        " \u2014 legacy single-pass version (kept for reference)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase-Aware State Machine"
+      }
+    },
+    {
+      "para": [
+        "The orchestrator implements a finite state machine with 9 phases. The LLM sets ",
+        {
+          "code": "status"
+        },
+        " each iteration to signal what phase it is in."
+      ]
+    },
+    {
+      "para": [
+        "**Non-terminal phases** (loop continues, immediate actions dispatched):",
+        "\u2022 ",
+        {
+          "code": "triage"
+        },
+        " \u2014 initial assessment; decide what to do",
+        "\u2022 ",
+        {
+          "code": "gathering"
+        },
+        " \u2014 fetch notes, emails, search results",
+        "\u2022 ",
+        {
+          "code": "summarising"
+        },
+        " \u2014 condense gathered material into notes",
+        "\u2022 ",
+        {
+          "code": "working"
+        },
+        " \u2014 general reasoning/analysis",
+        "\u2022 ",
+        {
+          "code": "coding"
+        },
+        " \u2014 write or review code (uses full model tier by default)",
+        "\u2022 ",
+        {
+          "code": "composing"
+        },
+        " \u2014 draft emails or documents",
+        "\u2022 ",
+        {
+          "code": "waiting"
+        },
+        " \u2014 send an intermediate email, then send continuation and stop",
+        "",
+        "**Terminal phases** (loop exits, terminal actions also dispatched):",
+        "\u2022 ",
+        {
+          "code": "complete"
+        },
+        " \u2014 task done; execute move/delete/confirmation",
+        "\u2022 ",
+        {
+          "code": "escalate"
+        },
+        " \u2014 cannot proceed; log and stop"
+      ]
+    },
+    {
+      "para": [
+        "Each iteration, the orchestrator auto-loads the note ",
+        {
+          "code": "envoy/states/{current_phase}"
+        },
+        " to inject per-state instructions for the LLM."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "LLM Response Contract"
+      }
+    },
+    {
+      "para": [
+        "All fields are required (OpenAI strict mode). The LLM returns empty arrays/strings for unused fields. Defined in ",
+        {
+          "code": "envoy_schema.py"
+        },
+        " and serialised as ",
+        {
+          "code": "new_envoy_response_schema.json"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "**Gathering fields** (fetch additional context):",
+        "\u2022 ",
+        {
+          "code": "add_notes"
+        },
+        " \u2014 list of note keys to fetch",
+        "\u2022 ",
+        {
+          "code": "add_emails"
+        },
+        " \u2014 list of {message_id, folder} to fetch (folder is a hint)",
+        "\u2022 ",
+        {
+          "code": "search_emails"
+        },
+        " \u2014 list of searches, one per folder (returns headers only)",
+        "\u2022 ",
+        {
+          "code": "list_folders"
+        },
+        " \u2014 boolean; refreshes available IMAP folder list",
+        "\u2022 ",
+        {
+          "code": "drop"
+        },
+        " \u2014 keys or Message-IDs to remove from gathered context"
+      ]
+    },
+    {
+      "para": [
+        "**Immediate action fields** (executed on every non-terminal phase):",
+        "\u2022 ",
+        {
+          "code": "write_notes"
+        },
+        " \u2014 list of {key, value} \u2014 create/update notes",
+        "\u2022 ",
+        {
+          "code": "delete_notes"
+        },
+        " \u2014 list of note keys to delete",
+        "\u2022 ",
+        {
+          "code": "send_emails"
+        },
+        " \u2014 list of {to, subject, body, in_reply_to}"
+      ]
+    },
+    {
+      "para": [
+        "**Terminal action fields** (executed only on status='complete'):",
+        "\u2022 ",
+        {
+          "code": "move_emails"
+        },
+        " \u2014 list of {message_id, folder}",
+        "\u2022 ",
+        {
+          "code": "delete_emails"
+        },
+        " \u2014 list of Message-IDs"
+      ]
+    },
+    {
+      "para": [
+        "**Control fields**:",
+        "\u2022 ",
+        {
+          "code": "status"
+        },
+        " \u2014 phase (see Phase-Aware State Machine above)",
+        "\u2022 ",
+        {
+          "code": "bundle_key"
+        },
+        " \u2014 note key for this task's context bundle (auto-loaded each iteration)",
+        "\u2022 ",
+        {
+          "code": "working_note"
+        },
+        " \u2014 orientation context carried forward between iterations",
+        "\u2022 ",
+        {
+          "code": "reasoning"
+        },
+        " \u2014 explanation included in confirmation email and log",
+        "\u2022 ",
+        {
+          "code": "next_model"
+        },
+        " \u2014 intended tier 'nano'/'mini'/'full' for next iteration"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Processing Flow"
+      }
+    },
+    {
+      "para": [
+        "Each invocation processes all UNSEEN emails in the target folder (default INBOX). For each email, an iteration loop runs up to ",
+        {
+          "code": "max_continuous_iterations"
+        },
+        " times (default 8, hard total limit 24 across continuations)."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "main()\n  load start notes + CONTENTS\n  open single IMAP connection\n  list folders, ensure Sent exists\n  expunge deleted messages\n\n  for each UNSEEN email:\n    if continuation: restore working_note, bundle_key, gathered_notes/emails, failed_fetches\n\n    loop (up to max_continuous_iterations):\n      auto-load envoy/states/{current_phase} note\n      if bundle_key set: auto-load bundle notes\n      call LLM \u2192 EnvoyResponse\n\n      dispatch_immediate_actions():\n        write_notes, delete_notes \u2192 apply immediately\n        send_emails \u2192 send immediately, track sent_to_addresses\n\n      if non-terminal phase (triage/gathering/summarising/working/coding/composing):\n        fetch notes, emails, searches \u2192 gather_results\n        update working_note, search_results\n        if at iteration limit: send continuation email, break\n\n      if 'waiting':\n        send continuation email + stop (LLM already sent interim email above)\n        break\n\n      if 'complete':\n        execute move_emails, delete_emails\n        send confirmation reply if LLM didn't reply directly (checked via sent_to_addresses)\n        break\n\n      if 'escalate':\n        log and break\n\n    move email (and continuation if any) to Done"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Action Dispatch Architecture"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "dispatch_immediate_actions(client, response, gather_results, sent_to_addresses)"
+        },
+        " runs on every iteration for every non-terminal phase. It tracks which addresses emails were sent to via the ",
+        {
+          "code": "sent_to_addresses"
+        },
+        " set. This set is passed to ",
+        {
+          "code": "execute_actions()"
+        },
+        " as ",
+        {
+          "code": "prior_sent_to"
+        },
+        " so the final confirmation reply is skipped if the LLM already replied directly."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Context Bundles"
+      }
+    },
+    {
+      "para": [
+        "When the LLM sets ",
+        {
+          "code": "bundle_key"
+        },
+        " to a note key, the orchestrator reads that note and auto-loads any note keys listed inside it. This lets the LLM create a 'bundle document' that acts as an index of all relevant context for a task, then simply point to it \u2014 avoiding repeated ",
+        {
+          "code": "add_notes"
+        },
+        " requests across iterations."
+      ]
+    },
+    {
+      "para": [
+        "The LLM typically creates a bundle note during an early phase and sets ",
+        {
+          "code": "bundle_key"
+        },
+        " to it. The orchestrator then loads it automatically each iteration for the rest of the task. Bundle key is checkpointed in continuation emails."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Gather Results Feedback"
+      }
+    },
+    {
+      "para": [
+        "After each gathering step the orchestrator builds a ",
+        {
+          "code": "gather_results"
+        },
+        " list and passes it to the next LLM call as ",
+        {
+          "code": "=== RESULTS FROM PREVIOUS ITERATION ==="
+        },
+        ". This is the mechanism that lets the LLM know what actually happened \u2014 e.g. whether a note was found, how many search results came back, or that a fetch failed."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "fetch_note('envoy/start'): OK\nfetch_note('missing-key'): NOT FOUND\nsearch_emails(folder='Done', subject='count'): found 5 email(s)\nfetch_email('<mid@host>'): OK (folder: Done)\nlist_folders(): john, DAV, Sent, Done, INBOX"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email Search (Two-Stage Pattern)"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/email-access",
+            "text": "Email Access Guide"
+          }
+        },
+        " for the full reference. In brief:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "search_emails"
+        },
+        " is a list \u2014 multiple folders can be searched per iteration",
+        "\u2022 Each search returns ",
+        {
+          "strong": "headers only"
+        },
+        " (date, subject, from, to, cc, message_id, in_reply_to, read, starred) \u2014 no body",
+        "\u2022 Results appear in the next LLM call as ",
+        {
+          "code": "=== EMAIL SEARCH RESULTS ==="
+        },
+        " with a clear 'headers only' label",
+        "\u2022 The LLM uses ",
+        {
+          "code": "add_emails"
+        },
+        " in a subsequent iteration to fetch bodies for specific messages",
+        "\u2022 ",
+        {
+          "code": "search_flags"
+        },
+        " filters by IMAP flags; space-separated for AND logic: e.g. ",
+        {
+          "code": "\"UNSEEN FLAGGED\""
+        },
+        "\u2022 Results are capped at 20 per search; reset each iteration (not accumulated)"
+      ]
+    },
+    {
+      "para": [
+        "Implemented in ",
+        {
+          "code": "search_emails_imap()"
+        },
+        " using ",
+        {
+          "code": "BODY.PEEK[HEADER.FIELDS (...)]"
+        },
+        " \u2014 does not set the \\Seen flag."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Continuation Email Mechanism"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/continuation-emails",
+            "text": "Continuation Emails"
+          }
+        },
+        " for full detail. Key points:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Triggered when the per-run iteration limit is hit (or status='waiting')",
+        "\u2022 Sent to ",
+        {
+          "code": "envoy@critchley.biz"
+        },
+        " as a self-addressed email, plus stored in Sent IMAP folder",
+        "\u2022 Contains a human-readable body and a ",
+        {
+          "code": "continuation.json"
+        },
+        " attachment",
+        "\u2022 The JSON stores: original Message-ID, working_note, bundle_key, current_phase, note keys, email refs, failed_fetches",
+        "\u2022 On resumption, notes and emails are re-fetched fresh from their sources",
+        "\u2022 Continuation email itself is moved to Done after processing"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email Dispatch"
+      }
+    },
+    {
+      "para": [
+        "Outbound email routing is controlled by the ",
+        {
+          "code": "EMAIL_DISPATCH"
+        },
+        " table in orchestrator.py:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "EMAIL_DISPATCH = {\n    'john.critchley@bluewin.ch': (deliver_via_mail, 'john@critchley.biz'),\n    'jsr_critchley@hotmail.com': (_webdav_delivery.deliver, ...),\n}\n# Default: sendmail to the address as-is"
+      }
+    },
+    {
+      "para": [
+        "Hotmail addresses use WebDAV delivery (direct SMTP is blocked). Bluewin addresses are rewritten to the local ",
+        {
+          "code": "john@critchley.biz"
+        },
+        " alias and delivered via sendmail. All sent emails are copied to the Sent IMAP folder via ",
+        {
+          "code": "client.append()"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Failed Fetch Tracking"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "failed_fetches"
+        },
+        " is a dict of ",
+        {
+          "code": "id \u2192 attempt_count"
+        },
+        ". After 2 failed attempts, the ID is listed as UNAVAILABLE in the LLM context and never requested again. This prevents infinite retry loops for genuinely missing documents. The dict is checkpointed in the continuation email and restored on resumption."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Schema Generation"
+      }
+    },
+    {
+      "para": [
+        "The JSON schema used by the OpenAI API must have all ",
+        {
+          "code": "$ref"
+        },
+        " values inlined (OpenAI strict mode does not support references). Workflow:"
+      ]
+    },
+    {
+      "para": [
+        "1. Edit ",
+        {
+          "code": "envoy_schema.py"
+        },
+        " (Pydantic source of truth)",
+        "2. Run ",
+        {
+          "code": "generate_schema.py"
+        },
+        " \u2192 ",
+        {
+          "code": "envoy_response_schema.yaml"
+        },
+        "3. Run ",
+        {
+          "code": "inline_schema_refs.py"
+        },
+        " \u2192 ",
+        {
+          "code": "new_envoy_response_schema.json"
+        },
+        "4. The orchestrator reads the inlined JSON at startup"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Constants"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "IMAP_HOST = 'imap'"
+        },
+        " \u2014 credentials via ~/.netrc",
+        "\u2022 ",
+        {
+          "code": "MODEL_TIERS = {'nano': 'gpt-4.1-nano', 'mini': 'gpt-4.1-mini', 'full': 'gpt-5.2-chat-latest'}"
+        },
+        "\u2022 ",
+        {
+          "code": "START_NOTE = 'envoy/start'"
+        },
+        " \u2014 default start note",
+        "\u2022 ",
+        {
+          "code": "MAX_TOTAL_ITERATIONS = 24"
+        },
+        " \u2014 hard limit across all continuations",
+        "\u2022 ",
+        {
+          "code": "DEFAULT_FOLDER_ORDER"
+        },
+        " \u2014 search order for email fetching by ID: INBOX, Done, Sent, then rest",
+        "\u2022 ",
+        {
+          "code": "EMAIL_BODY_WARN_CHARS = 4000"
+        },
+        " \u2014 log WARNING before sending email body longer than this"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Note-Write Pipeline"
+      }
+    },
+    {
+      "para": [
+        "All LLM-requested note writes pass through ",
+        {
+          "code": "_parse_note_value(key, value)"
+        },
+        " before reaching ",
+        {
+          "code": "notes_client.write_doc()"
+        },
+        ":"
+      ]
+    },
+    {
+      "para": [
+        "1. Try ",
+        {
+          "code": "json.loads(value)"
+        },
+        " \u2014 succeeds for well-formed JSONHTL strings."
+      ]
+    },
+    {
+      "para": [
+        "2. On failure, apply regex repair: replace ",
+        {
+          "code": "\\\\\""
+        },
+        " (double-backslash + bare quote) with ",
+        {
+          "code": "\\\""
+        },
+        " (single-backslash + quote). This fixes a common LLM encoding error in codeblock bodies. Logs a WARNING if repair was needed."
+      ]
+    },
+    {
+      "para": [
+        "3. If still invalid, raise ",
+        {
+          "code": "ValueError"
+        },
+        " \u2014 the write fails loudly rather than silently downgrading to an old-style text note."
+      ]
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/issues/note-encoding",
+            "text": "note-encoding issue"
+          }
+        },
+        " for background on the encoding bug."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Approach Tracking"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "attempted_searches: list[str]"
+        },
+        " records a human-readable description of every ",
+        {
+          "code": "search_emails_imap()"
+        },
+        " call made in the current run. Initialised to ",
+        {
+          "code": "[]"
+        },
+        " on fresh emails; restored from ",
+        {
+          "code": "continuation.json"
+        },
+        " on resume. Passed to ",
+        {
+          "code": "call_llm()"
+        },
+        " and surfaces as a ",
+        {
+          "code": "=== SEARCHES TRIED THIS RUN ==="
+        },
+        " block, instructing the LLM not to repeat them."
+      ]
+    }
+  ]
+}

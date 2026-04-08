@@ -1,0 +1,88 @@
+{
+  "title": "Attachment Email Test C: Save attachment content to a note",
+  "version": 2,
+  "created": "2026-03-16",
+  "updated": "2026-03-17",
+  "status": "baseline-confirmed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test C: Save attachment content to a note"
+      }
+    },
+    {
+      "para": [
+        "**Status:** BASELINE CONFIRMED 2026-03-17 (pre-refactor: attachments not visible)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "[PASS] Note envoy/test/tangerine-tasks absent or lacks task content \u2014 baseline confirmed\nNote content preview: '{\"title\": \"Project Tangerine Task List\", \"version\": 1, \"content\": [{\"para\": [\"[Content from the attached task list as text]\"]}]}'"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Actual Behaviour"
+      }
+    },
+    {
+      "para": [
+        "Envoy created the note `envoy/test/tangerine-tasks` but with a placeholder value: `[Content from the attached task list as text]`. It understood the instruction (write a note at the right key) but hallucinated a placeholder instead of the actual task content. None of the 4 tasks (SSL certificate, Python 3.12, v1 branch, invoice TG-2026-003) were written."
+      ]
+    },
+    {
+      "para": [
+        "This is a revealing failure mode: envoy guessed the structure but fabricated the content. Post-refactor, this should be rerun to confirm real content is written."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Attachment"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "Project Tangerine \u2014 outstanding tasks\n\n1. Renew SSL certificate for tangerine.critchley.biz (due 2026-04-01)\n2. Update the deployment script to use Python 3.12\n3. Archive the old v1 branch in the tangerine repo\n4. Send invoice #TG-2026-003 to the client"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Pass Criteria"
+      }
+    },
+    {
+      "para": [
+        "**Pre-refactor pass:** Note does not contain 'SSL certificate', 'TG-2026-003', 'tangerine' (actual content). \u2713 (note exists but has placeholder only)"
+      ]
+    },
+    {
+      "para": [
+        "**Post-refactor pass:** Note exists and contains all 4 tasks with correct text."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Verification"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "notes read envoy/test/tangerine-tasks"
+      }
+    }
+  ]
+}

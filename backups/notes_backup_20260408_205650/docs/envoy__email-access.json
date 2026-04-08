@@ -1,0 +1,182 @@
+{
+  "title": "Envoy Email Access Guide",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Email Access Guide"
+      }
+    },
+    {
+      "para": [
+        "This document describes how Envoy reads and acts on emails via IMAP."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Two-Stage Access: Search then Fetch"
+      }
+    },
+    {
+      "para": [
+        "Email access is split into two distinct operations:",
+        "\u2022 **Search** (`search_emails`) \u2014 returns headers only. Fast, low-context-cost. Use to survey a folder.",
+        "\u2022 **Fetch** (`add_emails`) \u2014 returns full body. Use once you know which specific emails you need."
+      ]
+    },
+    {
+      "para": [
+        "Typical workflow:",
+        "1. Search one or more folders \u2192 receive headers (Date, Subject, From, To, CC, Message-ID, threading headers, read/starred status)",
+        "2. Identify relevant emails from headers",
+        "3. Fetch full bodies via `add_emails` for only those emails",
+        "4. Process, summarise, and act"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "search_emails"
+      }
+    },
+    {
+      "para": [
+        "A list of search requests, one object per folder. Each object has these fields:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 `folder` \u2014 IMAP folder to search (e.g. `INBOX`, `Done`, `Archive`). Defaults to INBOX if empty.",
+        "\u2022 `sender` \u2014 Filter by From address substring. Empty string = no filter.",
+        "\u2022 `subject_contains` \u2014 Filter by Subject substring. Empty string = no filter.",
+        "\u2022 `since` \u2014 ISO date string, e.g. `2026-02-01`. Emails on or after this date.",
+        "\u2022 `before` \u2014 ISO date string. Emails before this date.",
+        "\u2022 `search_flags` \u2014 Space-separated IMAP flags. All specified flags must match."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "search_flags values"
+      }
+    },
+    {
+      "para": [
+        "\u2022 `SEEN` \u2014 Read/processed emails only",
+        "\u2022 `UNSEEN` \u2014 Unread emails only",
+        "\u2022 `FLAGGED` \u2014 Starred/flagged emails only",
+        "\u2022 `UNFLAGGED` \u2014 Not starred",
+        "\u2022 `ANSWERED` \u2014 Emails that have been replied to",
+        "\u2022 `UNSEEN FLAGGED` \u2014 Unread AND starred (all listed flags must match)",
+        "\u2022 `` (empty string) \u2014 No flag filter, match all emails"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Search result fields"
+      }
+    },
+    {
+      "para": [
+        "Each result contains: `message_id`, `in_reply_to`, `references`, `date`, `subject`, `from`, `to`, `cc`, `read` (bool), `starred` (bool), `folder`.",
+        "No body content is included. Results appear in the `=== EMAIL SEARCH RESULTS ===` context section."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Multiple searches per iteration"
+      }
+    },
+    {
+      "para": [
+        "`search_emails` is a list \u2014 you can search multiple folders in one iteration:",
+        "```",
+        "search_emails: [",
+        "  {\"folder\": \"INBOX\", \"search_flags\": \"UNSEEN\", ...},",
+        "  {\"folder\": \"Done\", \"since\": \"2026-02-01\", ...}",
+        "]",
+        "```"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "add_emails (fetch full body)"
+      }
+    },
+    {
+      "para": [
+        "Fetches complete emails (headers + body) by Message-ID. Use after searching to retrieve only the emails you actually need.",
+        "Each entry: `{\"message_id\": \"<id>\", \"folder\": \"Done\"}`. The `folder` is a hint for faster lookup \u2014 leave empty to search all folders."
+      ]
+    },
+    {
+      "para": [
+        "Fetched emails appear as `--- Gathered Email N ---` in context, with full body."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "list_folders"
+      }
+    },
+    {
+      "para": [
+        "Set `list_folders: true` to refresh the list of available IMAP folders. The result appears in the next iteration context. Useful when you are unsure which folders exist."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Managing context across iterations"
+      }
+    },
+    {
+      "para": [
+        "Search results (headers) accumulate within a run and are shown each iteration.",
+        "Full-body emails (`gathered_emails`) also accumulate within a run.",
+        "Use `working_note` to record summaries, key Message-IDs, and findings to carry forward.",
+        "Use `drop` to remove items you no longer need from context."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Continuation emails"
+      }
+    },
+    {
+      "para": [
+        "When processing resumes from a continuation email, full-body emails are re-fetched by Message-ID and folder from IMAP \u2014 they are never stored in the continuation attachment.",
+        "Search results are NOT carried across continuation boundaries. Re-run any needed searches after resuming.",
+        "Record important Message-IDs in `working_note` before a continuation if you will need them."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "IMAP folder structure"
+      }
+    },
+    {
+      "para": [
+        "\u2022 `INBOX` \u2014 New unprocessed work (cron fetches UNSEEN only)",
+        "\u2022 `Done` \u2014 Completed one-off tasks",
+        "\u2022 `Sent` \u2014 Outbound copies (stored automatically)",
+        "\u2022 `Active` \u2014 Pending work, awaiting reply",
+        "\u2022 `Archive` \u2014 Long-term reference",
+        "\u2022 `Projects/{name}` \u2014 Project-specific emails",
+        "\u2022 `DAV` \u2014 WebDAV delivery staging (not for general use)"
+      ]
+    },
+    {
+      "para": [
+        "Folders are created automatically when you first move an email to them. Call `list_folders` to discover all current folders."
+      ]
+    }
+  ]
+}

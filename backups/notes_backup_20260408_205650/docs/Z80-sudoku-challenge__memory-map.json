@@ -1,0 +1,42 @@
+{
+  "title": "Z80 Sudoku Challenge \u2013 Memory Map",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Memory Map"
+      }
+    },
+    {
+      "para": [
+        "Program code: $8000 upward."
+      ]
+    },
+    {
+      "para": [
+        "Sudoku board (in-place): $A000\u2013$A050 (81 bytes)."
+      ]
+    },
+    {
+      "para": [
+        "Working region (proposed): $A100\u2013$A1FF for temporary masks and solver metadata."
+      ]
+    },
+    {
+      "para": [
+        "Stack: grows downward from default system stack (assumed high RAM, e.g. near $FFFE)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Notes"
+      }
+    },
+    {
+      "para": [
+        "Exact boundaries to be finalised once recursion depth and frame size are calculated."
+      ]
+    }
+  ]
+}

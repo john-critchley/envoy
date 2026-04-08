@@ -1,0 +1,188 @@
+{
+  "title": "Lock Daemon: Parent/Child State Divergence",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Lock Daemon: Parent/Child State Divergence"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe/dev",
+            "text": "dev"
+          }
+        },
+        " | See also: ",
+        {
+          "link": {
+            "href": "pwsafe/story/04-lockd",
+            "text": "story/04-lockd"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "After fork(), parent and child have independent copies of all in-process state. Most state is safe; one piece was not. This document analyses each piece of state."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "s_lock_tokens (WebDAV plugin)"
+      }
+    },
+    {
+      "para": [
+        "Populated when child calls t->lock(). Parent's copy remains permanently empty."
+      ]
+    },
+    {
+      "para": [
+        "Risk: if parent calls t->store() directly, it checks its own empty map, omits If: (<token>) header, gets HTTP 423 Locked. The in-memory changes are silently lost even though pwsafe thinks the save succeeded."
+      ]
+    },
+    {
+      "para": [
+        "Fix: FClose tests pws_has_lock(url). If true, calls pws_lockd_store(cache, url) \u2014 which sends CMD_STORE to the child. The child's t->store() sees the correct token."
+      ]
+    },
+    {
+      "para": [
+        "Status: FIXED. Regression test: lifecycle test \u00a7F demonstrates the bug and fix back-to-back."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "s_active_locks (lock registry, transport.cpp)"
+      }
+    },
+    {
+      "para": [
+        "Populated when parent calls pws_lock_register(url). Child's copy is a snapshot at fork time \u2014 it reflects any locks acquired before the first lock (i.e., none in practice, since the fork happens on the first lock)."
+      ]
+    },
+    {
+      "para": [
+        "Risk: none. The registry is read only in the parent (pws_has_lock, pws_lock_has_lock). The child doesn't need it \u2014 the child uses s_lock_tokens from the plugin directly."
+      ]
+    },
+    {
+      "para": [
+        "Status: safe."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "s_file_map (FILE* cache map, transport.cpp)"
+      }
+    },
+    {
+      "para": [
+        "Populated in parent on FOpen. Child inherits a snapshot but closes all fds >= 3 immediately after fork, so the inherited FILE* values are dangling pointers in the child."
+      ]
+    },
+    {
+      "para": [
+        "Risk: none. The child never calls pws_cache_lookup() or pws_cache_remove(). The child only handles IPC commands (lock/unlock/store) and the map is irrelevant there."
+      ]
+    },
+    {
+      "para": [
+        "Status: safe."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "s_transports / s_handles (plugin map, transport.cpp)"
+      }
+    },
+    {
+      "para": [
+        "Contains loaded PWSTransport pointers and dlopen handles. Child inherits them \u2014 the loaded .so is still mapped into the child's address space."
+      ]
+    },
+    {
+      "para": [
+        "Risk: safe today under the single-database constraint (one plugin per session). If multi-DB use were allowed, parent could unload a plugin (dlclose) while child was using it. Not currently possible."
+      ]
+    },
+    {
+      "para": [
+        "Status: safe in practice, latent risk if multi-DB loading added later."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "curl global state (libcurl)"
+      }
+    },
+    {
+      "para": [
+        "curl_global_init() is called in the parent before fork. The child inherits the global state."
+      ]
+    },
+    {
+      "para": [
+        "Risk: per libcurl docs, curl state after fork() is technically undefined. However: (a) the parent never calls curl after fork, (b) the child was designed to call curl from a clean state. In practice this is safe because libcurl's global state is just memory (no thread-local, no OS handles) and the child reinitialises per-handle state with curl_easy_init()."
+      ]
+    },
+    {
+      "para": [
+        "Status: safe in practice, technically undefined per libcurl docs. Documented as known limitation."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Shutdown scenarios"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Normal UNLOCK \u2014 parent sends CMD_UNLOCK; child calls t->unlock() immediately; token removed from s_lock_tokens"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Clean exit \u2014 LockdGuard static destructor \u2192 pws_lockd_shutdown() \u2192 CMD_QUIT \u2192 child calls child_unlock_all() \u2192 _exit(0) \u2192 parent waitpid()"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 SIGKILL / crash \u2014 parent fd closed by kernel; child reads EOF \u2192 child_unlock_all() \u2192 _exit(0). Server locks released."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Child killed \u2014 parent gets EIO on next read(). No recovery mechanism. User must reopen the application. The server lock remains held until it expires (WebDAV timeout, typically 5 minutes)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Protocol ordering guarantee"
+      }
+    },
+    {
+      "para": [
+        "The parent\u2013child protocol is strictly synchronous: the parent sends one command and blocks on read() for the response before sending the next. No pipelining. This guarantees that from the child's perspective, commands for a given URL are totally ordered \u2014 no race between concurrent lock/unlock/store for the same URL is possible from the parent side."
+      ]
+    },
+    {
+      "para": [
+        "The SOCK_CLOEXEC flag on the socketpair ensures no other process (browser spawned for help, file manager) inherits the parent's socket fd and delays the child's EOF detection."
+      ]
+    }
+  ]
+}

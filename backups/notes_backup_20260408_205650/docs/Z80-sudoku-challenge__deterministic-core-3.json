@@ -1,0 +1,77 @@
+{
+  "title": "Deterministic Core 3 \u2014 Box Pass, WriteCell, Solve Entry",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "HiddenSinglesBoxPass"
+      }
+    },
+    {
+      "para": [
+        "Purpose: For each 3x3 box, detect digits 1\u20139 that appear in candidate masks of exactly one unsolved cell within that box, and assign them."
+      ]
+    },
+    {
+      "para": [
+        "Assumptions:",
+        "\u2022 Board base address in IX",
+        "\u2022 Candidate masks stored per cell (2 bytes, little endian)",
+        "\u2022 WriteCellValue handles propagation",
+        "\u2022 Returns: Z=1 if no progress, Z=0 if at least one fill performed"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "HiddenSinglesBoxPass:\n    LD   A,0\n    LD   (ProgressFlag),A\n\n    LD   D,0              ; box index 0\u20138\nBoxLoop:\n    PUSH DE\n    CALL InitBoxPointer   ; HL = pointer to first cell in box D\n\n    LD   E,1              ; digit = 1..9\nDigitLoop:\n    PUSH DE\n    LD   B,0              ; match count\n    LD   C,0              ; last matching cell offset\n\n    PUSH HL\n    LD   A,9\nCellLoop:\n    PUSH AF\n\n    CALL LoadCandidateMask   ; BC = mask for cell\n    CALL MaskContainsDigit   ; Z=0 if digit present\n    JR   Z,NoMatch\n\n    INC  B\n    LD   C,L                 ; remember offset (low byte sufficient)\n\nNoMatch:\n    CALL NextBoxCell\n    POP  AF\n    DEC  A\n    JR   NZ,CellLoop\n\n    POP  HL\n\n    LD   A,B\n    CP   1\n    JR   NZ,NextDigit\n\n    ; exactly one match \u2192 write digit\n    LD   L,C\n    POP  DE                 ; restore digit in E\n    PUSH DE\n    LD   A,E\n    CALL WriteCellValue\n    LD   A,1\n    LD   (ProgressFlag),A\n\nNextDigit:\n    POP  DE\n    INC  E\n    LD   A,E\n    CP   10\n    JR   NZ,DigitLoop\n\n    POP  DE\n    INC  D\n    LD   A,D\n    CP   9\n    JR   NZ,BoxLoop\n\n    LD   A,(ProgressFlag)\n    OR   A\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "WriteCellValue"
+      }
+    },
+    {
+      "para": [
+        "Purpose: Commit digit A (1\u20139) into current cell, clear its candidate mask, and propagate elimination to row, column, and box peers."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "WriteCellValue:\n    ; A = digit (1\u20139)\n    PUSH AF\n\n    CALL StoreSolvedDigit     ; write final value to board\n    CALL ClearCellMask        ; zero candidate mask\n\n    POP  AF\n    PUSH AF\n    CALL EliminateFromRow\n    POP  AF\n    PUSH AF\n    CALL EliminateFromColumn\n    POP  AF\n    CALL EliminateFromBox\n\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "SolveDeterministic"
+      }
+    },
+    {
+      "para": [
+        "Purpose: Main deterministic entry point. Repeatedly apply naked singles and hidden singles (row/column/box) until no progress or contradiction."
+      ]
+    },
+    {
+      "para": [
+        "Returns:",
+        "\u2022 Z=1 \u2192 solved or no further deterministic progress",
+        "\u2022 NZ \u2192 contradiction detected"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "SolveDeterministic:\nMainLoop:\n    LD   A,0\n    LD   (ProgressFlag),A\n\n    CALL DeterministicFillLoop   ; naked singles\n    JR   NZ,Contradiction\n\n    CALL HiddenSinglesRowPass\n    JR   NZ,Contradiction\n\n    CALL HiddenSinglesColumnPass\n    JR   NZ,Contradiction\n\n    CALL HiddenSinglesBoxPass\n    JR   NZ,Contradiction\n\n    LD   A,(ProgressFlag)\n    OR   A\n    JR   NZ,MainLoop\n\n    XOR  A        ; Z=1\n    RET\n\nContradiction:\n    LD   A,1\n    OR   A        ; NZ\n    RET"
+      }
+    },
+    {
+      "para": [
+        "This completes the structural deterministic engine: naked singles, hidden singles (row/column/box), write propagation, looping until fixpoint, and explicit contradiction signalling for integration with a future backtracking phase."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "title": "JobServe Improvements \u2014 Message-ID Key Migration",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "JobServe Improvements"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Problem"
+      }
+    },
+    {
+      "para": [
+        "Original code used JobServe references (e.g. `JS-BBBH166669`) as primary keys. JobServe reuses these references across multiple postings over time, causing newer emails with the same ref to be rejected as duplicates. This lost job emails and tracking data."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Solution"
+      }
+    },
+    {
+      "para": [
+        "Changed primary key from JobServe reference to Message-ID (RFC 5322 guaranteed unique). Each email gets stored regardless of JobServe ref reuse."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Changes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 `jobserve_parser.py`: Primary key changed from `js_ref` to `msg_id`. JobServe ref stored as metadata field `jobserve_ref`. All tracking sets now use Message-IDs."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 `query_jobs.py`: CLI tool added \u2014 list, search by ref/keywords/date, detail by Message-ID, JSON output."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Database migration script created to convert existing data."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Data Structure"
+      }
+    },
+    {
+      "para": [
+        "Before: Key = `JS-BBBH166669`, no way to distinguish reuse."
+      ]
+    },
+    {
+      "para": [
+        "After: Key = `<000846O00000576dc201@apps.jobserve.com>`, with `jobserve_ref: \"JS-BBBH166669\"` as metadata."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Benefits"
+      }
+    },
+    {
+      "para": [
+        "No more lost emails from ref reuse. Better LLM analysis (see all instances). Each email individually tracked. JSON export for programmatic access. Historical posting pattern analysis."
+      ]
+    }
+  ]
+}

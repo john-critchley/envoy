@@ -1,0 +1,78 @@
+{
+  "title": "README \u2014 Editing Issues",
+  "version": 5,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "para": [
+        "\u2190 ",
+        {
+          "link": {
+            "href": "README",
+            "text": "Back to README"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "Known issues when editing notes via the patch API. All observed March 2026."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "replace_block behaves as insert_block \u2014 FIXED 2026-03-31"
+      }
+    },
+    {
+      "para": [
+        "Root cause: the claude.ai MCP client serialises object arguments to JSON strings. The patch handler was not unwrapping these, so the block was stored as a string literal rather than replacing the existing block. Fixed by adding string-unwrapping for block and fields in the MCP call_tool handler (matching the existing fix in the put handler)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Index shifting on deletion \u2014 FIXED 2026-03-31"
+      }
+    },
+    {
+      "para": [
+        "Deleting block N shifted all subsequent blocks down immediately, making sequential delete calls hit the wrong blocks. Fixed by adding a delete_blocks op that accepts a list of indices and deletes them all atomically in a single call, sorting highest-first internally. Use delete_blocks whenever removing more than one block."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"op\": \"delete_blocks\", \"indices\": [3, 1, 5]}"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Recovering from accumulated patch damage"
+      }
+    },
+    {
+      "para": [
+        "A series of misbehaving patch operations can leave a note in a badly inconsistent state: orphaned paragraphs, duplicate headings, content under the wrong section. Continuing to patch makes things worse."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "delete_blocks missing from MCP tool schema \u2014 FIXED 2026-03-31"
+      }
+    },
+    {
+      "para": [
+        "The REST handler and design doc included delete_blocks and indices, but the MCP tool schema had not been updated \u2014 the op enum and indices parameter were absent. Fixed by disconnecting and reconnecting the notes MCP connector, which picked up the updated tool definition. Verified working: delete_blocks with out-of-order indices removes all specified blocks atomically."
+      ]
+    },
+    {
+      "para": [
+        "The REST handler and design doc include delete_blocks and indices, but the MCP tool schema (notes:patch op enum and parameters list) was not updated. The op enum still reads: append_block, insert_block, replace_block, delete_block, patch_meta. The indices parameter is absent. This means delete_blocks cannot be called via MCP \u2014 only via the REST API directly. The MCP tool definition needs delete_blocks added to the op enum and indices (array of integers, optional) added as a parameter."
+      ]
+    }
+  ]
+}

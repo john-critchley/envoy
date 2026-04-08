@@ -1,0 +1,100 @@
+{
+  "title": "Key Conventions",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Key Conventions"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Separator"
+      }
+    },
+    {
+      "para": [
+        "We use ",
+        {
+          "code": "/"
+        },
+        " as a logical separator in key names to group related documents. For example: ",
+        {
+          "code": "README"
+        },
+        ", ",
+        {
+          "code": "README/format"
+        },
+        ", ",
+        {
+          "code": "README/links"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "The server does not treat ",
+        {
+          "code": "/"
+        },
+        " specially. This is purely an organisational convention. Keys are opaque strings to the storage layer."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Root Node"
+      }
+    },
+    {
+      "para": [
+        "The root node is stored under the empty-string key ",
+        {
+          "code": "\"\""
+        },
+        ". It serves as the bootstrap entry point for the system."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Naming Guidance"
+      }
+    },
+    {
+      "para": [
+        "Keys should be concise and descriptive. Use lowercase where practical, except for established names like ",
+        {
+          "code": "README"
+        },
+        " and ",
+        {
+          "code": "Future"
+        },
+        ". Avoid spaces in keys \u2014 use ",
+        {
+          "code": "/"
+        },
+        " or ",
+        {
+          "code": "-"
+        },
+        " to separate words."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Brevity"
+      }
+    },
+    {
+      "para": [
+        "Prefer many small documents over fewer large ones. Each node should cover a single focused topic. This supports fine-grained retrieval \u2014 a consumer loads only what it needs, keeping context window usage minimal."
+      ]
+    }
+  ]
+}

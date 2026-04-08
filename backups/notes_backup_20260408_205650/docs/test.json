@@ -1,0 +1,72 @@
+{
+  "title": "Test Namespace",
+  "version": 1,
+  "created": "2026-02-12",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test Namespace"
+      }
+    },
+    {
+      "para": [
+        "This namespace is for testing Envoy functionality. All notes under ",
+        {
+          "code": "test/"
+        },
+        " can be freely modified or deleted during testing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Purpose"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Test note writing functionality",
+        "\u2022 Verify JSONHTL formatting",
+        "\u2022 Experiment with different data structures",
+        "\u2022 Validate Envoy's memory capabilities"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Test Areas"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "test/envoy/"
+        },
+        " - Envoy agent testing",
+        "\u2022 ",
+        {
+          "code": "test/notes/"
+        },
+        " - Note system testing",
+        "\u2022 ",
+        {
+          "code": "test/data/"
+        },
+        " - Data structure experiments"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Usage"
+      }
+    },
+    {
+      "para": [
+        "Feel free to scribble, modify, or delete anything in this namespace. It's explicitly for experimentation and will be cleaned up periodically."
+      ]
+    }
+  ]
+}

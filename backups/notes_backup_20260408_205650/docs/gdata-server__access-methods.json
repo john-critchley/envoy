@@ -1,0 +1,131 @@
+{
+  "title": "Notes System \u2014 Access Methods",
+  "version": 1,
+  "created": "2026-03-23",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes System \u2014 Access Methods"
+      }
+    },
+    {
+      "para": [
+        "All access to the notes system ultimately reaches gdata-server running on noodle. Local access methods reach it via the stunnel/SOCKS5h proxy (see ",
+        {
+          "link": {
+            "href": "john/system-config/socks5",
+            "text": "SOCKS5 Proxy via Noodle"
+          }
+        },
+        "). The proxy uses mutual TLS \u2014 both server and client SSL certificates are required \u2014 so the tunnel itself is strongly authenticated even before any application-layer token is checked."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Access Methods"
+      }
+    },
+    {
+      "para": [
+        "1. **Envoy (orchestrator)** \u2014 HTTP calls to localhost:8021, tunnelled to noodle. Read/write. Note: write path goes through _parse_note_value() validation in orchestrator.py \u2014 an extra JSON repair/check layer that other methods do not have."
+      ]
+    },
+    {
+      "para": [
+        "2. **notes CLI / John directly** \u2014 notes_client.py (symlinked as ~/bin/notes) calls localhost:8021, tunnelled to noodle. Read/write."
+      ]
+    },
+    {
+      "para": [
+        "3. **Scripts / curl / python requests** \u2014 direct HTTP to localhost:8021, tunnelled to noodle. Read/write. Includes the bulk /dump endpoint for full export."
+      ]
+    },
+    {
+      "para": [
+        "4. **Claude Code via MCP** \u2014 MCP tools (mcp__gdata__*) connect to localhost:8023, tunnelled to noodle. Token protected *. Read/write."
+      ]
+    },
+    {
+      "para": [
+        "5. **Notes browser (gdata-browser)** \u2014 wxPython desktop app. Read-only."
+      ]
+    },
+    {
+      "para": [
+        "6. **Notes web browser (WSGI)** \u2014 Apache mod_wsgi script (",
+        {
+          "code": "notes.wsgi"
+        },
+        ") serving notes as browsable HTML at https://www.critchley.biz/notes/. Fetches from the gdata REST API (localhost:8021). Read-only, always current."
+      ]
+    },
+    {
+      "para": [
+        "7. **External LLMs / claude.ai via MCP server** \u2014 MCP SSE endpoint exposed by gdata_mcp_server.py on noodle. Token protected *. Read/write. See ",
+        {
+          "link": {
+            "href": "envoy/mcp-server-setup",
+            "text": "MCP Server Setup"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "8. **Direct GDBM file access** \u2014 Python gdbm module reading .agent_notes.gdbm directly on noodle. Requires filesystem access to noodle. No server required. Read/write. Not a designed interface; useful for recovery or bulk migration."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Theoretical: Remote Direct Access"
+      }
+    },
+    {
+      "para": [
+        "Any client holding a valid client SSL certificate could in principle connect to noodle\u2019s API directly over SOCKS5h, bypassing the local proxy entirely. This would give access equivalent to method 3 (raw HTTP API) without going via pomelo. Not currently used, but the mutual-TLS design permits it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Footnotes"
+      }
+    },
+    {
+      "para": [
+        "* **MCP token**: Methods 4 and 7 require a bearer token at the MCP server layer. The underlying REST API (port 8021) has no application-level authentication \u2014 it is protected by the localhost binding and the tunnel\u2019s mutual TLS only."
+      ]
+    },
+    {
+      "para": [
+        "** **Tunnel / mutual TLS**: All localhost:8021 and localhost:8023 connections are proxied through a stunnel/SOCKS5h tunnel to noodle. Both server and client SSL certificates are validated, making the transport strongly authenticated independent of application-layer tokens."
+      ]
+    },
+    {
+      "para": [
+        "*** **Server dependency**: Methods 1\u20134, 6, and 7 all require gdata-server to be running on noodle. Auto-start on failure is a known gap (see ",
+        {
+          "link": {
+            "href": "envoy/todo",
+            "text": "envoy/todo"
+          }
+        },
+        "). Direct GDBM (method 8) is the only access method unaffected by server state."
+      ]
+    },
+    {
+      "para": [
+        "**** **Read/write summary**: Methods 5 and 6 are read-only by design. All others are read/write (subject to authentication where noted)."
+      ]
+    },
+    {
+      "para": [
+        "***** **Envoy write validation**: Envoy\u2019s write path is the only one that passes through _parse_note_value() in orchestrator.py. This provides JSON repair and validation not present in any other write path. It also means write failures are silently swallowed unless the bug described in envoy/todo (Essential) is fixed."
+      ]
+    }
+  ]
+}

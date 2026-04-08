@@ -1,0 +1,36 @@
+{
+  "title": "Z80 Sudoku \u2013 Register Conventions",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Register Allocation"
+      }
+    },
+    {
+      "para": [
+        "HL \u2192 primary board pointer"
+      ]
+    },
+    {
+      "para": [
+        "DE \u2192 scan pointer"
+      ]
+    },
+    {
+      "para": [
+        "BC \u2192 counters / index math"
+      ]
+    },
+    {
+      "para": [
+        "A \u2192 candidate mask accumulator"
+      ]
+    },
+    {
+      "para": [
+        "IX/IY reserved for backtracking metadata"
+      ]
+    }
+  ]
+}

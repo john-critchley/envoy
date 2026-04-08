@@ -1,0 +1,218 @@
+{
+  "title": "popit3/msauth \u2014 OAuth2 POP Token WSGI Script",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "msauth \u2014 OAuth2 POP Token WSGI Script"
+      }
+    },
+    {
+      "para": [
+        "WSGI script at ",
+        {
+          "code": "/home/dav/wsgi/wsgi_get_pop_refresh_token.py"
+        },
+        " (repo: ",
+        {
+          "code": "~/py/popit3/wsgi_get_pop_refresh_token.py"
+        },
+        "). Runs the Microsoft OAuth2 authorization code flow to obtain a POP refresh token for Outlook/Hotmail, then writes it to a file in netrc format."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Flow"
+      }
+    },
+    {
+      "para": [
+        "1. Bare GET request \u2192 MSAL initiates auth code flow, stores flow dict in gdbm, redirects browser to Microsoft login."
+      ]
+    },
+    {
+      "para": [
+        "2. Microsoft redirects back with ",
+        {
+          "code": "?code=...&state=..."
+        },
+        " (GET mode) or POSTs it (POST mode). Script exchanges code for token."
+      ]
+    },
+    {
+      "para": [
+        "3. Refresh token written to output file (mode 600). Browser redirected to ",
+        {
+          "code": "?done=1&state=..."
+        },
+        " which shows a confirmation page."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Session Storage"
+      }
+    },
+    {
+      "para": [
+        "Uses gdbm (via ",
+        {
+          "code": "gd.py"
+        },
+        " in the same directory) to share MSAL flow state across Apache worker processes. Keys: ",
+        {
+          "code": "wsgi_pop_flow:<state>"
+        },
+        " and ",
+        {
+          "code": "wsgi_pop_result:<state>"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Environment Variables"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "CLIENT_ID"
+        },
+        " \u2014 MSAL app client ID (default: 60da67f7-5fde-4e85-baf3-ab28d0c8e034)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "AUTH_OUTPUT"
+        },
+        " \u2014 output file path (default: ",
+        {
+          "code": "/home/dav/private/creds/auth.txt"
+        },
+        ")"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "REDIRECT_URI"
+        },
+        " \u2014 override auto-detected callback URL (recommended: set in Apache vhost)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "GDATA_FILE"
+        },
+        " \u2014 gdbm session file (default: ",
+        {
+          "code": "/tmp/wsgi_pop_sessions.gdbm"
+        },
+        ")"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "GDATA_URL"
+        },
+        " \u2014 use a gdata HTTP server instead of local gdbm (overrides GDATA_FILE)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "POST"
+        },
+        " \u2014 set to ",
+        {
+          "code": "yes"
+        },
+        " to use ",
+        {
+          "code": "response_mode=form_post"
+        },
+        " (Microsoft POSTs code back rather than GET redirect)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "URL Parameters"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "auth_user=..."
+        },
+        " \u2014 email address recorded in the netrc output (default: jsr_critchley@hotmail.com)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output Format"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "machine outlook.office365.com\nlogin jsr_critchley@hotmail.com\naccount MSAL:60da67f7-5fde-4e85-baf3-ab28d0c8e034\npassword <refresh_token>"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Azure App Registration"
+      }
+    },
+    {
+      "para": [
+        "App: Popit2 (60da67f7-5fde-4e85-baf3-ab28d0c8e034) in Microsoft Entra admin center. Redirect URI ",
+        {
+          "code": "https://www.critchley.biz/msauth"
+        },
+        " must be registered under platform type **Mobile and desktop applications** (not Web). Allow public client flows must be enabled."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Apache Config"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "apache",
+        "body": "WSGIScriptAlias /msauth /usr/local/www/wsgi-scripts/msauth.wsgi\n<Location /msauth>\n    SetEnv REDIRECT_URI https://www.critchley.biz/msauth\n    SetEnv AUTH_OUTPUT /home/dav/private/creds/auth.txt\n</Location>"
+      }
+    },
+    {
+      "para": [
+        "The actual script is loaded via a proxy shim \u2014 see ",
+        {
+          "link": {
+            "href": "popit3/msauth-proxy",
+            "text": "msauth-proxy"
+          }
+        }
+      ]
+    }
+  ]
+}

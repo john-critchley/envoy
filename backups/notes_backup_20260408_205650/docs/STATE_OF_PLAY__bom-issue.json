@@ -1,0 +1,39 @@
+{
+  "title": "BOM Issue",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "BOM-Prefixed Stored Messages"
+      }
+    },
+    {
+      "para": [
+        "At least one stored message in `~/.email3.mail.gdbm` begins with a UTF-8 BOM (`0xEFBBBF`)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Effect"
+      }
+    },
+    {
+      "para": [
+        "Feeding BOM-prefixed bytes to `email.message_from_bytes` causes the parser to behave oddly \u2014 headers appear missing/None because the BOM bytes appear before the RFC 5322 header section."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implication"
+      }
+    },
+    {
+      "para": [
+        "Any future Message-ID indexing must normalize input bytes first (strip BOM if present) before parsing headers. This is a small but important correctness requirement."
+      ]
+    }
+  ]
+}

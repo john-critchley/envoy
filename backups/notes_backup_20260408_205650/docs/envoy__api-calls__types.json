@@ -1,0 +1,90 @@
+{
+  "title": "API Call Types",
+  "version": 1,
+  "created": "2026-03-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "API Call Types"
+      }
+    },
+    {
+      "para": [
+        "Two kinds of API call are supported in the EnvoyResponse schema."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Python"
+      }
+    },
+    {
+      "para": [
+        "Call a registered Python callable by name, passing args as a dict. The orchestrator maintains a registry of named functions. The LLM picks a name and supplies arguments; the orchestrator dispatches and returns the result in the next iteration context."
+      ]
+    },
+    {
+      "para": [
+        "Credentials, imports, and implementation details are encapsulated in the registered function \u2014 the LLM never sees them."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "HTTP / REST"
+      }
+    },
+    {
+      "para": [
+        "Call an HTTP endpoint described by an OpenAPI spec. The LLM specifies the endpoint, method, and parameters. The orchestrator executes the request and returns the response."
+      ]
+    },
+    {
+      "para": [
+        "Each HTTP service has an associated spec URL (see ",
+        {
+          "link": {
+            "href": "envoy/api-calls/spec-discovery",
+            "text": "Spec Discovery"
+          }
+        },
+        "). The spec is fetched, converted to a call/response schema by a dedicated LLM call, and cached in notes (see ",
+        {
+          "link": {
+            "href": "envoy/api-calls/schema-cache",
+            "text": "Schema Cache"
+          }
+        },
+        ")."
+      ]
+    },
+    {
+      "para": [
+        "Credentials are looked up from ",
+        {
+          "code": "~/.netrc"
+        },
+        " by hostname \u2014 the same mechanism already used for IMAP."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Schema Fields"
+      }
+    },
+    {
+      "para": [
+        "Both types are expressed as a list in EnvoyResponse (always present, may be empty):"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "class PythonCall(EnvoyBaseModel):\n    fn: str       # registered function name\n    args: dict    # keyword arguments\n\nclass HttpCall(EnvoyBaseModel):\n    service: str  # key into registered services (matches stub note)\n    endpoint: str # path, e.g. '/get'\n    method: str   # GET, POST, etc.\n    params: dict  # query params or body\n\n# In EnvoyResponse:\npython_calls: List[PythonCall] = Field(default_factory=list, ...)\nhttp_calls: List[HttpCall] = Field(default_factory=list, ...)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+{
+  "title": "Envoy TODO \u2014 Completed Items",
+  "version": 2,
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy TODO \u2014 Completed Items"
+      }
+    },
+    {
+      "para": [
+        "This note contains items previously listed under the Completed section of ",
+        {
+          "link": {
+            "href": "envoy/todo",
+            "text": "envoy/todo"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Completed"
+      }
+    },
+    {
+      "para": [
+        "\u2705 Partial note editing (patch/append) \u2014 block-level patch_notes action (append_block, insert_block, replace_block, delete_block, delete_blocks, patch_meta) implemented in gdata-server REST API, MCP tool, and notes CLI. In active use (2026-03-31)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 LLM-driven outgoing attachments \u2014 AttachmentOut schema, attachments on EmailOut, content-type splitting in _build_message, dispatch wiring, composing phase guidance, 12 tests, live test passed (2026-03-24)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 IMAP search string injection fix \u2014 _imap_quote() helper escapes \" and \\ per RFC 3501; applied to FROM and SUBJECT criteria in search_emails_imap() (2026-03-24)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Incoming email attachment parsing (parse_email_message() extended; list_email_attachments.py + scan_attachments.py; all 5 tests passed 2026-03-16)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Phase owns the model \u2014 removed next_model from LLM/schema; phase notes declare model alias; orchestrator resolves and uses it (2026-02-28)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Anti-loop: idle_count + dynamic available-phases list \u2014 idle_count in continuation JSON, phase degradation/removal at thresholds, force_next override at IDLE_FORCE_THRESHOLD (2026-02-28)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 next_phases, force_next, one_shot added to all envoy/states/* phase notes (2026-02-28)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 attempted_searches tracking \u2014 persisted in continuation JSON, surfaced to LLM (2026-02-28)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 _parse_note_value() \u2014 repairs LLM double-encoded quotes before note write (2026-02-28)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 EMAIL_BODY_WARN_CHARS guard \u2014 warns on oversized email bodies (2026-02-28)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Phase-Aware Processing State Machine \u2014 9 phases, dispatch_immediate_actions, state notes, context bundles (2026-02-22)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 send_emails dispatches on all non-terminal phases (not just complete) (2026-02-22)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Double-send prevention via sent_to_addresses tracking (2026-02-22)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Duplicate notes dedup in context (already_loaded_keys) (2026-02-22)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Multi-folder move-email search: INBOX then Active (2026-02-22)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Sent IMAP copy for continuation emails \u2014 enables test resume workflow (2026-02-22)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Test harness test_orchestrator.py: inject, resume, mark-unseen, list, run (2026-02-22)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Support for multiple LLM models (nano/mini/full tiers) \u2014 gpt-4.1-nano / gpt-4.1-mini / gpt-5.2-chat-latest (2026-02-20)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Smart model selection \u2014 LLM hints via next_model field, orchestrator selects tier per iteration (2026-02-20)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Continuation email support: JSON attachment, auto-resume, total iteration limit of 24 (2026-02-13)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Multi-mailbox support: folder listing, per-ID folder hints, cross-folder fetch (2026-02-13)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Add list_folders action to see available IMAP folders (2026-02-13)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Add folder parameter to search_emails schema (2026-02-12)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Allow LLM to search any folder (2026-02-12)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Implement iterative processing loop (2026-02-12)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Add CONTENTS note for discovery (2026-02-12)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Add iteration tracking to audit reports (2026-02-12)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Fix duplicate confirmation emails (2026-02-12)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Add configurable context notes and mailbox selection (2026-02-12)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Fix JSON encoding bug in note writes \u2014 fixed 2026-04-08"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Add notes:starthere orientation hint \u2014 added to gdata MCP 'get' tool description: 'call with key=README for orientation' (2026-04-08)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Prevent duplicate replies when move-to-Done fails \u2014 fixed 2026-04-08"
+      ]
+    }
+  ]
+}

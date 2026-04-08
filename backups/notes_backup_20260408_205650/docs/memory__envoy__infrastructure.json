@@ -1,0 +1,345 @@
+{
+  "title": "Memory: Infrastructure",
+  "version": 6,
+  "created": "2026-03-03",
+  "updated": "2026-03-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Infrastructure"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Daemon Startup Chain"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "/etc/rcs/envoy start"
+        },
+        " \u2192 ",
+        {
+          "code": "su john -c '...'"
+        },
+        " \u2192 ",
+        {
+          "code": "python3 orchestrator.py --daemon"
+        },
+        " (background, logs to envoy.log)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "smtp-socks-proxy"
+      }
+    },
+    {
+      "para": [
+        "Listens on ",
+        {
+          "code": "localhost:10025"
+        },
+        ". Postfix routes all ",
+        {
+          "code": "critchley.biz"
+        },
+        " mail there via ",
+        {
+          "code": "/etc/postfix/transport"
+        },
+        ". Tries direct delivery first, falls back to SOCKS5 via ",
+        {
+          "code": "localhost:1080"
+        },
+        " (noodle tunnel).",
+        "rc script: ",
+        {
+          "code": "/etc/rcs/smtp-socks-proxy"
+        },
+        " \u2014 runs as john via ",
+        {
+          "code": "su john -c '... &'"
+        },
+        ", pidfile: ",
+        {
+          "code": "~/py/envoy/smtp-socks-proxy.pid"
+        },
+        ", log: ",
+        {
+          "code": "~/py/envoy/smtp-socks-proxy.log"
+        },
+        ".",
+        "Source: ",
+        {
+          "code": "~/py/envoy/smtp_socks_proxy.py"
+        },
+        " (untracked). Usage: ",
+        {
+          "code": "/etc/rcs/smtp-socks-proxy {start|stop|restart|status}"
+        }
+      ]
+    },
+    {
+      "para": [
+        "rc.local runs as root; ",
+        {
+          "code": "su"
+        },
+        " is sufficient \u2014 no setuid wrapper needed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "/etc/rcs/envoy rc script"
+      }
+    },
+    {
+      "para": [
+        "Source: ",
+        {
+          "code": "~/py/envoy/envoy-rc"
+        },
+        " (version-controlled in envoy repo).",
+        "Deployed: copy to ",
+        {
+          "code": "/etc/rcs/envoy"
+        },
+        " \u2014 no sudo needed, file is owned root:john mode 770.",
+        "Commands: start / stop / restart / status.",
+        "start: sources api_keys, cd to envoy dir, starts orchestrator --daemon, writes pidfile.",
+        "stop: kill by pidfile + rm pidfile. restart: stop + sleep 1 + start.",
+        "Usage: ",
+        {
+          "code": "/etc/rcs/envoy restart"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "gdata Notes Server (noodle)"
+      }
+    },
+    {
+      "para": [
+        "Runs on noodle (AWS EC2). Source: ~/gdata_mcp_server.py and ~/gdata_oauth.py on noodle (also in ~/py/gdata-server/ on pomelo git repo).",
+        "Process: ",
+        {
+          "code": "python ~/gdata_mcp_server.py --db /home/john/.agent_notes.gdbm --rest-port 8021 --mcp-port 8023"
+        },
+        " started by ",
+        {
+          "code": "~/.rc start"
+        },
+        " via ",
+        {
+          "code": "/etc/rcs/john"
+        },
+        ".",
+        "Credentials in ",
+        {
+          "code": "~/.oauth_env"
+        },
+        " on noodle (chmod 600), sourced at startup.",
+        "Start/stop noodle instance: ",
+        {
+          "code": "awsctl start noodle singapore"
+        },
+        " / ",
+        {
+          "code": "awsctl stop noodle singapore"
+        }
+      ]
+    },
+    {
+      "para": [
+        "REST API (port 8021): proxied via s5pin to ",
+        {
+          "code": "http://127.0.0.1:8021"
+        },
+        " on pomelo. External: ",
+        {
+          "code": "https://www.critchley.biz/api/"
+        },
+        " with Basic Auth (htpasswd).",
+        "MCP Streamable HTTP (port 8023): proxied via s5pin to ",
+        {
+          "code": "http://127.0.0.1:8023"
+        },
+        " on pomelo. External: ",
+        {
+          "code": "https://www.critchley.biz/mcp/"
+        },
+        " with OAuth 2.1.",
+        "Full setup details: ",
+        {
+          "link": {
+            "href": "envoy/mcp-server-setup",
+            "text": "envoy/mcp-server-setup"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "OAuth 2.1 (MCP external access)"
+      }
+    },
+    {
+      "para": [
+        "Endpoints on ",
+        {
+          "code": "www.critchley.biz"
+        },
+        ": ",
+        {
+          "code": "/oauth/authorize"
+        },
+        ", ",
+        {
+          "code": "/oauth/token"
+        },
+        ", ",
+        {
+          "code": "/.well-known/oauth-authorization-server"
+        },
+        ".",
+        "Client ID: ",
+        {
+          "code": "claude-mcp"
+        },
+        ". Client Secret in ",
+        {
+          "code": "~/.oauth_env"
+        },
+        " on noodle.",
+        "Tokens stored in ",
+        {
+          "code": "~/.oauth_tokens.json"
+        },
+        " on noodle. Claude.ai web tokens expire in 30 days (re-auth via connector settings)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Claude Code Bearer Token"
+      }
+    },
+    {
+      "para": [
+        "Claude Code connects to MCP via s5pin tunnel (bypasses Apache) but hits BearerMiddleware in Python.",
+        "A 10-year token is pre-seeded in ",
+        {
+          "code": "~/.oauth_tokens.json"
+        },
+        " on noodle.",
+        "Config in ",
+        {
+          "code": "~/.claude.json"
+        },
+        " on pomelo under ",
+        {
+          "code": "mcpServers.gdata"
+        },
+        ": type=http (Streamable HTTP), url=http://127.0.0.1:8023/mcp/, Authorization header with the token.",
+        "Note: type was changed from \"sse\" to \"http\" on 2026-03-23 when server was upgraded from SSE to Streamable HTTP transport.",
+        "If the token is ever lost or needs rotation: generate a new one on noodle with ",
+        {
+          "code": "python3 -c \"import secrets,json,time,pathlib; t=secrets.token_urlsafe(32); d=json.load(open('/home/john/.oauth_tokens.json')); d['tokens'][t]={' exp':time.time()+315360000}; open('/home/john/.oauth_tokens.json','w').write(json.dumps(d))\""
+        },
+        " then update ",
+        {
+          "code": "~/.claude.json"
+        },
+        " on pomelo."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cron jobs"
+      }
+    },
+    {
+      "para": [
+        "Orchestrator is NOT in cron \u2014 daemon handles it via IMAP IDLE.",
+        "Active cron entries related to envoy/mail:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 popit3 fetch (",
+        {
+          "code": "00,05,10,15,30,35,40,45,50,55 6-22 * * *"
+        },
+        "): ",
+        {
+          "code": "popit3.py"
+        },
+        " \u2014 fetch new mail from Live.com POP3",
+        "\u2022 popit3 reprocess (",
+        {
+          "code": "20 6-22 * * *"
+        },
+        "): ",
+        {
+          "code": "popit3.py --reprocess"
+        },
+        " \u2014 re-feeds stored mails",
+        "\u2022 Weekly maintenance (",
+        {
+          "code": "0 8 * * 0"
+        },
+        "): injects a trigger email to envoy referencing ",
+        {
+          "code": "envoy/maintenance-instructions"
+        },
+        ". Logs to ",
+        {
+          "code": "~/py/envoy/maintenance.log"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Weekly Maintenance"
+      }
+    },
+    {
+      "para": [
+        "Every Sunday 08:00, cron injects a maintenance trigger email to envoy (FROM envoy_test@, TO envoy@).",
+        "Envoy reads ",
+        {
+          "code": "envoy/maintenance-instructions"
+        },
+        " and carries out autonomous housekeeping:",
+        "\u2022 Delete scratch/ and tmp/ notes older than 7 days",
+        "\u2022 Identify and fix namespace drift",
+        "\u2022 Check CONTENTS for broken links",
+        "\u2022 Report findings by email",
+        "Restricted actions (deletion of notes outside scratch/tmp, namespace restructuring) require explicit user approval."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Noodle Schedule & Overnight Gap"
+      }
+    },
+    {
+      "para": [
+        "Noodle runs 05:58\u201322:59 daily (cron on pomelo). When down: s5pin tunnels (8021, 8023, 1080) are dead, notes system unavailable, SOCKS5 proxy unavailable. Envoy will fail to load notes if triggered overnight. Mitigating factor: popit3 also only runs 06:00\u201322:00, so mail delivery to Dovecot stops at 22:00. Noodle starts at 05:58, popit3 at 06:00 \u2014 tight but intentional."
+      ]
+    }
+  ]
+}

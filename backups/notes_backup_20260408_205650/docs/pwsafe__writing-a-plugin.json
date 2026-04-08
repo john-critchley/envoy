@@ -1,0 +1,201 @@
+{
+  "title": "Writing a pwsafe Transport Plugin",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Writing a pwsafe Transport Plugin"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        },
+        " | ABI spec: ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport"
+          }
+        },
+        " | Reference impl: ",
+        {
+          "link": {
+            "href": "pwsafe/transport/file-plugin",
+            "text": "file-plugin"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Minimal skeleton"
+      }
+    },
+    {
+      "para": [
+        "A plugin is a shared library (.so) with a single exported entry point: ",
+        {
+          "code": "pws_plugin_init"
+        }
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "cpp",
+        "body": "#include \"transport.h\"\n#include <string.h>    // memset\n\n// Identity string \u2014 survives link-time optimization\n// Format: PWS_TRANSPORT_INFO:<abi>:<schemes>:<description>\nstatic const char ident[]\n    __attribute__((section(\".comment\"), used)) =\n    \"PWS_TRANSPORT_INFO:1:myscheme:My transport\";\n\nstatic int my_fetch(const char *url, const char *local_path) {\n    // download url \u2192 local_path\n    return 0;  // or errno on failure\n}\nstatic int my_store(const char *local_path, const char *url) {\n    // upload local_path \u2192 url\n    return 0;\n}\nstatic int my_exists(const char *url) {\n    // return 0 if exists, ENOENT if not\n    return ENOENT;\n}\nstatic int my_lock(const char *url, char *token_out, size_t len) {\n    return ENOTSUP;  // no locking support\n}\nstatic int my_unlock(const char *url, const char *token) {\n    return ENOTSUP;\n}\nstatic void my_cleanup(void) { }\n\nstatic PWSTransport t = {\n    PWSTransport_ABI_VERSION,\n    \"myscheme\",\n    my_fetch, my_store, my_exists, my_lock, my_unlock, my_cleanup\n};\n\nextern \"C\" void pws_plugin_init(pws_register_fn_t reg) {\n    reg(&t);\n}"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Locking"
+      }
+    },
+    {
+      "para": [
+        "Locking is optional. If your transport has no server-side locking, return ENOTSUP from lock() and unlock(). The transport layer treats ENOTSUP as 'proceed without a lock, warn once'."
+      ]
+    },
+    {
+      "para": [
+        "If you implement locking, store the token internally \u2014 the caller passes an empty string for token to unlock(). Your plugin must maintain its own URL \u2192 token map."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Calling context after first lock"
+      }
+    },
+    {
+      "para": [
+        "IMPORTANT: once the first lock is acquired, all transport operations (fetch, store, lock, unlock) run in the lock daemon child process, not in the parent. The child inherits your plugin's loaded shared library and function pointers, but NOT any state set by the parent after fork."
+      ]
+    },
+    {
+      "para": [
+        "In practice: initialise all state before the first lock() call, or initialise lazily inside each function. Do not rely on parent-set state for post-fork calls."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Return codes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 0 \u2014 success"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ENOENT \u2014 resource not found (404 equivalent)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 EBUSY \u2014 locked by another client (423 equivalent)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ENOTSUP \u2014 operation not supported (lock/unlock not available)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 EIO \u2014 I/O or protocol error"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 EPERM \u2014 authentication failure"
+      ]
+    },
+    {
+      "para": [
+        "Any POSIX errno value is acceptable; the above are the ones the transport layer handles specially."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Multiple schemes from one .so"
+      }
+    },
+    {
+      "para": [
+        "List all schemes in the identity string, comma-separated: ",
+        {
+          "code": "PWS_TRANSPORT_INFO:1:https,http:WebDAV transport"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Create a symlink for each additional scheme: ",
+        {
+          "code": "pwsafe-http.so \u2192 pwsafe-https.so"
+        },
+        ". The loader discovers it via the symlink but loads the same .so."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CMakeLists.txt snippet"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "cmake",
+        "body": "add_library(pwsafe-myscheme MODULE transport-myscheme.cpp)\nset_target_properties(pwsafe-myscheme PROPERTIES\n    PREFIX \"\"\n    SUFFIX \".so\"\n    POSITION_INDEPENDENT_CODE ON)\ntarget_link_libraries(pwsafe-myscheme PRIVATE <your-deps>)\n# Copy to build dir so binary can find it\nadd_custom_command(TARGET pwsafe-myscheme POST_BUILD\n    COMMAND ${CMAKE_COMMAND} -E copy\n        $<TARGET_FILE:pwsafe-myscheme>\n        ${CMAKE_BINARY_DIR}/pwsafe-myscheme.so)"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Testing pattern"
+      }
+    },
+    {
+      "para": [
+        "Compile standalone, gate live-server sections behind an env var, skip with exit 77 if unset:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "g++ -std=c++17 -o /tmp/test_myplugin test_myplugin.cpp -ldl\n# Live tests:\nMYSCHEME_TEST_URL=myscheme://server/path /tmp/test_myplugin"
+      }
+    },
+    {
+      "para": [
+        "Reference implementations: ",
+        {
+          "link": {
+            "href": "pwsafe/transport/file-plugin",
+            "text": "file:// plugin (simplest)"
+          }
+        },
+        " \u2014 ",
+        {
+          "link": {
+            "href": "pwsafe/webdav",
+            "text": "https:/http: plugin (full locking)"
+          }
+        }
+      ]
+    }
+  ]
+}

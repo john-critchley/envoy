@@ -1,0 +1,16 @@
+{
+  "title": "John Reminders",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Reminders"
+      }
+    },
+    {
+      "para": [
+        "Configure dual-monitor setup for independent workspaces \u2014 currently, content on one screen (e.g. a YouTube video on the left) doesn't stay anchored there when switching tasks in other windows. Each monitor should hold its own content independently."
+      ]
+    }
+  ]
+}

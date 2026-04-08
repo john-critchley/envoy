@@ -1,0 +1,52 @@
+{
+  "title": "insta-prune",
+  "version": 1,
+  "created": "2026-03-15",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "insta-prune"
+      }
+    },
+    {
+      "para": [
+        "Selenium-based tool to automate unfollowing every account from the Instagram profile `john_appreciates`. Built incrementally with Claude Code."
+      ]
+    },
+    {
+      "para": [
+        "**Location:** `~/py/insta-prune/` \u2014 ",
+        {
+          "link": {
+            "href": "insta-prune/setup",
+            "text": "Setup"
+          }
+        },
+        " \u2014 ",
+        {
+          "link": {
+            "href": "insta-prune/scripts",
+            "text": "Scripts"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Summary"
+      }
+    },
+    {
+      "para": [
+        "Uses Firefox via Selenium with a real logged-in profile. Loops through the following list dialog, unfollows the first entry each iteration, saves profile URLs to a file, and stops when the following count hits zero."
+      ]
+    },
+    {
+      "para": [
+        "Screenshots and HTML are saved at every step for debugging. A configurable pause (default 6s) between iterations avoids Instagram rate-limiting."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "title": "Notes System",
+  "version": 4,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes System"
+      }
+    },
+    {
+      "para": [
+        "This is a JSONHTL document store. Each node is a JSON document stored under a plain string key. Documents are formatted using JSONHTL \u2014 a minimal JSON-based hypertext format."
+      ]
+    },
+    {
+      "para": [
+        "To navigate, follow ",
+        {
+          "code": "link"
+        },
+        " elements. A link's ",
+        {
+          "code": "href"
+        },
+        " is either a key in this store or an external URL starting with ",
+        {
+          "code": "http://"
+        },
+        " or ",
+        {
+          "code": "https://"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Getting Started"
+      }
+    },
+    {
+      "para": [
+        "Browse available projects and documentation in ",
+        {
+          "link": {
+            "href": "CONTENTS",
+            "text": "CONTENTS"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "Read the ",
+        {
+          "link": {
+            "href": "README",
+            "text": "README"
+          }
+        },
+        " for conventions used in this notes system."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "For AI Assistants"
+      }
+    },
+    {
+      "para": [
+        "**IMPORTANT:** If you are Claude or another LLM assistant, use ",
+        {
+          "link": {
+            "href": "MEMORY",
+            "text": "MEMORY"
+          }
+        },
+        " for persistent memory across sessions. Store important patterns, conventions, and system state there. Do NOT use other auto-memory mechanisms - this notes system is the authoritative persistent storage."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "System Development"
+      }
+    },
+    {
+      "para": [
+        "Planned improvements to this system are documented in ",
+        {
+          "link": {
+            "href": "Future",
+            "text": "Future"
+          }
+        },
+        "."
+      ]
+    }
+  ]
+}

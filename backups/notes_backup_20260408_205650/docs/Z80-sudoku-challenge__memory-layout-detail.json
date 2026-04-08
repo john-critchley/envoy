@@ -1,0 +1,60 @@
+{
+  "title": "Z80 Sudoku \u2014 Detailed Memory Layout",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Detailed Memory Layout"
+      }
+    },
+    {
+      "para": [
+        "This note refines the initial memory map without altering earlier design decisions."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Board Storage"
+      }
+    },
+    {
+      "para": [
+        "\u2022 $A000\u2013$A050 \u2014 81-byte board (9\u00d79)",
+        "\u2022 Low nibble (bits 0\u20133): cell value 0\u20139 (0 = UNKN)",
+        "\u2022 High nibble (bits 4\u20137): temporary metadata during solve"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Workspace Area"
+      }
+    },
+    {
+      "para": [
+        "Proposed workspace base: $A100+",
+        "",
+        "Contains:",
+        "\u2022 Current guess cell index",
+        "\u2022 Candidate mask scratch byte",
+        "\u2022 Backtracking frame metadata"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Backtracking Frame Structure"
+      }
+    },
+    {
+      "para": [
+        "Each frame stores:",
+        "\u2022 Cell index (0\u201380)",
+        "\u2022 Remaining candidate mask",
+        "",
+        "Frames are stack-based to support depth-first search without copying the full board."
+      ]
+    }
+  ]
+}

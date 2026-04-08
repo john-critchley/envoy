@@ -1,0 +1,265 @@
+{
+  "title": "MEMORY - Claude Auto Memory",
+  "version": 4,
+  "created": "2026-02-12",
+  "updated": "2026-04-03",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Claude Auto Memory"
+      }
+    },
+    {
+      "para": [
+        "This document contains persistent memory for Claude across sessions. Updated when patterns, conventions, or important system state changes."
+      ]
+    },
+    {
+      "para": [
+        "Navigation: ",
+        {
+          "link": {
+            "href": "CONTENTS",
+            "text": "CONTENTS"
+          }
+        },
+        " \u2014 full index of all notes and projects"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Notes System Conventions (CRITICAL)"
+      }
+    },
+    {
+      "para": [
+        "**When creating or updating notes, ALWAYS:**"
+      ]
+    },
+    {
+      "para": [
+        "1. **Read before write** - Use notes read <key> to check existing content first"
+      ]
+    },
+    {
+      "para": [
+        "2. **Create JSON files** - Use Write tool to create JSONHTL JSON in /tmp"
+      ]
+    },
+    {
+      "para": [
+        "3. **Load with -d flag** - Use notes load -d <key> /tmp/file.json"
+      ]
+    },
+    {
+      "para": [
+        "4. **Link from parent** - IMMEDIATELY update parent page to add link to new child"
+      ]
+    },
+    {
+      "para": [
+        "5. **Preserve metadata** - Keep version, created, title, tags, updated fields"
+      ]
+    },
+    {
+      "para": [
+        "6. **Increment version** - Always increment version number when updating"
+      ]
+    },
+    {
+      "para": [
+        "7. **Add updated date** - Set updated: YYYY-MM-DD when modifying"
+      ]
+    },
+    {
+      "para": [
+        "8. **Preserve links** - Never remove links to child notes without checking"
+      ]
+    },
+    {
+      "para": [
+        "9. **Workspace temp files only** - When preparing JSON for notes load, write temp files under the current project directory (for example ./tmp), not outside the workspace."
+      ]
+    },
+    {
+      "para": [
+        "10. **Use notes as primary memory** - Prefer updating the notes system over local .md memory files for cross-project and cross-LLM continuity. If needed, .md may mirror notes but must not be the primary record."
+      ]
+    },
+    {
+      "para": [
+        "**Critical reference:** ",
+        {
+          "link": {
+            "href": "README/orphaning",
+            "text": "Avoiding Orphaned Notes and Information Loss"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "JSONHTL Structure Template"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\n  \"title\": \"Document Title\",\n  \"version\": 1,\n  \"created\": \"YYYY-MM-DD\",\n  \"updated\": \"YYYY-MM-DD\",\n  \"content\": [\n    {\"heading\": {\"level\": 1, \"text\": \"Title\"}},\n    {\"para\": [\"Text with \", {\"link\": {\"href\": \"key\", \"text\": \"link\"}}, \" inline\"]},\n    {\"para\": [\"\\u2022 Bullet point\"]},\n    {\"codeblock\": {\"lang\": \"python\", \"body\": \"code here\"}}\n  ]\n}"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Envoy System - Current State"
+      }
+    },
+    {
+      "para": [
+        "**Last Updated:** 2026-02-12 17:21"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Operational Status"
+      }
+    },
+    {
+      "para": [
+        "Fully operational. All critical bugs resolved. System successfully processing emails with enhanced logging."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Recent Changes (2026-02-12)"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Fixed schema generation bug (YAML\u2192JSON in inline_schema_refs.py)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fixed email move operations bug (gathered emails not in msg_id_map)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Added flags field to EmailSearch (SEEN/UNSEEN/FLAGGED/ANSWERED)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Enhanced action logging with counts and per-item details"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Increased max_continuous_iterations from 2 to 8"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Configuration"
+      }
+    },
+    {
+      "para": [
+        "\u2022 API key source: ~/.bashrcs/api_keys"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cron schedule: :00, :10, :20, :30, :40, :50 (6-22 hours)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Test account: envoy_test@critchley.biz \u2192 ~/py/envoy/responses/"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Schema: new_envoy_response_schema.json (JSON format)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Start instructions: envoy/start v7"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Key Documentation"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy",
+            "text": "envoy"
+          }
+        },
+        " (v7) - Main page with all links"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/bugs-2026-02-12",
+            "text": "envoy/bugs-2026-02-12"
+          }
+        },
+        " - Critical bug fixes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/logging",
+            "text": "envoy/logging"
+          }
+        },
+        " - Logging system"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/flags-feature",
+            "text": "envoy/flags-feature"
+          }
+        },
+        " - Flags feature"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/recent-updates",
+            "text": "envoy/recent-updates"
+          }
+        },
+        " - Full changelog"
+      ]
+    }
+  ]
+}

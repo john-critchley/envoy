@@ -1,0 +1,86 @@
+{
+  "title": "Current Storage \u2014 GDBM Files",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Current Storage"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "~/.email3.mail.gdbm (raw mail store)"
+      }
+    },
+    {
+      "para": [
+        "**Key:** POP3 UIDL (bytes). **Value:** raw RFC 5322 message bytes exactly as fetched from POP3. Effectively: `UIDL \u2192 raw_rfc822_bytes`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "~/.email3.meta.gdbm (metadata store)"
+      }
+    },
+    {
+      "para": [
+        "Used in `process_emails.do_processing` as a generic metadata db. Not yet used to build a Message-ID \u2192 UIDL index."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "~/.jobserve.gdbm (JobServe processed data)"
+      }
+    },
+    {
+      "para": [
+        "**Key:** Message-ID. **Value:** structured metadata (job type, parsed job, scores, etc). See ",
+        {
+          "link": {
+            "href": "popit3/job-analysis",
+            "text": "Job Analysis"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "David Lloyd stores"
+      }
+    },
+    {
+      "para": [
+        "~/.mail/.booking_map2.gdbm \u2014 maps booking reference \u2192 list of `[Message-ID, UIDL]` pairs."
+      ]
+    },
+    {
+      "para": [
+        "~/.mail/.bookings_db2.gdbm \u2014 booking records keyed by booking reference."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Observation"
+      }
+    },
+    {
+      "para": [
+        "The raw-mail database is UIDL-keyed, while downstream processors (JobServe, David Lloyd) use Message-ID as their primary key. This mismatch is the source of the ",
+        {
+          "link": {
+            "href": "STATE_OF_PLAY/lookup-tension",
+            "text": "lookup tension"
+          }
+        },
+        "."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "title": "Deterministic Fill Loop (Full Implementation)",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "DeterministicFillLoop \u2014 Full Board Scan"
+      }
+    },
+    {
+      "para": [
+        "This routine repeatedly scans all 81 cells, builds candidate masks for empty cells, fills naked singles, and repeats until no further progress is possible."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "High-Level Structure"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "DeterministicFillLoop:\n\nOuterLoop:\n    LD   D,0              ; D = progress flag (0 = none this pass)\n\n    LD   HL,BoardBase     ; HL points to first cell\n    LD   B,9              ; row counter\n\nRowLoop:\n    LD   C,9              ; column counter\n\nColLoop:\n    LD   A,(HL)\n    OR   A\n    JR   NZ,NextCell      ; skip filled cells\n\n    ; --- Empty cell ---\n    PUSH HL               ; preserve cell pointer\n\n    CALL BuildCandidateMask   ; returns BC = mask\n\n    LD   A,B\n    OR   C\n    JR   Z,Contradiction      ; no candidates\n\n    CALL SingleCandidateFromMask\n    JR   Z,NotSingle          ; Z=1 means not single\n\n    ; --- Single found ---\n    POP  HL\n    LD   (HL),A               ; write digit 1\u20139\n    LD   D,1                  ; mark progress\n    JR   Advance\n\nNotSingle:\n    POP  HL\n    JR   Advance\n\nNextCell:\n    ; already filled\n\nAdvance:\n    INC  HL\n    DEC  C\n    JR   NZ,ColLoop\n\n    DEC  B\n    JR   NZ,RowLoop\n\n    LD   A,D\n    OR   A\n    JR   NZ,OuterLoop     ; repeat if progress made\n\n    RET                   ; stable \u2014 deterministic phase complete\n\nContradiction:\n    ; BC == 0 at some empty cell\n    ; Signal failure via Z flag set\n    XOR  A\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design Notes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 D register is used as a per-pass progress flag."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 HL linearly traverses BoardBase (row-major layout, 81 bytes)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Contradiction detected immediately when BC == 0."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Outer loop repeats until a full pass produces no writes."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Deterministic phase terminates in stable fixed point state."
+      ]
+    }
+  ]
+}

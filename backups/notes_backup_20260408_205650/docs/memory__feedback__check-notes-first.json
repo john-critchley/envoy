@@ -1,0 +1,29 @@
+{
+  "title": "Feedback: Check notes before investigating infrastructure",
+  "version": 1,
+  "created": "2026-04-08",
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Feedback: Check notes before investigating infrastructure"
+      }
+    },
+    {
+      "para": [
+        "Before spending time investigating how infrastructure works (server startup, auth, ports, proxy, env vars, service topology), check the notes system first."
+      ]
+    },
+    {
+      "para": [
+        "Why: Spent significant time tracing gdata server on noodle, ~/.oauth_env, ~/.rc, s5pin \u2014 all already documented in memory/envoy/infrastructure. Investigation was unnecessary."
+      ]
+    },
+    {
+      "para": [
+        "How to apply: read memory/envoy and follow child links (especially memory/envoy/infrastructure) before any exploratory investigation. Only investigate from scratch if notes don\u2019t cover it \u2014 then document what you find."
+      ]
+    }
+  ]
+}

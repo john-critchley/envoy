@@ -1,0 +1,97 @@
+{
+  "title": "Envoy vs LangChain / LangGraph \u2014 Deep Dive (TODO)",
+  "version": 1,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy vs LangChain / LangGraph"
+      }
+    },
+    {
+      "para": [
+        "Parent: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/todo",
+            "text": "TODO"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "Status: stub \u2014 to be worked through properly"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Goal"
+      }
+    },
+    {
+      "para": [
+        "Understand the mapping between Envoy's bespoke architecture and LangGraph's model. This serves two purposes: (1) close the framework familiarity gap, (2) give concrete interview talking points that bridge both worlds."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Questions to Answer"
+      }
+    },
+    {
+      "para": [
+        "\u2022 How does LangGraph's StateGraph map to Envoy's phase FSM?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 How does LangGraph handle memory \u2014 short-term checkpointing and long-term stores?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 What does Envoy do that LangGraph doesn't provide out of the box (e.g. IMAP workspace, WebDAV delivery, continuation emails)?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 What does LangGraph provide that Envoy reimplements by hand (e.g. state persistence, tool routing, observability)?"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Would a LangGraph port of Envoy be simpler, more complex, or just different?"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "To Do"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Read LangGraph conceptual docs \u2014 StateGraph, nodes, edges, checkpointers"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Build a minimal LangGraph FSM that mirrors Envoy's triage\u2192gathering\u2192working\u2192composing\u2192complete flow"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Compare checkpointing mechanism vs Envoy's continuation email approach"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Write up findings here"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "title": "The Lookup Tension",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "The Lookup Tension"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why Message-ID Lookup Requires Scanning"
+      }
+    },
+    {
+      "para": [
+        "Because `~/.email3.mail.gdbm` is keyed by UIDL, given only a Message-ID there is no direct key lookup. To answer \"give me the raw email for Message-ID X\" you must either:"
+      ]
+    },
+    {
+      "para": [
+        "1. **Scan** the whole UIDL \u2192 raw_bytes database, parse headers until you find a match"
+      ]
+    },
+    {
+      "para": [
+        "2. Have (or build) an **index** that maps Message-ID \u2192 UIDL"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "When to Pay the Parsing Cost"
+      }
+    },
+    {
+      "para": [
+        "Indexing needs parsing too \u2014 but the key is *when* you pay that cost:"
+      ]
+    },
+    {
+      "para": [
+        "**Bad:** Pay it at lookup time by scanning everything repeatedly."
+      ]
+    },
+    {
+      "para": [
+        "**Good:** Pay it at ingest time (when you already fetched the message), and store an index entry."
+      ]
+    },
+    {
+      "para": [
+        "This does not require a major rewrite, but it does add a deliberate index build/update step in the ingest pipeline. See ",
+        {
+          "link": {
+            "href": "STATE_OF_PLAY/planned-indexes",
+            "text": "Planned Indexes"
+          }
+        },
+        "."
+      ]
+    }
+  ]
+}

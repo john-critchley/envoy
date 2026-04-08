@@ -1,0 +1,185 @@
+{
+  "title": "Claude Code Memory \u2014 Envoy Project",
+  "version": 7,
+  "created": "2026-02-28",
+  "updated": "2026-03-23",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Claude Code Memory \u2014 Envoy Project"
+      }
+    },
+    {
+      "para": [
+        "Envoy-specific memory. Read at the start of any envoy session, after ",
+        {
+          "code": "memory/john"
+        },
+        ". Follow child links for detail."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Topics"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "memory/envoy/notes-system",
+            "text": "Notes System"
+          }
+        },
+        " \u2014 commands, write workflow, conventions, what well-structured means"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "memory/envoy/orchestrator",
+            "text": "Orchestrator"
+          }
+        },
+        " \u2014 phase model, IMAP, action dispatch, daemon mode, hot-reload, inject_email"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "memory/envoy/infrastructure",
+            "text": "Infrastructure"
+          }
+        },
+        " \u2014 startup chain, envoy-runas C wrapper, rc script, cron, envoy.log, weekly maintenance"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "memory/envoy/bugs",
+            "text": "Known Bugs & Issues"
+          }
+        },
+        " \u2014 open and fixed bugs, what to watch for"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "memory/envoy/testing",
+            "text": "Testing & Debugging"
+          }
+        },
+        " \u2014 workflow, tools, inject_email.py, diag scripts"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "memory/envoy/webdav",
+            "text": "WebDAV"
+          }
+        },
+        " \u2014 folder locations, HTML conventions"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "memory/envoy/smtp",
+            "text": "SMTP / Email Delivery"
+          }
+        },
+        " \u2014 relay setup, Brevo, DNS records, open problems"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/api-calls",
+            "text": "API Calls"
+          }
+        },
+        " \u2014 design for Python and HTTP/REST calls from LLM; not yet implemented"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/architecture-review",
+            "text": "Architecture Review"
+          }
+        },
+        " \u2014 comparison of envoy vs leaked Claude Code internals (KAIROS, ULTRAPLAN, COORDINATOR MODE); parallelism via agent email idea"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "If Things Seem Vague (e.g. after conversation compacting)"
+      }
+    },
+    {
+      "para": [
+        "Re-read only what you need \u2014 don't load everything:"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "notes read memory/envoy/orchestrator"
+        },
+        "  \u2014 SMTP routing, phase model, daemon mode",
+        {
+          "code": "notes read memory/envoy/infrastructure"
+        },
+        "  \u2014 rc script, envoy-runas, cron",
+        {
+          "code": "notes read memory/envoy/testing"
+        },
+        "  \u2014 how to run a test",
+        {
+          "code": "notes read memory/envoy/bugs"
+        },
+        "  \u2014 known issues"
+      ]
+    },
+    {
+      "para": [
+        "Do NOT rely on conversation history after compacting \u2014 it may be summarised and lossy. Check notes first, then code, then ask."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/mcp-server-setup",
+            "text": "MCP Server Setup"
+          }
+        },
+        " \u2014 claude.ai custom connector, OAuth, Streamable HTTP, Apache config, how to start"
+      ]
+    }
+  ]
+}

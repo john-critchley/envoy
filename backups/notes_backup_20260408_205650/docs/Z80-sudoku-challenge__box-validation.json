@@ -1,0 +1,145 @@
+{
+  "title": "Z80 Sudoku \u2014 3x3 Box Validation Routine",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "3\u00d73 Box Validation"
+      }
+    },
+    {
+      "para": [
+        "Validates each of the nine 3\u00d73 sub-grids for duplicate digits (1\u20139). Zero values are ignored. Uses bitmask duplicate detection identical to row and column validators."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Memory Model"
+      }
+    },
+    {
+      "para": [
+        "Board base address: $A000 (81 bytes, row-major)."
+      ]
+    },
+    {
+      "para": [
+        "Cell value stored in low nibble (bits 0\u20133). High nibble reserved."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Algorithm"
+      }
+    },
+    {
+      "para": [
+        "1. For each of 9 boxes, compute base offset: 0,3,6,27,30,33,54,57,60 (relative to $A000)."
+      ]
+    },
+    {
+      "para": [
+        "2. Clear 9-bit mask (stored in 16-bit register pair)."
+      ]
+    },
+    {
+      "para": [
+        "3. Iterate 3 rows \u00d7 3 columns within box:"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 Read cell value."
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 Mask low nibble."
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 If zero, skip."
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 Compute bit = 1 << (value-1)."
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 If bit already set \u2192 invalid."
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 Else set bit and continue."
+      ]
+    },
+    {
+      "para": [
+        "4. Within box traversal:"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 Move +1 across columns."
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 After 3 columns, add +6 to reach next box row (net +9 from row start)."
+      ]
+    },
+    {
+      "para": [
+        "5. If all boxes validated with no duplicates, return success."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Register Strategy"
+      }
+    },
+    {
+      "para": [
+        "HL \u2192 pointer into board."
+      ]
+    },
+    {
+      "para": [
+        "DE \u2192 base address for current box."
+      ]
+    },
+    {
+      "para": [
+        "BC \u2192 loop counters (box index and inner cell counter)."
+      ]
+    },
+    {
+      "para": [
+        "AF/alternate register set may be used for mask manipulation."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Return Convention"
+      }
+    },
+    {
+      "para": [
+        "Z flag set on success."
+      ]
+    },
+    {
+      "para": [
+        "NZ flag set if duplicate detected."
+      ]
+    }
+  ]
+}

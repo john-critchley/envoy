@@ -1,0 +1,191 @@
+{
+  "title": "Development & Recent Changes",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Development Notes"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Recent Changes (January 2026)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Email Classification System"
+      }
+    },
+    {
+      "para": [
+        "Date: 2026-01-22",
+        "Status: Implemented and deployed",
+        "",
+        "What changed:",
+        "Restructured email handling to classify and separate different email types into three categories with separate reporting"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "1. Job Alert/Suggestion Records"
+      }
+    },
+    {
+      "para": [
+        "Classification: job_type = 'alert' or 'suggestion'",
+        "Processing:",
+        "  \u2022 AI-scored against CV using GPT-4o-mini",
+        "  \u2022 Stored with full parsed job data and scores",
+        "  \u2022 Included in main 'Scored Jobs' report table",
+        "  \u2022 Auto-deleted after 14 days",
+        "Example: {'job_type': 'alert', 'score': 8, 'parsed_job': {...}, 'score_reason': '...'}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "2. Application Confirmation Records"
+      }
+    },
+    {
+      "para": [
+        "Classification: job_type = 'application'",
+        "Purpose: Track when you applied for jobs",
+        "Features:",
+        "  \u2022 JobServe application confirmations",
+        "  \u2022 Stored with job_type: 'application' marker",
+        "  \u2022 Shown in separate 'Job Applications' report table",
+        "  \u2022 Includes DateTime and Subject",
+        "  \u2022 Auto-deleted after 28 days",
+        "  \u2022 Separate from main jobs table (no scores)",
+        "Example: {'job_type': 'application', 'parsed_application': {...}}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "3. Unclassified Email Records"
+      }
+    },
+    {
+      "para": [
+        "Classification: unclassified = {} (empty marker)",
+        "Purpose: Debug and visibility",
+        "Features:",
+        "  \u2022 Emails that don't match alert/suggestion/application patterns",
+        "  \u2022 Stored with unclassified: {} marker (sub-structure)",
+        "  \u2022 Shown in separate 'Unclassified Emails' report table",
+        "  \u2022 Includes DateTime and Subject",
+        "  \u2022 No auto-deletion (kept for debugging)",
+        "Example: {'unclassified': {}, 'subject': '...', 'date': '...'}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Files Modified"
+      }
+    },
+    {
+      "para": [
+        "newparser_jobserve.py:",
+        "  \u2022 classify_job() - Added logic to classify emails into three types",
+        "  \u2022 Application handling - Confirmed applications stored with classification",
+        "  \u2022 Unclassified handling - New unclassified records marked with empty sub-structure",
+        "",
+        "job_analysis_report.py:",
+        "  \u2022 generate_html_table() - Now filters OUT applications and unclassified",
+        "  \u2022 generate_applications_table() - NEW - Shows application confirmations",
+        "  \u2022 generate_unclassified_table() - NEW - Shows unclassified emails",
+        "  \u2022 create_full_html_document() - Updated to include all three tables",
+        "  \u2022 process_job_analysis() - Enhanced cleanup (14 days for jobs, 28 for apps)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Testing & Verification"
+      }
+    },
+    {
+      "para": [
+        "Verified 2026-01-22 reprocess run:",
+        "  \u2705 129 total records loaded from database",
+        "  \u2705 90 scored jobs correctly identified",
+        "  \u2705 2 application confirmations properly classified",
+        "  \u2705 37 unclassified emails detected",
+        "  \u2705 Report generated with three separate tables",
+        "  \u2705 Old records (37 jobs >14 days) deleted, UIDs returned for email cleanup"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Database Schema Evolution"
+      }
+    },
+    {
+      "para": [
+        "Before: All job records mixed in single table",
+        "After: Same table, but with classification markers:",
+        "  \u2022 Scored: {'job_type': 'alert|suggestion', 'score': N, ...}",
+        "  \u2022 Applications: {'job_type': 'application', ...}",
+        "  \u2022 Unclassified: {'unclassified': {}, ...}",
+        "",
+        "Benefit: No separate DB files, single source of truth"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Metrics (as of 2026-01-22)"
+      }
+    },
+    {
+      "para": [
+        "Total emails processed: 129",
+        "Scored opportunities: 90",
+        "Application confirmations: 2",
+        "Unclassified: 37",
+        "Report tables: 3 (Scored Jobs, Applications, Unclassified)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Future Enhancements"
+      }
+    },
+    {
+      "para": [
+        "Planned improvements:",
+        "\u2022 Machine learning on user feedback to fine-tune scoring",
+        "\u2022 Email threading/conversation grouping",
+        "\u2022 Advanced filtering (by salary, location, skills)",
+        "\u2022 Integration with calendar for interview scheduling",
+        "\u2022 Batch application actions",
+        "\u2022 Email template suggestions for applications"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Code Quality"
+      }
+    },
+    {
+      "para": [
+        "Standards: Python 3.9+, PEP8 style",
+        "Testing: Unit tests in tests/ directory",
+        "Linting: flake8 configuration in project root",
+        "Type hints: Gradually being added",
+        "Documentation: This notes system + inline comments"
+      ]
+    }
+  ]
+}

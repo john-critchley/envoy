@@ -1,0 +1,154 @@
+{
+  "title": "insta-prune \u2014 Scripts",
+  "version": 1,
+  "created": "2026-03-15",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Scripts"
+      }
+    },
+    {
+      "para": [
+        "`launch-4.py` is the current main script. Earlier versions (`launch.py`, `launch-1.py`, `launch-2.py`) are kept for reference."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "launch-4.py \u2014 Automated Unfollow Loop"
+      }
+    },
+    {
+      "para": [
+        "Unfollows every account on `john_appreciates` one at a time, in order of the following list, until the following count reaches zero."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Configuration"
+      }
+    },
+    {
+      "para": [
+        "`PAUSE` env var \u2014 seconds to wait between iterations (default 6). Example: `PAUSE=10 python launch-4.py`"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Flow per iteration"
+      }
+    },
+    {
+      "para": [
+        "1. Load profile page `https://www.instagram.com/john_appreciates/`"
+      ]
+    },
+    {
+      "para": [
+        "2. Read following count from the header span. If 0, stop."
+      ]
+    },
+    {
+      "para": [
+        "3. Click the following count to open the following list dialog."
+      ]
+    },
+    {
+      "para": [
+        "4. Wait for dialog entries (buttons with class `_ap3a`) to appear."
+      ]
+    },
+    {
+      "para": [
+        "5. Extract the first user's profile URL and append it to `profile_urls` file (one URL per line, duplicates OK \u2014 use `uniq` later)."
+      ]
+    },
+    {
+      "para": [
+        "6. Read the first entry's button text:"
+      ]
+    },
+    {
+      "para": [
+        "   - **Following** \u2192 click it, wait for Unfollow confirmation dialog, click Unfollow, wait for button to flip to Follow."
+      ]
+    },
+    {
+      "para": [
+        "   - **Follow** \u2192 the account is already not followed; close dialog with the X button."
+      ]
+    },
+    {
+      "para": [
+        "   - **Anything else** \u2192 unexpected state; save screenshot + HTML as evidence, then close dialog."
+      ]
+    },
+    {
+      "para": [
+        "7. Wait `PAUSE` seconds, then repeat."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Output files"
+      }
+    },
+    {
+      "para": [
+        "`profile_urls` \u2014 one Instagram profile URL per line for every account processed."
+      ]
+    },
+    {
+      "para": [
+        "`screenshot-NNN-<label>.png` / `page-NNN-<label>.html` \u2014 screenshot and HTML saved at every key step (profile load, following list, before/after each click). Zero-padded 3-digit step counter."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Key XPaths"
+      }
+    },
+    {
+      "para": [
+        "- Following count: `//a[contains(@href,'/following/')]//span[contains(@class,'html-span')]`"
+      ]
+    },
+    {
+      "para": [
+        "- Dialog: `//div[@role='dialog']`"
+      ]
+    },
+    {
+      "para": [
+        "- Entry buttons: `//div[@role='dialog']//div[contains(@class,'_ap3a')]`"
+      ]
+    },
+    {
+      "para": [
+        "- Unfollow confirm button: `//button[text()='Unfollow']`"
+      ]
+    },
+    {
+      "para": [
+        "- Close dialog: `//div[@role='dialog']//button[.//*[@aria-label='Close']]`"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Known issues / TODO"
+      }
+    },
+    {
+      "para": [
+        "- **Approval-required accounts**: some private accounts may show a different confirmation when unfollowing (\"you'll have to re-request\"). The script hits the unexpected-state branch and saves evidence. Not yet handled."
+      ]
+    }
+  ]
+}

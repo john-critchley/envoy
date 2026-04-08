@@ -1,0 +1,131 @@
+{
+  "title": "MCP Implementation Guide (Python)",
+  "version": 1,
+  "created": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "MCP Implementation Guide (Python)"
+      }
+    },
+    {
+      "para": [
+        "Hard-won knowledge from implementing gdata-server with both SSE and Streamable HTTP transports. SDK version: mcp 1.26.0, Starlette 0.48.0."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Transport Types"
+      }
+    },
+    {
+      "para": [
+        "Two MCP transports exist. They are NOT interchangeable:"
+      ]
+    },
+    {
+      "para": [
+        "SSE (Server-Sent Events): GET opens persistent stream; client POSTs replies to a separate /messages/ endpoint. Used by Claude Code CLI (--transport sse)."
+      ]
+    },
+    {
+      "para": [
+        "Streamable HTTP: single POST per request, response returned as SSE stream or JSON in same HTTP response. Used by claude.ai web/mobile. claude.ai will NOT work with SSE \u2014 it times out with 408."
+      ]
+    },
+    {
+      "para": [
+        "Both can run on the same port using method dispatch: SSE uses GET /mcp/, Streamable HTTP uses POST /mcp/. They must use separate Server instances (see below)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Critical Pitfalls"
+      }
+    },
+    {
+      "para": [
+        "1. Never share a Server instance between transports. SSE calls mcp_server.run() which conflicts with StreamableHTTPSessionManager internal state. Symptom: ClosedResourceError, 406 errors, tool calls hang. Fix: call a factory function to create a fresh Server for each transport."
+      ]
+    },
+    {
+      "para": [
+        "2. SSE messages path must have trailing slash. SseServerTransport(\"/mcp/messages/\") not \"/mcp/messages\". Starlette Mount redirects exact-match paths with 307, and the MCP SDK SSE client does not follow POST redirects. Symptom: tool calls return 406 or time out."
+      ]
+    },
+    {
+      "para": [
+        "3. SSE endpoint handler must return Response(). Route endpoints are wrapped by Starlette request_response() which calls response = await f(request) then await response(...). If handle_sse returns None, you get: TypeError: NoneType object is not callable."
+      ]
+    },
+    {
+      "para": [
+        "4. Use pure ASGI middleware for auth, not BaseHTTPMiddleware. BaseHTTPMiddleware buffers the entire response body before sending, which breaks SSE streaming. Write __call__(self, scope, receive, send) directly."
+      ]
+    },
+    {
+      "para": [
+        "5. Apache ProxyPass double-path bug. Using ProxyPass inside a Location block appends the full request path to the proxy URL (/mcp becomes /mcp//mcp). Fix: use top-level ProxyPass directives only."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Minimal Dual-Transport App Structure"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "from mcp.server import Server\nfrom mcp.server.sse import SseServerTransport\nfrom mcp.server.streamable_http_manager import StreamableHTTPSessionManager\nimport contextlib\nfrom starlette.applications import Starlette\nfrom starlette.routing import Mount, Route\nfrom starlette.responses import Response\n\ndef make_server() -> Server:\n    \"\"\"Factory \u2014 call once per transport, never share instances.\"\"\"\n    s = Server(\"myserver\")\n    @s.list_tools()\n    async def list_tools(): ...\n    @s.call_tool()\n    async def call_tool(name, arguments): ...\n    return s\n\ndef make_app():\n    routes = []\n\n    # SSE transport (Claude Code CLI)\n    sse = SseServerTransport(\"/mcp/messages/\")  # trailing slash required\n    sse_server = make_server()\n    async def handle_sse(request):\n        async with sse.connect_sse(request.scope, request.receive, request._send) as (r, w):\n            await sse_server.run(r, w, sse_server.create_initialization_options())\n        return Response()  # required\n    routes += [\n        Route(\"/mcp/\", endpoint=handle_sse, methods=[\"GET\"]),\n        Mount(\"/mcp/messages\", app=sse.handle_post_message),\n    ]\n\n    # Streamable HTTP transport (claude.ai web/mobile)\n    sh_server = make_server()\n    sm = StreamableHTTPSessionManager(sh_server, stateless=True)\n    @contextlib.asynccontextmanager\n    async def lifespan(app):\n        async with sm.run(): yield\n    routes.append(Mount(\"/mcp\", app=sm.handle_request))\n\n    return Starlette(routes=routes, lifespan=lifespan)"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Apache Reverse Proxy for claude.ai (Streamable HTTP)"
+      }
+    },
+    {
+      "para": [
+        "flushpackets=on is required. Use top-level ProxyPass, not Location blocks."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "apache",
+        "body": "# /mcp (no slash) and /mcp/ both forward correctly\nProxyPassMatch ^/mcp$ http://127.0.0.1:8023/mcp/ flushpackets=on\nProxyPass /mcp/ http://127.0.0.1:8023/mcp/ flushpackets=on\nProxyPassReverse /mcp/ http://127.0.0.1:8023/mcp/"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "TransportSecuritySettings (DNS Rebinding Protection)"
+      }
+    },
+    {
+      "para": [
+        "When security_settings=None, DNS protection is DISABLED by default (backward compat). To enable: pass TransportSecuritySettings(allowed_hosts=[\"myhost:*\"], allowed_origins=[\"https://myhost:*\"]). Empty allowed_hosts=[] with protection enabled blocks all requests."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Testing"
+      }
+    },
+    {
+      "para": [
+        "Use mcp.client.sse.sse_client and mcp.client.streamable_http.streamablehttp_client (note: streamablehttp not streamable_http). Start server in background thread with uvicorn. Wrap async tests with asyncio.run(asyncio.wait_for(coro, timeout=N)). No pytest-asyncio needed."
+      ]
+    },
+    {
+      "para": [
+        "See ~/py/gdata-server/test_mcp_transports.py for a complete working example with 17 tests covering both transports, auth, round-trips, and cross-transport data visibility."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "title": "Ask - Design Decisions and Rationale",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Design Decisions"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why Structured Output via Schema?"
+      }
+    },
+    {
+      "para": [
+        "Problem: Raw LLM responses are unstructured and hard to parse",
+        "Solution: OpenAI schema parameter enforces strict JSON structure",
+        "Benefit: document_generator.py can reliably extract CV/cover letter data",
+        "Trade-off: Schema must be carefully designed to constrain LLM output"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why Multiple PDF Libraries?"
+      }
+    },
+    {
+      "para": [
+        "PDFs are complex and extraction varies by PDF encoding",
+        "Priority order: pdfplumber (most reliable) \u2192 pypdf \u2192 PyPDF2",
+        "Fallback: Try each until one succeeds",
+        "Benefit: Handles PDFs created by different tools without user intervention"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why --no-document-references Flag?"
+      }
+    },
+    {
+      "para": [
+        "By default: LLM sees filename headers and is told to reference documents",
+        "Useful for: Document comparison, Q&A tasks where context matters",
+        "For jobs: CV and job description are inputs, not documents to reference",
+        "Flag removes headers: Cleaner JSON without instruction to cite sources",
+        "Benefit: Structured output is cleaner, easier to parse"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why Markdown Parsing in document_generator.py?"
+      }
+    },
+    {
+      "para": [
+        "Schema returns plain text fields with embedded **bold** markers",
+        "Full Markdown support (headers, lists) conflicts with structured schema",
+        "Limited parsing: **bold** only",
+        "Benefit: Simple formatting in JSON without complex markdown rendering"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why YAML Compatibility in JSON?"
+      }
+    },
+    {
+      "para": [
+        "LLM outputs JSON (structured format)",
+        "document_generator uses YAML parser (more flexible)",
+        "YAML is superset of JSON - all valid JSON is valid YAML",
+        "Benefit: Flexibility if JSON needs to be hand-edited as YAML later"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why Tight Document Formatting?"
+      }
+    },
+    {
+      "para": [
+        "CV space is premium (fit on 1-2 pages)",
+        "Narrow margins: 0.5 inches (vs standard 1 inch)",
+        "Small font: 10.5pt (vs 11pt standard)",
+        "Minimal spacing: Pt(2) between elements",
+        "Benefit: Maximize content without looking cramped"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why System Prompt is Long and Detailed?"
+      }
+    },
+    {
+      "para": [
+        "Problem: Generic LLM responses over-exaggerate skills",
+        "Constraint: Detailed rules prevent hallucination (invent skills not in CV)",
+        "Emphasis: NEVER fabricate, NEVER add version numbers, NEVER exaggerate",
+        "Consequence: Longer prompt = better output quality for job applications"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why separate apply.sh from ask_with_files_structured.py?"
+      }
+    },
+    {
+      "para": [
+        "ask is a general-purpose tool (any files, any question)",
+        "apply.sh specializes ask for job applications",
+        "Benefit: ask remains flexible for other uses",
+        "apply.sh encapsulates: system prompt, schema path, CV source file"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Data Flow Philosophy"
+      }
+    },
+    {
+      "para": [
+        "Simple pipeline: Ask \u2192 JSON \u2192 DOCX",
+        "Each tool does one thing well",
+        "No magic - explicit schema, explicit formatting",
+        "Human readable at each stage (can inspect JSON before DOCX generation)"
+      ]
+    }
+  ]
+}

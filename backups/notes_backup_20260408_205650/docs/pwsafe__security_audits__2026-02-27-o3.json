@@ -1,0 +1,299 @@
+{
+  "title": "Security Audit \u2014 OpenAI o3 (2026-02-27)",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Security Audit \u2014 OpenAI o3 (2026-02-27)"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "pwsafe/security_audits",
+            "text": "security_audits index"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "19 findings: 4 Critical, 4 High, 3 Medium, 4 Low, 4 Info. All Critical and High findings fixed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Critical findings (all fixed)"
+      }
+    },
+    {
+      "para": [
+        "**C1 \u2014 Command injection / text IPC protocol**"
+      ]
+    },
+    {
+      "para": [
+        "Original lock daemon protocol used ",
+        {
+          "code": "\"LOCK <url>\\n\""
+        },
+        ". A URL containing \\n injected extra commands into the child's command loop. An attacker who tricked the user into opening a crafted URL could unlock or overwrite any database the user had locked."
+      ]
+    },
+    {
+      "para": [
+        "Fix: replaced entire protocol with length-prefixed binary frames. See ",
+        {
+          "link": {
+            "href": "pwsafe/story/04-lockd",
+            "text": "04-lockd"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "**C2 \u2014 World-writable cache directory**"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "create_directories()"
+        },
+        " inherits the process umask (often 0022 \u2192 0755). Any local user could read the cached (encrypted) database and run offline attacks, or create symlinks to cause writes to go elsewhere."
+      ]
+    },
+    {
+      "para": [
+        "Fix: explicit ",
+        {
+          "code": "chmod(dir, 0700)"
+        },
+        " after ",
+        {
+          "code": "create_directories()"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "**C3 \u2014 TOCTOU plugin load**"
+      ]
+    },
+    {
+      "para": [
+        "Loader called ",
+        {
+          "code": "access()"
+        },
+        " to check the .so, then ",
+        {
+          "code": "open()"
+        },
+        " for mmap, then ",
+        {
+          "code": "dlopen()"
+        },
+        " on the path \u2014 three separate kernel operations on the same path. A race between any two allowed substituting a malicious library."
+      ]
+    },
+    {
+      "para": [
+        "Fix: one ",
+        {
+          "code": "open(O_RDONLY | O_NOFOLLOW)"
+        },
+        " \u2192 mmap on that fd \u2192 dlopen via ",
+        {
+          "code": "/proc/self/fd/<n>"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "**C4 \u2014 Cross-protocol curl redirect**"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "CURLOPT_FOLLOWLOCATION"
+        },
+        " was enabled with no protocol restriction. A malicious server could 302 a PUT to ",
+        {
+          "code": "file:///etc/shadow"
+        },
+        ", causing pwsafe to overwrite local files."
+      ]
+    },
+    {
+      "para": [
+        "Fix: ",
+        {
+          "code": "CURLOPT_PROTOCOLS_STR = \"https,http\""
+        },
+        ", ",
+        {
+          "code": "CURLOPT_REDIR_PROTOCOLS_STR = \"https,http\""
+        },
+        ", ",
+        {
+          "code": "FOLLOWLOCATION = 0"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "High findings (all fixed)"
+      }
+    },
+    {
+      "para": [
+        "**H5 \u2014 Scheme allows '/' \u2192 path traversal in plugin filename**"
+      ]
+    },
+    {
+      "para": [
+        "Without validation, a scheme like ",
+        {
+          "code": "../evil"
+        },
+        " would produce plugin filename ",
+        {
+          "code": "pwsafe-../evil.so"
+        },
+        " \u2014 escaping the plugin directory. Fix: RFC 3986 \u00a73.1 validation \u2014 scheme must match ",
+        {
+          "code": "[a-zA-Z][a-zA-Z0-9+\\-.]*"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "**H6 \u2014 Symlink attack via file plugin copy_file**"
+      ]
+    },
+    {
+      "para": [
+        "The file plugin used ",
+        {
+          "code": "fs::copy_file"
+        },
+        " with no symlink check. An attacker could replace the destination with a symlink to overwrite arbitrary files. Partially mitigated by the C2 cache directory fix (0700 permissions make symlink creation much harder)."
+      ]
+    },
+    {
+      "para": [
+        "**H7 \u2014 No explicit SSL VERIFYPEER/VERIFYHOST**"
+      ]
+    },
+    {
+      "para": [
+        "libcurl defaults may be overridden by environment. Fix: explicit ",
+        {
+          "code": "CURLOPT_SSL_VERIFYPEER = 1"
+        },
+        ", ",
+        {
+          "code": "CURLOPT_SSL_VERIFYHOST = 2"
+        },
+        " in make_curl()."
+      ]
+    },
+    {
+      "para": [
+        "**H8 \u2014 Unbounded lock response buffer**"
+      ]
+    },
+    {
+      "para": [
+        "The LOCK response body was accumulated into a growing buffer with no size cap. A malicious server could trigger a multi-gigabyte allocation. Fix: 64 KB cap on the LOCK response accumulation buffer."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Medium findings"
+      }
+    },
+    {
+      "para": [
+        "**M \u2014 /proc/self/fd enumeration race** \u2014 between opendir() and the actual fds used. Not exploitable in practice (child runs with no external interaction at that point). Noted, not fixed."
+      ]
+    },
+    {
+      "para": [
+        "**M \u2014 Cache filename collision** \u2014 URL truncation without hashing. Two URLs that share the same 200-byte prefix map to the same cache file. Known architectural limitation; acceptable for single-user use."
+      ]
+    },
+    {
+      "para": [
+        "**M \u2014 Signal-unsafe std::string in lockd** \u2014 child used std::string in the EOF handler (child_unlock_all). Fixed: replaced with stack-allocated C string buffer."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Low findings"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Unchecked return values (several) \u2014 ftell, chmod, others. Some fixed, some noted."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 World-readable .so in dev builds (cwd search in DEVELOPMENT mode). Noted; acceptable for dev builds."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Large stack arrays in lock response parser. Fixed: moved to heap with size cap."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Locale-dependent character comparison in scheme validation. Fixed: explicit ASCII range check."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Info findings"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Plugin ABI signature / Ed25519 verification \u2014 recommended for future work. Not implemented."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Lock token in child process memory \u2014 unavoidable by design; not an issue."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cache file not unlinked on failure \u2014 leaves partial file in cache. Low risk; next fetch overwrites it."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Locale issue in scheme string comparison \u2014 see Low #4 above."
+      ]
+    }
+  ]
+}

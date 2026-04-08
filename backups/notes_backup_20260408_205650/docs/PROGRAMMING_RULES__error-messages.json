@@ -1,0 +1,34 @@
+{
+  "title": "Error Messages",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Error Messages"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "For CLI Users"
+      }
+    },
+    {
+      "para": [
+        "Brief, actionable error messages to stderr. Standard exit codes: 0 (success), 1 (error), 130 (interrupted)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "For Library Users"
+      }
+    },
+    {
+      "para": [
+        "Exceptions propagate with full context. Exception messages include relevant details. Appropriate exception types for different error conditions."
+      ]
+    }
+  ]
+}

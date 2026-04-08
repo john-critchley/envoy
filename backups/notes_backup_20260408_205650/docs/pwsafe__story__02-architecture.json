@@ -1,0 +1,215 @@
+{
+  "title": "02 \u2014 Architecture: plugin ABI, loader, FOpen intercept",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "02 \u2014 Architecture: plugin ABI, loader, FOpen intercept"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "pwsafe/story",
+            "text": "story index"
+          }
+        },
+        " | App docs: ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport"
+          }
+        },
+        " | ",
+        {
+          "link": {
+            "href": "pwsafe/webdav",
+            "text": "webdav"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The plugin ABI (src/os/transport.h)"
+      }
+    },
+    {
+      "para": [
+        "A minimal C struct \u2014 eight function pointers, a version field, and a scheme string. Version 1 has never changed:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "c",
+        "body": "struct PWSTransport {\n  int         abi_version;   /* = 1 */\n  const char *scheme;        /* \"https,http\"  or  \"file\"  or \u2026 */\n  int (*fetch )(url, local_path);             /* GET  \u2192 local file */\n  int (*store )(local_path, url);             /* PUT  \u2190 local file */\n  int (*exists)(url);                          /* HEAD */\n  int (*lock  )(url, token_out, token_len);   /* LOCK  */\n  int (*unlock)(url, token);                  /* UNLOCK */\n  void (*cleanup)(void);\n};"
+      }
+    },
+    {
+      "para": [
+        "All error returns are POSIX errno values. ",
+        {
+          "code": "ENOENT"
+        },
+        " = resource not found, ",
+        {
+          "code": "EBUSY"
+        },
+        " = locked by another client, ",
+        {
+          "code": "ENOTSUP"
+        },
+        " = operation not supported."
+      ]
+    },
+    {
+      "para": [
+        "Each plugin embeds an identity string in the ELF ",
+        {
+          "code": ".comment"
+        },
+        " section: ",
+        {
+          "code": "PWS_TRANSPORT_INFO:1:https,http:WebDAV transport"
+        },
+        ". The loader reads this with mmap + memmem before dlopen, preventing accidental loading of an unrelated ",
+        {
+          "code": ".so"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The plugin loader (src/os/unix/transport.cpp)"
+      }
+    },
+    {
+      "para": [
+        "Key decisions:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Scheme extraction \u2014 ",
+        {
+          "code": "extract_scheme(url)"
+        },
+        " finds the colon, validates every character against RFC 3986 \u00a73.1, and returns \"\" for anything that isn't a well-formed scheme. This prevents path-traversal: a URL like ",
+        {
+          "code": "https/../evil:foo"
+        },
+        " can never produce a scheme with '/' in it, so the plugin filename ",
+        {
+          "code": "pwsafe-<scheme>.so"
+        },
+        " can never escape the plugin directory."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Single fd, no TOCTOU \u2014 the loader opens the plugin file once with ",
+        {
+          "code": "O_RDONLY | O_CLOEXEC | O_NOFOLLOW"
+        },
+        ", scans the identity string via mmap on that fd, then passes the same fd to dlopen as ",
+        {
+          "code": "/proc/self/fd/<n>"
+        },
+        ". No race between 'check this .so' and 'load this .so'."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Search path \u2014 app binary directory (from ",
+        {
+          "code": "/proc/self/exe"
+        },
+        "), then cwd in DEVELOPMENT builds only. The production binary never looks in cwd."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Lazy loading \u2014 plugins are loaded on first use and cached. ",
+        {
+          "code": "s_transports"
+        },
+        " maps scheme \u2192 ",
+        {
+          "code": "PWSTransport*"
+        },
+        "; ",
+        {
+          "code": "s_handles"
+        },
+        " maps scheme \u2192 dlhandle."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "FOpen / FClose intercept (src/os/unix/file.cpp)"
+      }
+    },
+    {
+      "para": [
+        "These two functions are the only I/O entry points in the codebase:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "pws_os::FOpen(path, mode)\n    if pws_is_transport_url(path):\n        t = pws_find_transport(path)   \u2190 loads plugin if needed\n        cache = pws_get_cache_path(path)   \u2190 ~/.cache/pwsafe/<sanitised>\n        t->fetch(path, cache)              \u2190 download\n        fd = fopen(cache, mode)            \u2190 open local copy\n        pws_cache_register(fd, path, cache, is_write)\n        return fd\n    else:\n        return fopen(path, mode)   \u2190 normal local file\n\npws_os::FClose(fd)\n    if pws_cache_lookup(fd, url, cache, is_write):\n        pws_cache_remove(fd)   \u2190 BEFORE fclose\n        fclose(fd)\n        if is_write:\n            if pws_has_lock(url):\n                pws_lockd_store(cache, url)   \u2190 daemon has the lock token\n            else:\n                t->store(cache, url)          \u2190 direct call\n    else:\n        fclose(fd)"
+      }
+    },
+    {
+      "para": [
+        "The cache directory (",
+        {
+          "code": "~/.cache/pwsafe/"
+        },
+        ") is created with 0700 permissions so no other local user can read the cached (encrypted) database file."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Two plugins installed"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "pwsafe-https.so"
+        },
+        " \u2014 WebDAV plugin, handles https and http"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "pwsafe-http.so \u2192 pwsafe-https.so"
+        },
+        " \u2014 symlink (loader's way of handling multiple schemes from one .so)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "pwsafe-file.so"
+        },
+        " \u2014 file:// plugin (reference implementation and offline test harness)"
+      ]
+    }
+  ]
+}

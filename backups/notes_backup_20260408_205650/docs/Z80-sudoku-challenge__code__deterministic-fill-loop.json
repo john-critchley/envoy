@@ -1,0 +1,62 @@
+{
+  "title": "Z80 Sudoku \u2014 Deterministic Fill Loop (Assembly Implementation)",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Deterministic Fill Loop"
+      }
+    },
+    {
+      "para": [
+        "Implements the deterministic propagation phase described in the solver control structure."
+      ]
+    },
+    {
+      "para": [
+        "Algorithm:",
+        " 1. Iterate over all 81 cells.",
+        " 2. If cell value != 0 (solved), skip.",
+        " 3. Build candidate mask (9-bit, returned in BC).",
+        " 4. If mask has exactly one bit set \u2192 resolve digit and write to board.",
+        " 5. Set progress flag.",
+        " 6. Repeat entire board scan until no progress made."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Register Conventions"
+      }
+    },
+    {
+      "para": [
+        "Clobbers: AF, BC, DE, HL",
+        "Preserves: IX, SP"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Workspace Usage"
+      }
+    },
+    {
+      "para": [
+        "Progress flag stored at $A100 (0 = no progress, 1 = progress made during pass)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Assembly Implementation"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "z80",
+        "body": "; ------------------------------------------------------------\n; Deterministic_Fill_Loop\n; ------------------------------------------------------------\n; Repeatedly scans board and fills single-candidate cells\n;\n; Uses existing routine: Build_Candidate_Mask\n;   Input: HL = cell address\n;   Output: BC = 9-bit candidate mask\n;\n; Board base: $A000\n; Progress flag: $A100\n;\n; Clobbers: AF, BC, DE, HL\n; Preserves: IX, SP\n; ------------------------------------------------------------\n\nDeterministic_Fill_Loop:\n\nDFL_Outer:\n    xor a\n    ld ($A100), a        ; clear progress flag\n\n    ld hl, $A000         ; HL = board base\n    ld b, 81             ; 81 cells to scan\n\nDFL_Cell_Loop:\n    ld a, (hl)\n    and 0x0F             ; isolate low nibble (cell value)\n    jr nz, DFL_Next_Cell ; skip solved cells\n\n    push hl              ; preserve pointer across call\n    call Build_Candidate_Mask\n    pop hl\n\n    ; BC = candidate mask\n    ld a, b\n    or c\n    jr z, DFL_Next_Cell  ; no candidates (should not happen)\n\n    ; Test if BC is power of two (single candidate)\n    ; Method: mask & (mask - 1) == 0\n\n    ld de, 0\n    ld d, b\n    ld e, c              ; DE = mask\n\n    dec bc               ; BC = mask - 1\n\n    ld a, b\n    and d\n    ld b, a\n    ld a, c\n    and e\n    ld c, a              ; BC = mask & (mask-1)\n\n    ld a, b\n    or c\n    jr nz, DFL_Restore   ; not single bit\n\n    ; Single candidate \u2014 determine digit index\n    ld bc, 1             ; bit counter (digit = 1..9)\n    ld de, 1\n\nDFL_Bit_Search:\n    ld a, d\n    and e\n    jr nz, DFL_Write     ; found matching bit\n\n    sla e\n    rl d                 ; shift DE left (9-bit)\n    inc c                ; increment digit\n    jr DFL_Bit_Search\n\nDFL_Write:\n    ld a, (hl)\n    and 0xF0             ; preserve high nibble\n    or c                 ; insert solved digit\n    ld (hl), a\n\n    ld a, 1\n    ld ($A100), a        ; set progress flag\n\nDFL_Restore:\n    ; restore original mask not needed further\n\nDFL_Next_Cell:\n    inc hl\n    djnz DFL_Cell_Loop\n\n    ld a, ($A100)\n    or a\n    jr nz, DFL_Outer     ; repeat if progress made\n\n    ret\n"
+      }
+    }
+  ]
+}

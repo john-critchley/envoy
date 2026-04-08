@@ -1,0 +1,71 @@
+{
+  "title": "Deterministic Solver Core \u2013 Phase 2",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Deterministic Solver Core \u2013 Phase 2"
+      }
+    },
+    {
+      "para": [
+        "This note extends the deterministic solver with:",
+        " \u2022 HiddenSinglesBoxPass",
+        " \u2022 WriteCellValue routine",
+        " \u2022 Central SolveDeterministic entry",
+        " \u2022 Progress flag and contradiction propagation"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "HiddenSinglesBoxPass"
+      }
+    },
+    {
+      "para": [
+        "Scans each 3x3 box. For each digit 1\u20139, count candidate occurrences within the box. If exactly one cell in the box supports that digit, assign it."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; --------------------------------------------------\n; HiddenSinglesBoxPass\n;\n; Returns:\n;   Z = 1  if no progress\n;   Z = 0  if at least one value written\n;   Carry set if contradiction detected\n; --------------------------------------------------\nHiddenSinglesBoxPass:\n    LD   IX,BoardBase        ; IX -> board\n    LD   A,0\n    LD   (ProgressFlag),A\n\n    LD   D,0                 ; box index 0..8\nBoxLoop:\n    PUSH DE\n\n    LD   E,1                 ; digit = 1..9\nDigitLoopBox:\n    LD   B,0                 ; count\n    LD   HL,0                ; last position offset\n\n    ; compute box base offset\n    ; box row = (D / 3) * 3\n    ; box col = (D % 3) * 3\n    LD   A,D\n    LD   C,3\n    CALL DivModA_C           ; A=quotient, C=remainder\n    ; A = box row group, C = box col group\n\n    ; convert to cell index base\n    ; rowBase = A * 27 (3 rows * 9 cols)\n    LD   L,A\n    LD   H,0\n    ADD  HL,HL               ; *2\n    ADD  HL,HL               ; *4\n    ADD  HL,HL               ; *8\n    ADD  HL,HL               ; *16\n    ADD  HL,HL               ; *32\n    ; approximate 27 via 32-5\n    LD   A,L\n    SUB  5\n    LD   L,A\n\n    ; colBase = C * 3\n    LD   A,C\n    ADD  A,A\n    ADD  A,C\n    LD   C,A\n\n    ; HL now approx row offset, C col offset\n    ; (exact multiply routine assumed elsewhere refined)\n\n    LD   A,0\n    LD   (CellCounter),A\n\nCellLoopBox:\n    ; compute actual cell index from base + local offsets\n    ; (details depend on board layout \u2013 assumed linear 0..80)\n\n    CALL BuildCandidateMaskForCell\n    JR   C,ContradictionBox\n\n    ; test if digit E bit present in BC\n    LD   A,E\n    DEC  A\n    LD   H,0\n    LD   L,A\n\n    ; shift mask right A times\nShiftLoopBox:\n    LD   A,L\n    OR   A\n    JR   Z,TestBit\n    SRL  B\n    RR   C\n    DEC  L\n    JR   ShiftLoopBox\n\nTestBit:\n    BIT  0,C\n    JR   Z,NextCellBox\n\n    INC  B                  ; increment count\n    LD   (LastBoxPos),HL\n\nNextCellBox:\n    ; advance to next of 9 cells (implementation-specific)\n    LD   A,(CellCounter)\n    INC  A\n    LD   (CellCounter),A\n    CP   9\n    JR   NZ,CellLoopBox\n\n    LD   A,B\n    CP   1\n    JR   NZ,NextDigitBox\n\n    ; exactly one location \u2192 assign\n    LD   HL,(LastBoxPos)\n    LD   A,E\n    CALL WriteCellValue\n    JR   C,ContradictionBox\n\n    LD   A,1\n    LD   (ProgressFlag),A\n\nNextDigitBox:\n    INC  E\n    LD   A,E\n    CP   10\n    JR   NZ,DigitLoopBox\n\n    POP  DE\n    INC  D\n    LD   A,D\n    CP   9\n    JR   NZ,BoxLoop\n\n    LD   A,(ProgressFlag)\n    OR   A\n    RET\n\nContradictionBox:\n    SCF\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "WriteCellValue"
+      }
+    },
+    {
+      "para": [
+        "Writes a solved digit into the board and updates bookkeeping. Assumes HL = cell index, A = digit 1\u20139."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; --------------------------------------------------\n; WriteCellValue\n;\n; Input:\n;   HL = cell index (0..80)\n;   A  = digit (1..9)\n;\n; Returns:\n;   Carry set if contradiction (cell already filled differently)\n; --------------------------------------------------\nWriteCellValue:\n    PUSH AF\n    PUSH HL\n\n    LD   DE,BoardBase\n    ADD  HL,DE\n\n    LD   B,(HL)\n    LD   A,B\n    OR   A\n    JR   Z,StoreValue\n\n    ; already filled\n    POP  HL\n    POP  AF\n    CP   B\n    RET  Z\n    SCF\n    RET\n\nStoreValue:\n    POP  HL\n    POP  AF\n    PUSH HL\n\n    LD   DE,BoardBase\n    ADD  HL,DE\n    LD   (HL),A\n\n    ; increment solved count\n    LD   A,(SolvedCount)\n    INC  A\n    LD   (SolvedCount),A\n\n    POP  HL\n    OR   1            ; ensure Z=0\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "SolveDeterministic Entry"
+      }
+    },
+    {
+      "para": [
+        "Top-level deterministic solver. Repeats naked singles and hidden singles (row/col/box) until no progress or contradiction."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; --------------------------------------------------\n; SolveDeterministic\n;\n; Returns:\n;   Carry set if contradiction\n;   Z = 1 if solved or stalled\n; --------------------------------------------------\nSolveDeterministic:\nMainLoopDet:\n    LD   A,0\n    LD   (ProgressFlag),A\n\n    CALL DeterministicFillLoop\n    JR   C,DetContradiction\n    JR   Z,AfterNaked\n\n    LD   A,1\n    LD   (ProgressFlag),A\n\nAfterNaked:\n    CALL HiddenSinglesRowPass\n    JR   C,DetContradiction\n    JR   Z,AfterRow\n    LD   A,1\n    LD   (ProgressFlag),A\n\nAfterRow:\n    CALL HiddenSinglesColumnPass\n    JR   C,DetContradiction\n    JR   Z,AfterCol\n    LD   A,1\n    LD   (ProgressFlag),A\n\nAfterCol:\n    CALL HiddenSinglesBoxPass\n    JR   C,DetContradiction\n    JR   Z,CheckProgress\n    LD   A,1\n    LD   (ProgressFlag),A\n\nCheckProgress:\n    LD   A,(ProgressFlag)\n    OR   A\n    JR   NZ,MainLoopDet\n\n    ; no progress this pass\n    OR   A\n    RET\n\nDetContradiction:\n    SCF\n    RET"
+      }
+    }
+  ]
+}

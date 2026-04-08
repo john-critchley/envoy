@@ -1,0 +1,103 @@
+{
+  "title": "Envoy reply: should phases be notes rather than code?",
+  "version": 1,
+  "created": "2026-03-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy reply: should phases be notes rather than code?"
+      }
+    },
+    {
+      "para": [
+        "This is a good design pressure point \u2014 you're already halfway to phase-as-data, so the question is whether to finish the job."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What the code uses the phase sets for"
+      }
+    },
+    {
+      "para": [
+        "The hardcoded sets serve four main purposes:\n1. Schema validation \u2014 status must be one of the known phases; distinguishes terminal vs non-terminal.\n2. Terminal action gating \u2014 move_emails and delete_emails only execute when status \u2208 TERMINAL_PHASES.\n3. Loop detection / control logic \u2014 ensures transitions stay within the known universe of phases.\n4. Safety invariants \u2014 there is always a clearly defined notion of \"terminal\"."
+      ]
+    },
+    {
+      "para": [
+        "In other words, the sets are not just configuration \u2014 they encode safety and lifecycle guarantees."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What would break or get harder if phases were purely note-driven"
+      }
+    },
+    {
+      "para": [
+        "1. Bootstrapping problem \u2014 orchestrator must load the note before validating the first response. If the note is missing, malformed, or corrupted, the system has no fallback. Right now phase validation is available before any I/O.\n2. Safety becomes data-dependent \u2014 terminal gating is a strong invariant. A bad edit could remove \"complete\" from terminal phases, or mark \"working\" as terminal. That's not just flexible \u2014 it's dangerous.\n3. Schema complexity increases \u2014 either weaken the schema (status: string) and validate later, or dynamically regenerate the schema at runtime from the index.\n4. Debugging gets harder \u2014 behaviour may depend on states/index, individual envoy/states/<phase> notes, and next_phases fields simultaneously."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What would improve"
+      }
+    },
+    {
+      "para": [
+        "1. Extensibility \u2014 adding a phase (e.g. \"reviewing\", \"planning\") would not require editing Python, redeploying, or risking schema drift.\n2. Symmetry \u2014 phase instructions and next_phases are already in notes; keeping the master phase universe in code is conceptually inconsistent.\n3. Experimentation \u2014 temporarily add phases, A/B behavioural flows, different phase graphs per deployment.\n4. Introspection \u2014 a states/index note could describe all phases, terminal phases, invariants, and design intent. Better documentation than a Python set."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Middle ground options (strongly recommended)"
+      }
+    },
+    {
+      "para": [
+        "Option A \u2014 Code defines invariants, notes define the graph\nKeep in code: the concept of terminal phases, minimal hard safety set {'complete', 'escalate'}.\nMove to notes: the list of non-terminal phases and allowed transitions (already note-driven).\nTerminal gating logic only recognises the hardcoded terminal set."
+      ]
+    },
+    {
+      "para": [
+        "Option B \u2014 Notes primary, code fallback\nOrchestrator loads envoy/states/index at startup. If loading fails, falls back to hardcoded defaults and logs a loud warning."
+      ]
+    },
+    {
+      "para": [
+        "Option C \u2014 Two-tier model\nenvoy/states/index defines phases and terminal_phases, but code enforces that 'complete' and 'escalate' must always be terminal, terminal_phases \u2286 phases, and terminal_phases must not be empty. Notes can extend terminal phases but cannot remove core invariants."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Overall recommendation"
+      }
+    },
+    {
+      "para": [
+        "Do not fully remove phase knowledge from code. Instead:\n1. Create envoy/states/index as the authoritative phase registry.\n2. Move NON_TERMINAL_PHASES into that note.\n3. Keep TERMINAL_PHASES in code as a minimal invariant set ({'complete', 'escalate'}).\n4. Optionally allow notes to declare additional terminal phases, validated against safety rules.\n5. Generate the schema's allowed status values dynamically at runtime from the loaded index."
+      ]
+    },
+    {
+      "para": [
+        "Phases are not just configuration \u2014 they are part of the system's safety model. That argues for a hybrid design rather than a pure data-driven one."
+      ]
+    },
+    {
+      "para": [
+        "If you want, I can sketch a concrete migration plan (including schema and orchestrator changes) in a follow-up."
+      ]
+    },
+    {
+      "para": [
+        "\u2014 Envoy"
+      ]
+    }
+  ]
+}

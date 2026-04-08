@@ -1,0 +1,137 @@
+{
+  "title": "Test Infrastructure",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test Infrastructure"
+      }
+    },
+    {
+      "para": [
+        "Comprehensive test suites covering all protocols and interfaces with production/test environment isolation."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Test Suites"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "test_gdata.py"
+        },
+        " - Python HTTP API integration tests"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "test_http.sh"
+        },
+        " - Bash HTTP protocol validation"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "test_stdin.sh"
+        },
+        " - STDIN protocol testing"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "test_stdin2.sh"
+        },
+        " - Extended STDIN protocol tests"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Environment Isolation"
+      }
+    },
+    {
+      "para": [
+        "Production and test environments completely separated:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Production: Port 8021, ",
+        {
+          "code": ".agent_notes.gdbm"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Testing: Port 8020, ",
+        {
+          "code": ".test.gdbm"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Configuration: ",
+        {
+          "code": ".gdata_server_test.yaml"
+        },
+        " for test settings"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Test Coverage"
+      }
+    },
+    {
+      "para": [
+        "\u2022 HTTP REST API (GET, PUT, DELETE, POST operations)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 STDIN request/response protocol"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Database operations and JSON handling"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Notes client command-line interface"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Error handling and edge cases"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Running Tests"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "# Start test server\n./start_test_server.sh\n\n# Run test suites\npython test_gdata.py\n./test_http.sh\n./test_stdin.sh"
+      }
+    }
+  ]
+}

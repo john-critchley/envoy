@@ -1,0 +1,266 @@
+{
+  "title": "Memory: Testing & Debugging",
+  "version": 6,
+  "created": "2026-02-28",
+  "updated": "2026-03-16",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Testing & Debugging"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Active Test Plans"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/testing/attachment-tests",
+            "text": "Attachment Testing Checklist"
+          }
+        },
+        " \u2014 5 tests for attachment parsing, continuation round-trip, filter_text, scan smoke, and E2E. All passed 2026-03-16."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/testing/attachment-email-tests",
+            "text": "Attachment Email Testing Checklist"
+          }
+        },
+        " \u2014 4 tests (A-D) establishing pre-refactor baseline; re-run after attachment/LLM refactor to confirm"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Test Scripts"
+      }
+    },
+    {
+      "para": [
+        "All in `~/py/envoy/`. Run with `python3 <script>`. No live IMAP needed except `test_e2e_continuation.py`."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 `test_parse_email_message.py` \u2014 unit tests for `parse_email_message()` (5 cases)",
+        "\u2022 `test_attachment_roundtrip.py` \u2014 `send_continuation_email()` \u2192 `parse_email_message()` round-trip (14 fields)",
+        "\u2022 `test_filter_text.py` \u2014 unit tests for `filter_text()` in `list_email_attachments.py` (6 cases)",
+        "\u2022 `test_scan_attachments.py` \u2014 smoke tests for `count_attachments()` in `scan_attachments.py` (4 cases)",
+        "\u2022 `test_e2e_continuation.py` \u2014 E2E continuation cycle: inject \u2192 run \u2192 hit limit \u2192 resume \u2192 complete",
+        "\u2022 `run_tests.py` \u2014 older integration suite, sends 6 test emails via inject and checks replies"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Logging"
+      }
+    },
+    {
+      "para": [
+        "Orchestrator uses `logging.basicConfig` (no file handler). Where logs appear depends on how it's run:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **Via rc script** (`/etc/rcs/envoy start`): stdout+stderr redirected to `envoy.log` in the project directory.",
+        "\u2022 **Manual / subprocess** (`python3 orchestrator.py`): logs go to stderr. Capture with `subprocess.run(capture_output=True)` and read `result.stderr`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Full End-to-End Test"
+      }
+    },
+    {
+      "para": [
+        "To test the complete local-SMTP loop (as of 2026-03-03):",
+        "1. ",
+        {
+          "code": "python3 send_test_email.py [subject] [body]"
+        },
+        " \u2014 sends FROM envoy_test@ TO envoy@ via local Postfix",
+        "2. Check mail log: ",
+        {
+          "code": "journalctl -u postfix -n 5 --no-pager"
+        },
+        " \u2014 confirm relay to mx-caprica.zoneedit.com",
+        "3. Wait ~15-60s for Live.com delivery, then: ",
+        {
+          "code": "cd ~/py/popit3 && python3 popit3.py"
+        },
+        " \u2014 fetches from POP3, stores in IMAP/requests",
+        "4. ",
+        {
+          "code": "python3 orchestrator.py"
+        },
+        " \u2014 processes email, sends reply via local SMTP",
+        "5. ",
+        {
+          "code": "cd ~/py/popit3 && python3 popit3.py"
+        },
+        " again \u2014 fetches reply (envoy_test@), stores in responses/new/",
+        "6. Check ",
+        {
+          "code": "~/py/envoy/responses/new/"
+        },
+        " for the .eml response file"
+      ]
+    },
+    {
+      "para": [
+        "IMPORTANT: the PopIt3 main script is ",
+        {
+          "code": "popit3.py"
+        },
+        ", NOT ",
+        {
+          "code": "process_emails.py"
+        },
+        ".",
+        "Running process_emails.py directly only imports modules and does nothing \u2014 no POP3 fetch occurs."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Debugging Workflow"
+      }
+    },
+    {
+      "para": [
+        "When a run produces wrong output or no output:",
+        "1. Run ",
+        {
+          "code": "python3 diag_list_emails.py INBOX"
+        },
+        " \u2014 confirm email actually arrived",
+        "2. Check ",
+        {
+          "code": "cron.log"
+        },
+        " or orchestrator output for dispatched actions",
+        "3. Read the reply email from Sent folder \u2014 compare claims vs log",
+        "4. Only then investigate code"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Test Email Injection"
+      }
+    },
+    {
+      "para": [
+        "Two methods:",
+        "\u2022 ",
+        {
+          "code": "send_test_email.py"
+        },
+        " \u2014 full loop via local SMTP (preferred for testing SMTP routing). Sends FROM envoy_test@ TO envoy@ via sendmail/Postfix.",
+        "\u2022 ",
+        {
+          "code": "inject_email.py"
+        },
+        " \u2014 IMAP append direct to INBOX. Faster, skips SMTP/PopIt3. Use when testing orchestrator logic only.",
+        "send_test_email.py only works reliably on Virgin Media (home). On other networks port 25 may be blocked by ISP."
+      ]
+    },
+    {
+      "para": [
+        "inject_email.py fix (2026-03-05): now passes ",
+        {
+          "code": "'()'"
+        },
+        " as IMAP APPEND flags so injected messages arrive as UNSEEN and the daemon picks them up immediately.",
+        "Previously passed ",
+        {
+          "code": "None"
+        },
+        " which caused Dovecot to mark messages \\Seen, requiring a manual mark-unseen step."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "IMAP Tools in the Project"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "diag_list_emails.py [folder]"
+        },
+        " \u2014 list all folders/messages with read status",
+        "\u2022 ",
+        {
+          "code": "inject_email.py"
+        },
+        " \u2014 inject test email directly into INBOX (injects as UNSEEN)",
+        "Both use the project's ",
+        {
+          "code": "imap_client.IMAPClient"
+        },
+        " with credentials from ",
+        {
+          "code": "~/.netrc"
+        },
+        ".",
+        "To read a specific message body: use a short inline script with ",
+        {
+          "code": "from imap_client import IMAPClient"
+        },
+        " \u2014 do NOT try to install system imapclient."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Python Environment"
+      }
+    },
+    {
+      "para": [
+        "The project uses ",
+        {
+          "code": "/usr/bin/python3"
+        },
+        " with packages installed to the user site.",
+        "imapclient is available to the orchestrator but NOT directly to bare ",
+        {
+          "code": "python3 -c"
+        },
+        " without sourcing the right environment.",
+        "Always use the project's ",
+        {
+          "code": "imap_client.py"
+        },
+        " wrapper rather than importing imapclient directly in ad-hoc scripts."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cron"
+      }
+    },
+    {
+      "para": [
+        "Orchestrator is NOT in cron \u2014 daemon handles processing via IMAP IDLE (see memory/envoy/infrastructure)."
+      ]
+    }
+  ]
+}

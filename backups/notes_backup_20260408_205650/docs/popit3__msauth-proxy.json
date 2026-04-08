@@ -1,0 +1,98 @@
+{
+  "title": "popit3/msauth-proxy \u2014 WSGI Shim Loader",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "msauth-proxy \u2014 WSGI Shim Loader"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "/usr/local/www/wsgi-scripts/msauth.wsgi"
+        },
+        " (repo: ",
+        {
+          "code": "~/py/popit3/msauth.wsgi"
+        },
+        "). A thin proxy that loads the real script from ",
+        {
+          "code": "/home/dav/wsgi/wsgi_get_pop_refresh_token.py"
+        },
+        " and delegates all WSGI calls to it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why It Exists"
+      }
+    },
+    {
+      "para": [
+        "The real script lives in ",
+        {
+          "code": "/home/dav/wsgi/"
+        },
+        " which is under the WebDAV vhost DocumentRoot. Scripts in ",
+        {
+          "code": "/usr/local/www/wsgi-scripts/"
+        },
+        " already have ",
+        {
+          "code": "Require all granted"
+        },
+        " and work without extra config."
+      ]
+    },
+    {
+      "para": [
+        "Note: if the script is ever moved to ",
+        {
+          "code": "/usr/local/www/wsgi-scripts/"
+        },
+        " directly, the shim becomes unnecessary."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Auto-reload"
+      }
+    },
+    {
+      "para": [
+        "On every request the shim checks the mtime of the source file. If it has changed since last load, it reloads the module. Uses double-checked locking (threading.Lock) for thread safety under multi-threaded Apache."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "sys.path"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "/home/john/.local/lib/python3.13/site-packages"
+        },
+        " is inserted at the front of ",
+        {
+          "code": "sys.path"
+        },
+        " so that ",
+        {
+          "code": "msal"
+        },
+        " and other user-installed packages are found when running as ",
+        {
+          "code": "www-data"
+        },
+        "."
+      ]
+    }
+  ]
+}

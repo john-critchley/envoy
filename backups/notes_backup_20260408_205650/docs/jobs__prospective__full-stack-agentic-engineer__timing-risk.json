@@ -1,0 +1,103 @@
+{
+  "title": "Timing Risk \u2014 The Betamax Problem",
+  "version": 2,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Timing Risk \u2014 The Betamax Problem"
+      }
+    },
+    {
+      "para": [
+        "Parent: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer",
+            "text": "Full Stack Agentic Engineer"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Risk, Restated"
+      }
+    },
+    {
+      "para": [
+        "Building a well-engineered idiosyncratic agentic system (Envoy, custom JSONHTL memory, bespoke orchestration) while the market converges on LangGraph/LangChain/CrewAI. Arriving late or off-axis with something technically superior is the Betamax effect."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Evidence That Reduces the Risk"
+      }
+    },
+    {
+      "para": [
+        "1. The market is still early. 57% have agents in production but 'agentic everything' is described as still in early innings. Job postings mentioning agentic AI jumped 986% between 2023 and 2024. Early movers in 2025\u20132026 are explicitly said to have first-mover advantage."
+      ]
+    },
+    {
+      "para": [
+        "2. Concepts > frameworks. Multiple sources stress that the key skill is understanding trade-offs, not memorising APIs. A builder who understands state machines, orchestration patterns, memory design, and tool wiring \u2014 and has done it from scratch \u2014 maps onto any framework faster than someone who only knows LangGraph syntax."
+      ]
+    },
+    {
+      "para": [
+        "3. Supply is critically short. McKinsey found under 10% of organisations have successfully scaled agents in any function. The talent bottleneck is real and persistent. This is not a market where the VHS won decisively \u2014 it is a market still figuring out what it needs."
+      ]
+    },
+    {
+      "para": [
+        "4. MCP is a genuine convergence point. Model Context Protocol is appearing in JDs (NVIDIA, Murray Resources) as a standard tool-integration layer. Envoy's architecture \u2014 connecting agents to external services \u2014 is exactly this pattern, just predating the name."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Evidence That Keeps the Risk Alive"
+      }
+    },
+    {
+      "para": [
+        "1. LangGraph is clearly the dominant production framework. Employers expect to see it. Not having it on a CV is a gap, even if the underlying thinking is sound."
+      ]
+    },
+    {
+      "para": [
+        "2. Gartner predicts 40%+ of early agentic projects will be abandoned due to poor architecture, cost overruns, and lack of governance. Bespoke systems will be scrutinised harder than framework-based ones."
+      ]
+    },
+    {
+      "para": [
+        "3. Interview screening is often keyword-based. LangGraph, CrewAI, AutoGen are filter words."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Mitigations"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Add a thin LangGraph spike \u2014 rebuild a slice of Envoy's orchestration in LangGraph to get fluent with the syntax and be able to discuss it in interviews."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Frame existing work in the right vocabulary: 'state machine orchestration', 'tool-use pipelines', 'long-term key-value memory', 'multi-step agentic workflows', 'MCP-compatible tool integration'."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The bespoke architecture is actually a differentiator for senior/architect-level roles \u2014 it shows genuine depth, not just framework consumption."
+      ]
+    }
+  ]
+}

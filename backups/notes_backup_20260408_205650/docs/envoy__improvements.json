@@ -1,0 +1,48 @@
+{
+  "title": "Envoy Improvements",
+  "version": 2,
+  "updated": "2026-02-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Improvements"
+      }
+    },
+    {
+      "para": [
+        "Concrete code and notes changes derived from case study analysis. See also: envoy/cases for the cases that motivated them."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Improvement Sets"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/improvements/2026-02-28",
+            "text": "2026-02-28"
+          }
+        },
+        " \u2014 Message-ID normalisation, JSON parse error reporting, inject_email.py test tool, notes linkage fixes; pending: action success gate, gathering fallback rewrite"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/improvements/2026-02-22",
+            "text": "2026-02-22"
+          }
+        },
+        " \u2014 Code delivery failure: attachment support, length guard, approach tracking, state note updates"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "title": "PopIt3 Architecture",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "System Architecture"
+      }
+    },
+    {
+      "para": [
+        "PopIt3 uses a modular pipeline architecture:"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Data Flow"
+      }
+    },
+    {
+      "para": [
+        "Outlook.com (POP3) \u2192 popit3.py (sync+store) \u2192 GDBM DB \u2192 process_emails.py (routing) \u2192 Specialized handlers \u2192 GDBM DB \u2192 Report generators \u2192 WebDAV"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Components"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "1. Email Sync: popit3.py"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Connects to Outlook.com via POP3 + TLS + OAuth2",
+        "\u2022 Uses MSAL library to refresh tokens from ~/.netrc",
+        "\u2022 Stores emails in GDBM keyed by UIDL (unique ID)",
+        "\u2022 Format: {UIDL: {size: int, mail: str}} where mail is raw email decoded latin-1",
+        "\u2022 Detects new messages with UIDL and LIST commands",
+        "\u2022 Timeout: 30 seconds"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "2. Database: gdata.py + GDBM"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Wrapper around GNU Database Manager (gdbm)",
+        "\u2022 Stores key-value pairs where values are JSON documents",
+        "\u2022 Two modes: read-only 'r' or create-if-not-exist 'c'",
+        "\u2022 Thread-safe at file level; managed by context manager (with statement)",
+        "\u2022 Files: ~/.email3.mail.gdbm (raw emails), ~/.jobserve.gdbm (analyzed jobs)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "3. Email Routing: process_emails.py"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Main processor dispatcher",
+        "\u2022 Routes based on To: header",
+        "\u2022 Integrates specialized handlers via imports",
+        "\u2022 Creates WebDAV clients with retry logic and exponential backoff",
+        "\u2022 Authentication from netrc"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "4. Job Analysis Handler: newparser_jobserve.py"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Classifies emails: alert, suggestion, application, or unclassified",
+        "\u2022 Uses js_alert_parser to extract: title, company, location, salary, skills, URL, ref, posted date",
+        "\u2022 Calls OpenAI GPT-4o-mini for scoring (0-10 scale)",
+        "\u2022 Prompt includes CV context from CV_PATH environment variable",
+        "\u2022 Stores in ~/.jobserve.gdbm with structure: {job_type, parsed_job, score, score_reason, ...}",
+        "\u2022 Deduplicates via Message-ID"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "5. Gym Schedule Handler: MyDavidLloydSchedule.py"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Extracts David Lloyd booking emails",
+        "\u2022 Parses booking details from HTML email body",
+        "\u2022 Maintains calendar in GDBM",
+        "\u2022 Exports timetable.html for web viewing"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "6. Report Generator: job_analysis_report.py"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Reads from ~/.jobserve.gdbm",
+        "\u2022 Generates three tables: scored jobs, applications, unclassified emails",
+        "\u2022 HTML with sorting, color coding by score (green=high, red=low)",
+        "\u2022 Deploys to webdav.critchley.biz via HTTP PUT",
+        "\u2022 Auto-cleanup: deletes jobs >14 days old, applications >28 days old"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Storage Models"
+      }
+    },
+    {
+      "para": [
+        "Raw Emails: GDBM key=UIDL, value={size, mail:str}",
+        "Job Records: GDBM key=Message-ID, value=JSON with classification markers",
+        "Classification: job_type field (alert|suggestion|application) or unclassified:{} marker"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Authentication"
+      }
+    },
+    {
+      "para": [
+        "\u2022 OAuth2: Stored in ~/.netrc with account='MSAL:<client_id>', password=refresh_token",
+        "\u2022 WebDAV: Pulled from ~/.netrc for webdav.critchley.biz",
+        "\u2022 OpenAI: Stored in ~/.openai (key file)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Deployment"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Server: Linux box (details in popit3/deployment)",
+        "\u2022 Cron jobs: Update reports hourly/daily",
+        "\u2022 Web: Reports on https://www.critchley.biz/JobAnalysis and /DavidLloyd/timetable.html"
+      ]
+    }
+  ]
+}

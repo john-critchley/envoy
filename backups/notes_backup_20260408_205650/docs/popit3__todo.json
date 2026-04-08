@@ -1,0 +1,120 @@
+{
+  "title": "Project TODO",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Project TODO"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Completed"
+      }
+    },
+    {
+      "para": [
+        "\u2705 Write comprehensive README with architecture overview"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Include architecture diagram in README"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Document the LLM integration clearly"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Add code examples/usage instructions"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Add requirements.txt"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Fix obvious bugs (booking logic, rowspan parsing, hallucination CV fix)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Essential (Do Next)"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Add crash/error alerts to web reports (visible indicator when pipeline fails)"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Save sample emails as debugging fixtures (real anonymised examples for manual testing)"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Refactor WebDAV mail delivery to use shared `webdav_deliver.py` module from envoy \u2014 replace `mailspool.py` and the delivery map in `process_emails.py` with the standardised `WebDAVDelivery` class and dispatch table pattern. Module is at `/home/john/py/envoy/webdav_deliver.py`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "High Value"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Add proper Python package structure (pyproject.toml)"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Generate HTML report for applications (like job analysis report)"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Add AngelList/other job board integration"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Validation in reports \u2014 flag missing fields visually (e.g. job with no title)"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c If any scripts generate intermediate/debug artifacts, auto-schedule cleanup via `at` (teatime tomorrow); only delete safe targets (`tmp_` prefix or dedicated scratch dirs), document cancellation via `atrm`/`at -r`"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Nice to Have"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Add a simple web interface (FastAPI) for email databases"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Add type hints throughout (with asserts)"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Ensure consistent code style (own style)"
+      ]
+    }
+  ]
+}

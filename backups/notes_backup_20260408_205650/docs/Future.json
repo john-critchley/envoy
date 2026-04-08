@@ -1,0 +1,143 @@
+{
+  "title": "Future \u2014 Planned Developments",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Planned Developments"
+      }
+    },
+    {
+      "para": [
+        "This document tracks planned improvements to the notes system. Items here are intentions, not commitments \u2014 details will be worked out when each feature is addressed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Completed"
+      }
+    },
+    {
+      "para": [
+        "\u2713 **Browser** \u2014 ",
+        {
+          "link": {
+            "href": "gdata-browser",
+            "text": "gdata-browser"
+          }
+        },
+        " provides a wxPython hypertext viewer with navigation history, dual backend support (HTTP and GDBM), and inline markup rendering."
+      ]
+    },
+    {
+      "para": [
+        "\u2713 **Renderer** \u2014 The browser includes a built-in JSONHTL-to-HTML renderer that handles both structured JSONHTL objects and markdown-in-strings (",
+        {
+          "code": "**bold**"
+        },
+        ", ",
+        {
+          "code": "`code`"
+        },
+        ", ",
+        {
+          "code": "*italic*"
+        },
+        ")."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Planned"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Linter"
+      }
+    },
+    {
+      "para": [
+        "A tool to validate that nodes conform to the JSONHTL spec and the conventions documented in ",
+        {
+          "link": {
+            "href": "README",
+            "text": "README"
+          }
+        },
+        ". Should check structural validity (correct block/inline types, required keys present) and convention compliance (key naming, metadata keys, document brevity). May eventually be stored as a runnable codeblock node itself."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Normaliser"
+      }
+    },
+    {
+      "para": [
+        "A tool to convert between the two equivalent inline formatting approaches: JSONHTL objects (",
+        {
+          "code": "{\"code\": \"x\"}"
+        },
+        ") and markdown strings (",
+        {
+          "code": "`x`"
+        },
+        "). Allows the system to settle on one canonical form after a period of mixed usage."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "External Link Resolution"
+      }
+    },
+    {
+      "para": [
+        "Define what happens when following an external link (one starting with ",
+        {
+          "code": "http://"
+        },
+        " or ",
+        {
+          "code": "https://"
+        },
+        "). The target might be a web page, another JSONHTL store, or an API endpoint. Needs a resolution protocol."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Runnable Documents"
+      }
+    },
+    {
+      "para": [
+        "Executable codeblocks within nodes, similar in concept to Jupyter notebooks but oriented towards LLM execution. See ",
+        {
+          "link": {
+            "href": "README/runnable",
+            "text": "Runnable Document Conventions"
+          }
+        },
+        " for the current placeholder."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Search and Indexing"
+      }
+    },
+    {
+      "para": [
+        "A way to find content across nodes beyond knowing keys directly. Could be full-text search over node content, tag-based filtering, or a generated index node that lists all keys with summaries."
+      ]
+    }
+  ]
+}

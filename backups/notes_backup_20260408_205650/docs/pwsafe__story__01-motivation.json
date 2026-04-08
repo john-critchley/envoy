@@ -1,0 +1,227 @@
+{
+  "title": "01 \u2014 Motivation: the /z problem",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "01 \u2014 Motivation: the /z problem"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "pwsafe/story",
+            "text": "story index"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What existed"
+      }
+    },
+    {
+      "para": [
+        "pwsafe on Linux opened ",
+        {
+          "code": ".psafe3"
+        },
+        " files via ",
+        {
+          "code": "pws_os::FOpen"
+        },
+        " / ",
+        {
+          "code": "FClose"
+        },
+        ", which ultimately called the standard C library ",
+        {
+          "code": "fopen"
+        },
+        " / ",
+        {
+          "code": "fclose"
+        },
+        ". No network awareness at all."
+      ]
+    },
+    {
+      "para": [
+        "To keep a password database on a WebDAV server the only option was an OS-level DAV filesystem mount: ",
+        {
+          "code": "/z \u2192 https://webdav.critchley.biz/"
+        },
+        ". Then open ",
+        {
+          "code": "/z/mydb.psafe3"
+        },
+        " as if it were a local file."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Problems with the /z approach"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Mount required at login \u2014 if the mount isn't up, pwsafe fails immediately."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Locking broken \u2014 pwsafe's ",
+        {
+          "code": "LockFile"
+        },
+        " creates a ",
+        {
+          "code": ".plk"
+        },
+        " sidecar file. On a DAV mount that becomes a WebDAV HEAD request \u2192 404 (the ",
+        {
+          "code": ".plk"
+        },
+        " file is local-only), so ",
+        {
+          "code": "IsLockedFile"
+        },
+        " always returned false. This meant ",
+        {
+          "code": "SafeUnlockFile"
+        },
+        " never called ",
+        {
+          "code": "UnlockFile"
+        },
+        " on app close \u2014 so the server's WebDAV lock was never released. Next time you opened the same database, the server returned HTTP 423 Locked."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Not portable \u2014 macOS and Windows don't have an equivalent ",
+        {
+          "code": "/z"
+        },
+        "-style mount that works the same way."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 No URL entry in the UI \u2014 the file picker dialog only accepted local paths; there was no way to type a URL."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The goal"
+      }
+    },
+    {
+      "para": [
+        "Build a first-class URL-based open/save path:"
+      ]
+    },
+    {
+      "para": [
+        "1. User types ",
+        {
+          "code": "https://webdav.critchley.biz/test/mydb.psafe3"
+        },
+        " in the UI."
+      ]
+    },
+    {
+      "para": [
+        "2. pwsafe fetches the file, opens it normally (password prompt, etc.)."
+      ]
+    },
+    {
+      "para": [
+        "3. On save, pwsafe stores back to the server \u2014 with a proper WebDAV LOCK held for the duration of the editing session."
+      ]
+    },
+    {
+      "para": [
+        "4. On close (normal or crash), the server lock is always released."
+      ]
+    },
+    {
+      "para": [
+        "5. No OS mount required. No ",
+        {
+          "code": ".plk"
+        },
+        " file on the server."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why a plugin loader?"
+      }
+    },
+    {
+      "para": [
+        "The intercept point (",
+        {
+          "code": "pws_os::FOpen"
+        },
+        ") is the same for every supported OS. Putting network logic there \u2014 behind a plugin ABI \u2014 means:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The core (",
+        {
+          "code": "src/core/"
+        },
+        ") and UI are completely untouched. They pass strings to FOpen; if the string happens to be a URL, the transport layer handles it transparently."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Plugins (WebDAV, future S3, SFTP, \u2026) are separate ",
+        {
+          "code": ".so"
+        },
+        " files loaded at runtime. Adding a new protocol doesn't require a rebuild of pwsafe itself."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The plugin ABI is small, stable, and versioned (",
+        {
+          "code": "PWSTransport_ABI_VERSION"
+        },
+        ")."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What stayed the same"
+      }
+    },
+    {
+      "para": [
+        "The existing ",
+        {
+          "code": "/z"
+        },
+        " DAV-mount workflow still works \u2014 the original pwsafe binary (from the distro package) is installed alongside the webdav-branch build. The user can pick either from the desktop launcher. The ",
+        {
+          "code": "/z"
+        },
+        " mount is the fallback; the new build is the first-class URL path."
+      ]
+    }
+  ]
+}

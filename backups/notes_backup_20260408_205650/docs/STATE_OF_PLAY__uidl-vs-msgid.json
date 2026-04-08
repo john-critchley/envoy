@@ -1,0 +1,34 @@
+{
+  "title": "UIDL vs Message-ID",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "UIDL vs Message-ID"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "POP3 UIDL"
+      }
+    },
+    {
+      "para": [
+        "Server-provided unique-id listing. Stable across sessions **for as long as the message remains on that server/mailbox**. Not guaranteed forever \u2014 server migration/reindex/restore can change UIDLs. Great as a fast incremental-sync key (don't re-download). Not ideal as a long-term global identifier."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "RFC 5322 Message-ID"
+      }
+    },
+    {
+      "para": [
+        "Email header set by the sending system. Usually stable and globally unique-ish. Caveats: some messages might not have it; some systems generate duplicates; you can't know it without parsing headers (need the bytes first). Good as an application-level identifier. POP3 doesn't let you request by Message-ID \u2014 only by message number/UIDL."
+      ]
+    }
+  ]
+}

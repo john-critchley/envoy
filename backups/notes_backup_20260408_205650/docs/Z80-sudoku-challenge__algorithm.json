@@ -1,0 +1,114 @@
+{
+  "title": "Z80 Sudoku Challenge \u2013 Algorithm",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Algorithm Design"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Candidate Representation"
+      }
+    },
+    {
+      "para": [
+        "Each candidate set represented as 9-bit mask in 16-bit register pair (lower 9 bits used).",
+        "Bit 0 = digit 1, Bit 8 = digit 9."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Constraint Propagation"
+      }
+    },
+    {
+      "para": [
+        "For each UNKN cell: compute row, column, and 3x3 box exclusions."
+      ]
+    },
+    {
+      "para": [
+        "If only one candidate remains, fill cell and repeat sweep."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Concrete Candidate Mask Builder (Z80-Level Plan)"
+      }
+    },
+    {
+      "para": [
+        "Routine:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "BuildMask:\n    ; IN:  HL = address of cell\n    ; OUT: BC = 9-bit candidate mask\n    ;      Z set if mask == 0 (contradiction)\n\n    LD BC,01FFh        ; start with all digits allowed"
+      }
+    },
+    {
+      "para": [
+        "Row scan: iterate 9 cells, clear bits for digits present (1\u20139 mapped to bit 0\u20138). Use DJNZ for loop control and ADD HL,HL for 16-bit shifts when constructing digit masks."
+      ]
+    },
+    {
+      "para": [
+        "Column scan: same exclusion logic, stepping pointer by +9 each iteration."
+      ]
+    },
+    {
+      "para": [
+        "Box scan: compute 3x3 base via (row/3)*27 + (col/3)*3, then nested 3x3 loops."
+      ]
+    },
+    {
+      "para": [
+        "Single-candidate detection via power-of-two test on BC."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Backtracking"
+      }
+    },
+    {
+      "para": [
+        "Select cell with minimal candidate count >1."
+      ]
+    },
+    {
+      "para": [
+        "Push necessary state to stack."
+      ]
+    },
+    {
+      "para": [
+        "Try each candidate in turn (depth-first)."
+      ]
+    },
+    {
+      "para": [
+        "On contradiction, pop state and try next candidate."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Rejected Alternatives"
+      }
+    },
+    {
+      "para": [
+        "Pure brute force without propagation (inefficient).",
+        "Exact cover / dancing links (too complex for Z80 constraints)."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "title": "Code Review: greet.py\n",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Code Review for greet.py"
+      }
+    },
+    {
+      "para": [
+        "The script greet.py has been reviewed. There is a syntax error in the function greet."
+      ]
+    },
+    {
+      "para": [
+        "Details:"
+      ]
+    },
+    {
+      "list": {
+        "ordered": true,
+        "items": [
+          "The string literal in the message assignment is not closed properly. It starts with a double quote but there is no closing quote.\nThe error is in the line:\n    message = f\"Hello, {name}! Today is {datetime.date.today().strftime('%A %d %B %Y')}.\nThe string should be closed before the return statement.",
+          "This causes a SyntaxError preventing the script from running."
+        ]
+      }
+    },
+    {
+      "para": [
+        "Fix suggestion:"
+      ]
+    },
+    {
+      "list": {
+        "ordered": true,
+        "items": [
+          "Close the string literal with a closing double quote (\"\") at the end of the line before return.",
+          "Indent the return statement properly after closing the string.",
+          "The corrected line should be:\n    message = f\"Hello, {name}! Today is {datetime.date.today().strftime('%A %d %B %Y')}\"",
+          "    return message"
+        ]
+      }
+    }
+  ]
+}

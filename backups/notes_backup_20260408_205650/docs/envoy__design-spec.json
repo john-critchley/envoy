@@ -1,0 +1,994 @@
+{
+  "title": "Envoy Design Specification",
+  "version": "0.1",
+  "created": "2026-02-09",
+  "description": "Shallow design specification for Envoy email-driven LLM agent",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy \u2013 Email\u2011Driven LLM Agent"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Shallow Design Specification (Working Draft)"
+      }
+    },
+    {
+      "para": [
+        "Status: exploratory design \u2013 subject to change"
+      ]
+    },
+    {
+      "para": [
+        "Purpose: capture current architecture and decisions so context is not lost"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "1. Goals"
+      }
+    },
+    {
+      "para": [
+        "Envoy is an email\u2011native LLM agent that:"
+      ]
+    },
+    {
+      "para": [
+        "- reads and sends email"
+      ]
+    },
+    {
+      "para": [
+        "- maintains structured long\u2011term memory"
+      ]
+    },
+    {
+      "para": [
+        "- reasons using GPT API calls (stateless)"
+      ]
+    },
+    {
+      "para": [
+        "- updates memory explicitly"
+      ]
+    },
+    {
+      "para": [
+        "- behaves like a human mailbox user (not a message queue)"
+      ]
+    },
+    {
+      "para": [
+        "Key priorities:"
+      ]
+    },
+    {
+      "para": [
+        "- determinism"
+      ]
+    },
+    {
+      "para": [
+        "- inspectability"
+      ]
+    },
+    {
+      "para": [
+        "- efficiency of context window"
+      ]
+    },
+    {
+      "para": [
+        "- simple tooling"
+      ]
+    },
+    {
+      "para": [
+        "- minimal \u201cmagic\u201d"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "2. High\u2011Level Architecture"
+      }
+    },
+    {
+      "codeblock": {
+        "body": "                GPT API (stateless reasoning)\n                          \u2191\n                          \u2502\n                  Envoy Orchestrator\n                (Python control logic)\n                          \u2191\n        \u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510\n        \u2502                                   \u2502\n   IMAP Mailbox                      GData Notes Server\n (conversation + tasks)             (persistent knowledge)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Responsibilities"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "GPT"
+      }
+    },
+    {
+      "para": [
+        "- reasoning only"
+      ]
+    },
+    {
+      "para": [
+        "- no memory"
+      ]
+    },
+    {
+      "para": [
+        "- produces:"
+      ]
+    },
+    {
+      "para": [
+        "  - replies"
+      ]
+    },
+    {
+      "para": [
+        "  - memory updates"
+      ]
+    },
+    {
+      "para": [
+        "  - actions"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Orchestrator (Python)"
+      }
+    },
+    {
+      "para": [
+        "- fetch mail"
+      ]
+    },
+    {
+      "para": [
+        "- classify"
+      ]
+    },
+    {
+      "para": [
+        "- gather context"
+      ]
+    },
+    {
+      "para": [
+        "- call GPT"
+      ]
+    },
+    {
+      "para": [
+        "- apply memory writes"
+      ]
+    },
+    {
+      "para": [
+        "- send replies"
+      ]
+    },
+    {
+      "para": [
+        "- move/delete mail"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "IMAP Mailbox"
+      }
+    },
+    {
+      "para": [
+        "- conversations"
+      ]
+    },
+    {
+      "para": [
+        "- working set"
+      ]
+    },
+    {
+      "para": [
+        "- inter\u2011agent messaging"
+      ]
+    },
+    {
+      "para": [
+        "- short/medium\u2011term context"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "GData (GDBM)"
+      }
+    },
+    {
+      "para": [
+        "- long\u2011term knowledge"
+      ]
+    },
+    {
+      "para": [
+        "- structured state"
+      ]
+    },
+    {
+      "para": [
+        "- durable truth"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "3. Core Philosophy"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Separation of concerns"
+      }
+    },
+    {
+      "table": {
+        "columns": [
+          "Layer",
+          "Role"
+        ],
+        "rows": [
+          [
+            "GPT",
+            "thinking"
+          ],
+          [
+            "Email",
+            "communication"
+          ],
+          [
+            "Notes DB",
+            "memory"
+          ],
+          [
+            "Python",
+            "control & safety"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Memory model"
+      }
+    },
+    {
+      "para": [
+        "- GPT is stateless"
+      ]
+    },
+    {
+      "para": [
+        "- all memory lives outside the model"
+      ]
+    },
+    {
+      "para": [
+        "- context is reconstructed per call"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Time scales"
+      }
+    },
+    {
+      "table": {
+        "columns": [
+          "Layer",
+          "Time span"
+        ],
+        "rows": [
+          [
+            "GPT context",
+            "seconds"
+          ],
+          [
+            "Email",
+            "days/weeks"
+          ],
+          [
+            "Notes",
+            "months/years"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "4. Mailbox Design (IMAP)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Why IMAP (not POP3)"
+      }
+    },
+    {
+      "para": [
+        "IMAP chosen because it provides:"
+      ]
+    },
+    {
+      "para": [
+        "- folders"
+      ]
+    },
+    {
+      "para": [
+        "- partial fetch"
+      ]
+    },
+    {
+      "para": [
+        "- server\u2011side search"
+      ]
+    },
+    {
+      "para": [
+        "- persistent messages"
+      ]
+    },
+    {
+      "para": [
+        "- multiple clients/agents"
+      ]
+    },
+    {
+      "para": [
+        "- \u201cworkspace\u201d semantics"
+      ]
+    },
+    {
+      "para": [
+        "POP3 remains suitable for queue\u2011style systems (e.g. PopIt3 jobs), but not for Envoy\u2019s conversational model."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "5. Email Semantics"
+      }
+    },
+    {
+      "para": [
+        "Email is **not truth storage**."
+      ]
+    },
+    {
+      "para": [
+        "Email is:"
+      ]
+    },
+    {
+      "para": [
+        "- conversation"
+      ]
+    },
+    {
+      "para": [
+        "- working memory"
+      ]
+    },
+    {
+      "para": [
+        "- tasks/events"
+      ]
+    },
+    {
+      "para": [
+        "- coordination between agents"
+      ]
+    },
+    {
+      "para": [
+        "Truth and durable knowledge belong in Notes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "6. Message Types"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Task Mail (queue\u2011like)"
+      }
+    },
+    {
+      "para": [
+        "Examples:"
+      ]
+    },
+    {
+      "para": [
+        "- run job"
+      ]
+    },
+    {
+      "para": [
+        "- summarise thread"
+      ]
+    },
+    {
+      "para": [
+        "- scheduled reminders"
+      ]
+    },
+    {
+      "para": [
+        "- inter\u2011agent RPC"
+      ]
+    },
+    {
+      "para": [
+        "Lifecycle:"
+      ]
+    },
+    {
+      "codeblock": {
+        "body": "process \u2192 update notes \u2192 delete"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Conversation Mail (human\u2011like)"
+      }
+    },
+    {
+      "para": [
+        "Examples:"
+      ]
+    },
+    {
+      "para": [
+        "- design discussion"
+      ]
+    },
+    {
+      "para": [
+        "- planning"
+      ]
+    },
+    {
+      "para": [
+        "- project talk"
+      ]
+    },
+    {
+      "para": [
+        "Lifecycle:"
+      ]
+    },
+    {
+      "codeblock": {
+        "body": "Active \u2192 summarised \u2192 archived \u2192 optional delete"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "7. Folder Layout (proposed)"
+      }
+    },
+    {
+      "codeblock": {
+        "body": "Inbox/\nActive/\nTasks/\nAgents/\nArchive/\nDone/"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Meanings"
+      }
+    },
+    {
+      "para": [
+        "- Inbox \u2013 new mail"
+      ]
+    },
+    {
+      "para": [
+        "- Active \u2013 ongoing threads"
+      ]
+    },
+    {
+      "para": [
+        "- Tasks \u2013 machine actions"
+      ]
+    },
+    {
+      "para": [
+        "- Agents \u2013 internal traffic"
+      ]
+    },
+    {
+      "para": [
+        "- Archive \u2013 dormant history"
+      ]
+    },
+    {
+      "para": [
+        "- Done \u2013 safe to purge"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "8. Thread Model"
+      }
+    },
+    {
+      "para": [
+        "Threads are first\u2011class."
+      ]
+    },
+    {
+      "para": [
+        "Thread defined by:"
+      ]
+    },
+    {
+      "para": [
+        "- Message\u2011ID"
+      ]
+    },
+    {
+      "para": [
+        "- In\u2011Reply\u2011To"
+      ]
+    },
+    {
+      "para": [
+        "- References"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Thread storage"
+      }
+    },
+    {
+      "para": [
+        "Each thread has:"
+      ]
+    },
+    {
+      "para": [
+        "- short summary"
+      ]
+    },
+    {
+      "para": [
+        "- longer summary"
+      ]
+    },
+    {
+      "para": [
+        "- index of messages"
+      ]
+    },
+    {
+      "para": [
+        "Stored in Notes."
+      ]
+    },
+    {
+      "para": [
+        "Example:"
+      ]
+    },
+    {
+      "codeblock": {
+        "body": "/threads/envoy-design/\n    summary_short\n    summary_long\n    message_index\n    decisions\n    tasks"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "9. Context Strategy (Efficiency Critical)"
+      }
+    },
+    {
+      "para": [
+        "Never load entire mailbox."
+      ]
+    },
+    {
+      "para": [
+        "Layered retrieval:"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Layer 0 \u2013 current email"
+      }
+    },
+    {
+      "para": [
+        "always loaded"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Layer 1 \u2013 thread summary"
+      }
+    },
+    {
+      "para": [
+        "tiny orientation context"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Layer 2 \u2013 recent messages"
+      }
+    },
+    {
+      "para": [
+        "optional"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Layer 3 \u2013 historical messages"
+      }
+    },
+    {
+      "para": [
+        "fetched only if explicitly needed"
+      ]
+    },
+    {
+      "para": [
+        "This keeps token use minimal."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "10. Notes / Memory (GData)"
+      }
+    },
+    {
+      "para": [
+        "Notes are the **primary state store**."
+      ]
+    },
+    {
+      "para": [
+        "Characteristics:"
+      ]
+    },
+    {
+      "para": [
+        "- JSON documents"
+      ]
+    },
+    {
+      "para": [
+        "- hierarchical keys"
+      ]
+    },
+    {
+      "para": [
+        "- atomic updates"
+      ]
+    },
+    {
+      "para": [
+        "- effectively unbounded size"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Categories"
+      }
+    },
+    {
+      "codeblock": {
+        "body": "/projects/*\n/people/*\n/preferences/*\n/threads/*\n/tasks/*\n/envoy/state/*"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Rules"
+      }
+    },
+    {
+      "para": [
+        "- all durable facts live here"
+      ]
+    },
+    {
+      "para": [
+        "- emails only trigger updates"
+      ]
+    },
+    {
+      "para": [
+        "- system must be rebuildable from notes"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "11. Agent Behaviour Loop"
+      }
+    },
+    {
+      "para": [
+        "For each new message:"
+      ]
+    },
+    {
+      "para": [
+        "1. classify type 2. fetch required notes keys 3. fetch minimal email context 4. call GPT 5. apply writes to notes 6. send reply 7. move/delete message"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "12. GPT Contract (conceptual)"
+      }
+    },
+    {
+      "para": [
+        "Model returns structured output:"
+      ]
+    },
+    {
+      "codeblock": {
+        "body": "{\n  \"reply\": \"...\",\n  \"reads\": [\"keys\"],\n  \"writes\": [\n    {\"op\": \"PUT\", \"key\": \"...\", \"value\": {...}}\n  ],\n  \"actions\": []\n}",
+        "lang": "json"
+      }
+    },
+    {
+      "para": [
+        "Orchestrator validates and executes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "13. Self\u2011Email / Multi\u2011Agent Design"
+      }
+    },
+    {
+      "para": [
+        "Email also acts as a message bus."
+      ]
+    },
+    {
+      "para": [
+        "Agents may send mail to:"
+      ]
+    },
+    {
+      "para": [
+        "- themselves"
+      ]
+    },
+    {
+      "para": [
+        "- other agents"
+      ]
+    },
+    {
+      "para": [
+        "- humans"
+      ]
+    },
+    {
+      "para": [
+        "Enables:"
+      ]
+    },
+    {
+      "para": [
+        "- deferred tasks"
+      ]
+    },
+    {
+      "para": [
+        "- coordination"
+      ]
+    },
+    {
+      "para": [
+        "- retries"
+      ]
+    },
+    {
+      "para": [
+        "- distributed behaviour"
+      ]
+    },
+    {
+      "para": [
+        "SMTP effectively becomes actor messaging."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "14. Lifecycle Rules"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Active thread"
+      }
+    },
+    {
+      "para": [
+        "kept in Active/"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Dormant"
+      }
+    },
+    {
+      "para": [
+        "move to Archive/"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Completed"
+      }
+    },
+    {
+      "para": [
+        "summarise \u2192 archive \u2192 optional delete"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Task mail"
+      }
+    },
+    {
+      "para": [
+        "delete immediately after success"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "15. Design Principles"
+      }
+    },
+    {
+      "para": [
+        "- explicit state > implicit memory"
+      ]
+    },
+    {
+      "para": [
+        "- small context > large history"
+      ]
+    },
+    {
+      "para": [
+        "- inspectable systems > hidden magic"
+      ]
+    },
+    {
+      "para": [
+        "- structured data > free text"
+      ]
+    },
+    {
+      "para": [
+        "- deterministic behaviour > heuristics"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "16. Open Questions / To Be Designed"
+      }
+    },
+    {
+      "para": [
+        "- exact IMAP library choice"
+      ]
+    },
+    {
+      "para": [
+        "- thread completion detection"
+      ]
+    },
+    {
+      "para": [
+        "- summary format"
+      ]
+    },
+    {
+      "para": [
+        "- memory schema details"
+      ]
+    },
+    {
+      "para": [
+        "- scheduling mechanism"
+      ]
+    },
+    {
+      "para": [
+        "- concurrency rules between agents"
+      ]
+    },
+    {
+      "para": [
+        "- security/authentication for agents"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "17. Current Direction (Summary)"
+      }
+    },
+    {
+      "para": [
+        "Envoy is:"
+      ]
+    },
+    {
+      "para": [
+        "An email\u2011native, stateless\u2011LLM agent with structured persistent memory,"
+      ]
+    },
+    {
+      "para": [
+        "using IMAP as a conversational workspace and GData as the cognitive store."
+      ]
+    }
+  ]
+}

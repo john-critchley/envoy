@@ -1,0 +1,114 @@
+{
+  "title": "Z80 Sudoku Challenge",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Z80 Sudoku Challenge"
+      }
+    },
+    {
+      "para": [
+        "Primary design document for the Z80 Sudoku solver."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Sentinel Definition"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "UNKN EQU 0    ; 0 chosen since valid digits are 1\u20139"
+      }
+    },
+    {
+      "para": [
+        "Only the low 4 bits of each cell are significant for the digit value. The upper 4 bits are available for scratch metadata during solving."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Solution Location"
+      }
+    },
+    {
+      "para": [
+        "The solver operates in-place at address $A000."
+      ]
+    },
+    {
+      "para": [
+        "Rationale: avoids copy overhead, simplifies HL final requirement, and leverages upper nibble for temporary metadata."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Algorithm Overview"
+      }
+    },
+    {
+      "para": [
+        "Hybrid constraint-propagation plus depth-first backtracking."
+      ]
+    },
+    {
+      "para": [
+        "1. Deterministic propagation: compute candidate masks and fill forced cells.",
+        "2. If unresolved: choose cell with fewest candidates and recurse (DFS)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Memory Map"
+      }
+    },
+    {
+      "para": [
+        "See sub-note: ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge-memory-map",
+            "text": "Z80-sudoku-challenge-memory-map"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Algorithm Detail"
+      }
+    },
+    {
+      "para": [
+        "See sub-note: ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge-algorithm",
+            "text": "Z80-sudoku-challenge-algorithm"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Register Usage Conventions"
+      }
+    },
+    {
+      "para": [
+        "HL: primary board pointer / return value (must contain base address at HALT).",
+        "DE: secondary pointer (row/column scans).",
+        "BC: counters and masks.",
+        "AF: arithmetic and flag evaluation."
+      ]
+    }
+  ]
+}

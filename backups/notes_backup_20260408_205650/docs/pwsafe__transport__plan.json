@@ -1,0 +1,495 @@
+{
+  "title": "pwsafe/transport \u2014 Implementation Plan",
+  "version": 3,
+  "created": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Transport Plugin \u2014 Implementation Plan"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport design"
+          }
+        },
+        " | ",
+        {
+          "link": {
+            "href": "pwsafe/transport/ident",
+            "text": "ident & dispatch"
+          }
+        },
+        " | ",
+        {
+          "link": {
+            "href": "pwsafe/transport/file-plugin",
+            "text": "file: plugin"
+          }
+        },
+        " | ",
+        {
+          "link": {
+            "href": "pwsafe/webdav",
+            "text": "webdav design"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 0 \u2014 Verify Before Writing Code"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "wxFilePickerCtrl"
+        },
+        " verdict: **cannot cleanly accept URLs**. ",
+        {
+          "code": "DbSelectionPanel::DoValidation()"
+        },
+        " calls ",
+        {
+          "code": "wxFileName(path).FileExists()"
+        },
+        " which is a direct OS call, bypassing our ",
+        {
+          "code": "pws_os::FileExists()"
+        },
+        " intercept. Resolution: replace path entry with a plain ",
+        {
+          "code": "wxTextCtrl"
+        },
+        " + recent-locations dropdown + a \"Browse\u2026\" button (Browse opens ",
+        {
+          "code": "wxFilePickerCtrl"
+        },
+        " for local files only). See Phase 3.\n",
+        "\u2022 Scope: **Linux first, Mac next, Windows later**. Mac needs ",
+        {
+          "code": "file.cpp"
+        },
+        " is a separate file; ",
+        {
+          "code": ".so"
+        },
+        "\u2192",
+        {
+          "code": ".dll"
+        },
+        " and ",
+        {
+          "code": "/proc/self/exe"
+        },
+        "\u2192",
+        {
+          "code": "GetModuleFileName()"
+        },
+        " differ. Add Windows support later.\n",
+        "\u2022 Cache directory: use ",
+        {
+          "code": "/home/john/.cache/pwsafe/"
+        },
+        " (not ",
+        {
+          "code": "~/.pwsafe/cache/"
+        },
+        "). Create on first use.\n",
+        "\u2022 WebDAV plugin registers for ",
+        {
+          "code": "webdav"
+        },
+        ", ",
+        {
+          "code": "http"
+        },
+        ", and ",
+        {
+          "code": "https"
+        },
+        ". Bare ",
+        {
+          "code": "https://server/file.psafe3"
+        },
+        " routes to WebDAV plugin without needing the explicit ",
+        {
+          "code": "webdav:"
+        },
+        " prefix."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 1 \u2014 Transport Interface & Dispatch Skeleton"
+      }
+    },
+    {
+      "para": [
+        "No plugins yet. URLs \u2192 \"no plugin found\" error. Goal: infrastructure compiles and intercepts correctly."
+      ]
+    },
+    {
+      "para": [
+        "**New: ** ",
+        {
+          "code": "src/os/transport.h"
+        },
+        "\n",
+        "\u2022 ",
+        {
+          "code": "PWSTransport"
+        },
+        " struct (see ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "design"
+          }
+        },
+        ")\n",
+        "\u2022 ",
+        {
+          "code": "PWSTransport_ABI_VERSION"
+        },
+        " constant\n",
+        "\u2022 ",
+        {
+          "code": "pws_register_transport()"
+        },
+        ", ",
+        {
+          "code": "pws_find_transport()"
+        },
+        " declarations\n",
+        "\u2022 ",
+        {
+          "code": "pws_transport_load_for_scheme(scheme)"
+        },
+        " \u2014 lazy loader"
+      ]
+    },
+    {
+      "para": [
+        "**New: ** ",
+        {
+          "code": "src/os/transport.cpp"
+        },
+        "\n",
+        "\u2022 Transport registry (",
+        {
+          "code": "std::map<std::string, PWSTransport*>"
+        },
+        ")\n",
+        "\u2022 Lazy loader: construct ",
+        {
+          "code": "pwsafe-<scheme>.so"
+        },
+        " filename, find in app dir (+ cwd if DEVELOPMENT), pre-scan identity string, ",
+        {
+          "code": "dlopen"
+        },
+        ", call init, ",
+        {
+          "code": "dlclose"
+        },
+        " on failure\n",
+        "\u2022 Cache path resolver: ",
+        {
+          "code": "~/.pwsafe/cache/"
+        },
+        " + sha256 of URL (create dir if absent)\n",
+        "\u2022 ",
+        {
+          "code": "std::map<FILE*, CacheInfo>"
+        },
+        " bridging ",
+        {
+          "code": "FOpen"
+        },
+        " \u2192 ",
+        {
+          "code": "FClose"
+        },
+        "\n",
+        "\u2022 Plugin unload: ",
+        {
+          "code": "pws_transport_unload(scheme)"
+        },
+        " \u2014 called on database close"
+      ]
+    },
+    {
+      "para": [
+        "**Modify: ** ",
+        {
+          "code": "src/os/unix/file.cpp"
+        },
+        "\n",
+        "\u2022 ",
+        {
+          "code": "FileExists"
+        },
+        ": if URL \u2192 call transport ",
+        {
+          "code": "exists()"
+        },
+        "\n",
+        "\u2022 ",
+        {
+          "code": "FOpen"
+        },
+        ": if URL \u2192 call transport ",
+        {
+          "code": "fetch()"
+        },
+        " to cache, open cache file, register in map\n",
+        "\u2022 ",
+        {
+          "code": "FClose"
+        },
+        ": if fd in map and write mode \u2192 call transport ",
+        {
+          "code": "store()"
+        },
+        " from cache, remove from map\n",
+        "\u2022 ",
+        {
+          "code": "LockFile"
+        },
+        " / ",
+        {
+          "code": "UnlockFile"
+        },
+        ": if URL \u2192 call transport ",
+        {
+          "code": "lock()"
+        },
+        "/",
+        {
+          "code": "unlock()"
+        },
+        "\n",
+        "\u2022 URL detection helper: ",
+        {
+          "code": "static bool is_url(const stringT&)"
+        },
+        " \u2014 checks for ",
+        {
+          "code": "scheme:"
+        },
+        " prefix"
+      ]
+    },
+    {
+      "para": [
+        "**Modify: ** ",
+        {
+          "code": "CMakeLists.txt"
+        },
+        " \u2014 add ",
+        {
+          "code": "transport.cpp"
+        },
+        " to core build"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 2 \u2014 file: Plugin"
+      }
+    },
+    {
+      "para": [
+        "Goal: full round-trip working against a local file via the plugin stack. Validates the entire infrastructure before any network code."
+      ]
+    },
+    {
+      "para": [
+        "**New: ** ",
+        {
+          "code": "src/os/plugins/file/transport-file.cpp"
+        },
+        "\n",
+        "\u2022 Implements all five ",
+        {
+          "code": "PWSTransport"
+        },
+        " functions (fetch/store = file copy, exists = stat, lock/unlock = no-op)\n",
+        "\u2022 Embeds identity string: ",
+        {
+          "code": "PWS_TRANSPORT_INFO:1:file:Local file transport (testing)"
+        },
+        "\n",
+        "\u2022 ",
+        {
+          "code": "pws_plugin_init"
+        },
+        " registers for scheme ",
+        {
+          "code": "file"
+        }
+      ]
+    },
+    {
+      "para": [
+        "**Modify: ** ",
+        {
+          "code": "CMakeLists.txt"
+        },
+        " \u2014 add MODULE target \u2192 ",
+        {
+          "code": "pwsafe-file.so"
+        }
+      ]
+    },
+    {
+      "para": [
+        "**Test: ** ",
+        {
+          "code": "pwsafe file:///tmp/test.psafe3"
+        },
+        " \u2014 open, modify, save, reopen, verify contents"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 3 \u2014 UI: Accept URLs in Open Dialog"
+      }
+    },
+    {
+      "para": [
+        "Goal: user can type or paste a local path or URL into the open dialog. ",
+        {
+          "code": "wxFilePickerCtrl"
+        },
+        " is replaced for the path entry field."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Replace ",
+        {
+          "code": "wxFilePickerCtrl"
+        },
+        " in ",
+        {
+          "code": "DbSelectionPanel"
+        },
+        " with: a ",
+        {
+          "code": "wxComboBox"
+        },
+        " (text entry + recent-locations dropdown) alongside a \"Browse\u2026\" button\n",
+        "\u2022 Browse button opens a ",
+        {
+          "code": "wxFilePickerCtrl"
+        },
+        " dialog for local files only; selected path is written back into the combo box\n",
+        "\u2022 Recent locations list: persist to prefs (capped, e.g. 10 entries); includes both local paths and URLs\n",
+        "\u2022 Update ",
+        {
+          "code": "DoValidation()"
+        },
+        ": detect URL first; if URL skip ",
+        {
+          "code": "wxFileName"
+        },
+        " check entirely; validate via ",
+        {
+          "code": "pws_os::FileExists()"
+        },
+        " (which we intercept)\n",
+        "\u2022 Error dialog: \"No plugin found for scheme 'X'. Install pwsafe-X.so alongside the application.\"\n",
+        "\u2022 Windows UI: defer"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 4 \u2014 WebDAV Plugin"
+      }
+    },
+    {
+      "para": [
+        "Goal: open and save a real .psafe3 file on a WebDAV server."
+      ]
+    },
+    {
+      "para": [
+        "**New: ** ",
+        {
+          "code": "src/os/plugins/webdav/transport-webdav.cpp"
+        },
+        "\n",
+        "\u2022 fetch \u2192 libcurl GET; store \u2192 libcurl PUT; exists \u2192 HEAD\n",
+        "\u2022 On first use: OPTIONS to detect LOCK support; cache result per host\n",
+        "\u2022 lock \u2192 LOCK (if supported); unlock \u2192 UNLOCK\n",
+        "\u2022 ",
+        {
+          "code": "CURLOPT_NETRC = CURL_NETRC_OPTIONAL"
+        },
+        " (credentials from ",
+        {
+          "code": "~/.netrc"
+        },
+        ")\n",
+        "\u2022 Strips ",
+        {
+          "code": "webdav:"
+        },
+        " prefix before passing URL to libcurl\n",
+        "\u2022 Identity string: ",
+        {
+          "code": "PWS_TRANSPORT_INFO:1:webdav:WebDAV transport via libcurl"
+        }
+      ]
+    },
+    {
+      "para": [
+        "**Modify: ** ",
+        {
+          "code": "CMakeLists.txt"
+        },
+        " \u2014 MODULE target \u2192 ",
+        {
+          "code": "pwsafe-webdav.so"
+        },
+        ", link libcurl\n",
+        "\u2022 ",
+        {
+          "code": "find_package(CURL REQUIRED)"
+        },
+        " inside the plugin target only \u2014 main binary stays libcurl-free"
+      ]
+    },
+    {
+      "para": [
+        "**Test: ** Local WebDAV server (e.g. nginx + mod_dav) \u2192 open, modify, save, verify on server. Then test with LOCK-capable server (e.g. Apache mod_dav)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Open Questions \u2014 Resolved"
+      }
+    },
+    {
+      "para": [
+        "All four questions from the original plan are resolved above in Phase 0 and Phase 3. No open questions remain."
+      ]
+    }
+  ],
+  "updated": "2026-02-24"
+}

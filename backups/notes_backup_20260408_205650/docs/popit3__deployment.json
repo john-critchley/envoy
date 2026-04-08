@@ -1,0 +1,211 @@
+{
+  "title": "Deployment & Operations",
+  "version": 3,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Deployment & Operations"
+      }
+    },
+    {
+      "para": [
+        "PopIt3 runs on a Linux server (home machine) with cron-scheduled jobs during working hours."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Server Setup"
+      }
+    },
+    {
+      "para": [
+        "OS: Linux",
+        "Python: 3.9+",
+        "Databases: ~/.email3.mail.gdbm, ~/.jobserve.gdbm, ~/.jobserve_applications.gdbm",
+        "Config: ~/.netrc (POP3 OAuth + WebDAV creds), ~/.openai (API key)",
+        "Reports: Deployed via WebDAV staging to www.critchley.biz"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Authentication"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "~/.netrc - Credential Storage"
+      }
+    },
+    {
+      "para": [
+        "POP3 (XOAUTH2):",
+        "machine outlook.office365.com",
+        "  login <email@outlook.com>",
+        "  account MSAL:<client_id>",
+        "  password <refresh_token>",
+        "",
+        "WebDAV:",
+        "machine webdav.critchley.biz",
+        "  login <username>",
+        "  password <password>",
+        "",
+        "Permissions: chmod 600 ~/.netrc"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "~/.openai - OpenAI API Key"
+      }
+    },
+    {
+      "para": [
+        "Plain text file with API key for GPT-4o-mini"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cron Schedule (Actual)"
+      }
+    },
+    {
+      "para": [
+        "All jobs are restricted to working hours:",
+        "",
+        "Email sync \u2014 popit3.py:",
+        "  00,05,10,15,30,35,40,45,50,55 6-22 * * * \u2014 fetch new mail, process, delete",
+        "",
+        "Reprocessing \u2014 popit3.py --reprocess:",
+        "  20 6-22 * * * \u2014 re-analyze existing emails (picks up unscored jobs)",
+        "",
+        "Report generation \u2014 job_analysis_report.py:",
+        "  5 6-21 * * * \u2014 regenerate HTML report and deploy",
+        "",
+        "Outlook credential refresh \u2014 update_outlook_netrc.pl:",
+        "  50 7-20 * * * \u2014 fetches fresh refresh token from WebDAV (only if remote is newer than ~/.netrc)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Outlook Credential Refresh"
+      }
+    },
+    {
+      "para": [
+        "Script: ",
+        {
+          "code": "~/py/popit3/update_outlook_netrc.pl"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Fetches ",
+        {
+          "code": "https://webdav.critchley.biz/private/creds/auth.txt"
+        },
+        " using WebDAV credentials from ~/.netrc. Sends If-Modified-Since based on ~/.netrc mtime \u2014 exits silently (304) if remote is not newer. On success, replaces the ",
+        {
+          "code": "machine outlook.office365.com"
+        },
+        " block in ~/.netrc with the fresh credentials."
+      ]
+    },
+    {
+      "para": [
+        "To generate new credentials: visit ",
+        {
+          "code": "https://www.critchley.biz/msauth"
+        },
+        " to run the OAuth2 flow \u2014 see ",
+        {
+          "link": {
+            "href": "popit3/msauth",
+            "text": "msauth"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Job API Server"
+      }
+    },
+    {
+      "para": [
+        "job_api.py runs as a FastAPI server, reverse proxied from:",
+        "  https://cv.critchley.biz/jobs \u2192 local FastAPI instance",
+        "",
+        "KNOWN ISSUE: Not currently auto-starting. Needs either:",
+        "\u2022 systemd unit file for FastAPI, OR",
+        "\u2022 Rewrite as pure WSGI to run under existing web server",
+        "",
+        "To start manually: python3 job_api.py (starts uvicorn on default port)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "WebDAV Deploy Pipeline"
+      }
+    },
+    {
+      "para": [
+        "Report deployment is a two-step process:",
+        "1. Upload to webdav.critchley.biz/staging/JobAnalysis/<timestamped>.html",
+        "2. GET https://www.critchley.biz/deploy/JobAnalysis/<filename> \u2014 triggers a server-side WSGI script that copies from staging to production",
+        "",
+        "The deploy endpoint is a Python WSGI script on the web server.",
+        "",
+        "Staging cleanup: keeps only 5 most recent files in staging/.",
+        "Production cleanup: none \u2014 old production files persist until overwritten."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "File Locations"
+      }
+    },
+    {
+      "para": [
+        "Source code: /home/john/py/popit3/",
+        "Databases: ~/  (.email3.mail.gdbm, .jobserve.gdbm, .jobserve_applications.gdbm)",
+        "Mail archives: ~/py/popit3/jsMail/ (JobServe), ~/py/popit3/wfMail/ (Workfit), ~/Mail/ (general)",
+        "Parsed emails: ~/py/popit3/parsed/  (JSON copies of parsed emails)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Troubleshooting"
+      }
+    },
+    {
+      "para": [
+        "Locked database:",
+        "\u2022 Error: gdbm.error with errno 11 (EAGAIN) / GDataLockedError",
+        "\u2022 Cause: Another cron job has the DB open",
+        "\u2022 The staggered cron schedule minimises this; job_api returns 503 Retry-After",
+        "",
+        "Authentication failures:",
+        "\u2022 Check ~/.netrc permissions (must be 600)",
+        "\u2022 Visit https://www.critchley.biz/msauth to refresh OAuth2 token, then cron will pick up the new auth.txt within the hour",
+        "",
+        "WebDAV deployment fails:",
+        "\u2022 Check webdav.critchley.biz credentials in ~/.netrc",
+        "",
+        "OpenAI API errors:",
+        "\u2022 Check ~/.openai file has valid key",
+        "\u2022 Verify API quota not exceeded"
+      ]
+    }
+  ]
+}

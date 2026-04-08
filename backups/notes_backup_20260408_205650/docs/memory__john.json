@@ -1,0 +1,125 @@
+{
+  "title": "Claude Code Memory \u2014 John (General)",
+  "version": 1,
+  "created": "2026-03-06",
+  "updated": "2026-03-06",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Claude Code Memory \u2014 John (General)"
+      }
+    },
+    {
+      "para": [
+        "General preferences and environment facts that apply across all projects. ",
+        "Read this at the start of any session, regardless of project. ",
+        "Project-specific memory lives under ",
+        {
+          "code": "memory/{project}"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Organization Principle"
+      }
+    },
+    {
+      "para": [
+        "Two levels of memory:",
+        "\u2022 ",
+        {
+          "code": "memory/john"
+        },
+        " \u2014 general: user preferences, environment, cross-project facts. Read always.",
+        "\u2022 ",
+        {
+          "code": "memory/{project}"
+        },
+        " \u2014 project-specific: architecture, bugs, testing, infrastructure. Read when working on that project.",
+        "MEMORY.md in each project should point to both."
+      ]
+    },
+    {
+      "para": [
+        "When adding a new memory, ask: does this apply only to this project, or everywhere? If everywhere \u2014 it belongs here, not in the project note."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Shell & Terminal Preferences"
+      }
+    },
+    {
+      "para": [
+        "\u2022 No colour in shell output, prompts, or tool output \u2014 plain text only, always.",
+        "\u2022 No emoji unless explicitly requested.",
+        "\u2022 PS1 set via ",
+        {
+          "code": "~/.bashrcs/ps1"
+        },
+        ": ",
+        {
+          "code": "\\D{%a %d %b} \\u@\\h:\\w\\$ "
+        },
+        " (date always visible in prompt).",
+        "\u2022 Shell config is modular: ",
+        {
+          "code": "~/.bashrcs/*"
+        },
+        " files sourced if executable. See ",
+        {
+          "link": {
+            "href": "john/system-config",
+            "text": "john/system-config"
+          }
+        },
+        " for full details."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Communication Style"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Concise and direct \u2014 lead with the answer, skip preamble.",
+        "\u2022 No filler phrases, no restating what was just said.",
+        "\u2022 Short sentences. Markdown links for file/code references."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Claude Code CLI"
+      }
+    },
+    {
+      "para": [
+        "John has Claude Pro subscription \u2014 use option 1 (Claude account) when authenticating the claude CLI."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Environment"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Linux (Ubuntu), user: john (not root), hostname: pomelo.",
+        "\u2022 Python is the main language; npm prefix: ~/.npm.",
+        "\u2022 Notes system HTTP API on localhost:8021. CLI: ~/bin/notes. Start if down: ",
+        {
+          "code": "cd ~/py/gdata-server && GDBM_PATH=.agent_notes.gdbm uvicorn gdata_server:app --port=8021"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "title": "Session state 2026-03-24",
+  "version": 4,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Session state 2026-03-24"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Work done"
+      }
+    },
+    {
+      "para": [
+        "Fixed MCP transport mismatch for Claude Code CLI: re-configured gdata from type:http to --transport sse."
+      ]
+    },
+    {
+      "para": [
+        "Fixed double-encoding bug (276ef3a): put handler unwraps string values that are valid JSON."
+      ]
+    },
+    {
+      "para": [
+        "Added Streamable HTTP transport alongside SSE (1c18dfe). Key fixes found via test-driven development:"
+      ]
+    },
+    {
+      "para": [
+        "1. Shared mcp_server causes session interference - fixed by _make_tool_server() factory called once per transport."
+      ]
+    },
+    {
+      "para": [
+        "2. SSE 307 redirect from Starlette Mount - fixed by using SseServerTransport with trailing slash on messages path."
+      ]
+    },
+    {
+      "para": [
+        "3. handle_sse must return Response() - Starlette request_response wrapper requires it."
+      ]
+    },
+    {
+      "para": [
+        "4. MCP_SSE and MCP_STREAMABLE env vars (default both enabled) control active transports."
+      ]
+    },
+    {
+      "para": [
+        "All 17 integration tests pass (test_mcp_transports.py) in ~2 seconds. Deployed to noodle pid 2994."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Still to do"
+      }
+    },
+    {
+      "para": [
+        "Confirm claude.ai mobile/web connector working. Logs show 200 OK on GET /mcp//mcp (was 401/404) but double-path may need Apache investigation if still failing end-to-end."
+      ]
+    },
+    {
+      "para": [
+        "Once Streamable HTTP confirmed on claude.ai: add MCP_SSE=false to ~/.oauth_env on noodle and restart."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "State of gdata-server (~/py/gdata-server, branch m)"
+      }
+    },
+    {
+      "para": [
+        "Latest commit: 1c18dfe. Deployed to noodle. Noodle pid 2994."
+      ]
+    },
+    {
+      "para": [
+        "Claude Code MCP config: gdata SSE at http://127.0.0.1:8023/mcp/ via s5pin tunnel + SOCKS5 on 1080. Bearer token in ~/.claude.json."
+      ]
+    }
+  ]
+}

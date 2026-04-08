@@ -1,0 +1,200 @@
+{
+  "title": "MCP Server Setup \u2014 gdata on claude.ai",
+  "version": 1,
+  "created": "2026-03-23",
+  "updated": "2026-03-23",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "MCP Server Setup \u2014 gdata on claude.ai"
+      }
+    },
+    {
+      "para": [
+        "How to expose the gdata notes server as a custom MCP connector on claude.ai. Documented after working setup achieved 2026-03-23."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Architecture"
+      }
+    },
+    {
+      "para": [
+        "All components run on noodle (AWS, www.critchley.biz):"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 gdata_mcp_server.py (~/gdata_mcp_server.py) \u2014 two uvicorn servers in one process: REST API on port 8021 (notes CLI + OAuth endpoints) and MCP Streamable HTTP on port 8023"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Apache2 \u2014 SSL reverse proxy (critchley.biz:443) routing /mcp and /oauth/* to those ports"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 gdata_oauth.py \u2014 OAuth 2.1 + PKCE auth server (single user, password form)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Notes database: /home/john/.agent_notes.gdbm \u2014 ALWAYS use absolute path"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CRITICAL: Streamable HTTP, not SSE"
+      }
+    },
+    {
+      "para": [
+        "claude.ai uses MCP Streamable HTTP transport (POST /mcp). The older SSE transport does NOT work \u2014 it times out with 408 after OAuth succeeds. Use StreamableHTTPSessionManager, not SseServerTransport."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "import contextlib\nfrom mcp.server.streamable_http_manager import StreamableHTTPSessionManager\n\ndef make_mcp_app(db_path):\n    mcp_server = Server(\"gdata\")\n    session_manager = StreamableHTTPSessionManager(mcp_server, stateless=True)\n\n    # register tools with @mcp_server.list_tools() / @mcp_server.call_tool()\n\n    @contextlib.asynccontextmanager\n    async def lifespan(app):\n        async with session_manager.run():\n            yield\n\n    app = Starlette(\n        lifespan=lifespan,\n        routes=[Mount(\"/mcp\", app=session_manager.handle_request)],\n    )\n    return BearerMiddleware(app)"
+      }
+    },
+    {
+      "para": [
+        "stateless=True \u2014 no session tracking between requests, sufficient for single-user use."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Apache Config"
+      }
+    },
+    {
+      "para": [
+        "In /etc/apache2/sites-enabled/100-www.critchley.biz-ssl.conf. Use top-level ProxyPass directives \u2014 NOT Location/LocationMatch blocks (those cause double-path bug: /mcp becomes /mcp//mcp)."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "apache",
+        "body": "# MCP \u2014 handle /mcp (no slash) and /mcp/ identically\nProxyPassMatch ^/mcp$ http://127.0.0.1:8023/mcp/ flushpackets=on\nProxyPass /mcp/ http://127.0.0.1:8023/mcp/ flushpackets=on\nProxyPassReverse /mcp/ http://127.0.0.1:8023/mcp/\n\n<Location /oauth/>\n    ProxyPass        http://127.0.0.1:8021/oauth/\n    ProxyPassReverse http://127.0.0.1:8021/oauth/\n</Location>\n\n<Location /.well-known/oauth-authorization-server>\n    ProxyPass        http://127.0.0.1:8021/.well-known/oauth-authorization-server\n    ProxyPassReverse http://127.0.0.1:8021/.well-known/oauth-authorization-server\n</Location>"
+      }
+    },
+    {
+      "para": [
+        "flushpackets=on is required on /mcp proxies for streaming to work."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "OAuth Environment \u2014 noodle: ~/.oauth_env"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "export OAUTH_CLIENT_ID=claude-mcp\nexport OAUTH_CLIENT_SECRET=<secret>\nexport OAUTH_PASSWORD=pbkdf2:<salt>:<hash>  # generate: python -c \"import gdata_oauth; print(gdata_oauth.make_password_hash())\"\nexport OAUTH_ISSUER=https://www.critchley.biz\nexport OAUTH_TOKEN_FILE=/home/john/.oauth_tokens.json"
+      }
+    },
+    {
+      "para": [
+        "Always source ~/.oauth_env before starting. startup_check() exits if vars missing. Token TTL: 30 days. Auth code TTL: 5 min."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Starting the Server"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "source ~/.oauth_env\nnohup python ~/gdata_mcp_server.py \\\n  --db /home/john/.agent_notes.gdbm \\\n  --rest-port 8021 \\\n  --mcp-port 8023 \\\n  >> ~/gdata.out 2>&1 &"
+      }
+    },
+    {
+      "para": [
+        "Log: ~/gdata.out. Verify: ss -tlnp | grep 802 \u2014 should show 8021 and 8023 listening."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Adding the Connector in claude.ai"
+      }
+    },
+    {
+      "para": [
+        "Settings \u2192 Connectors \u2192 Add custom connector:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Name: notes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 URL: https://www.critchley.biz/mcp/  (claude.ai strips trailing slash; Apache handles both /mcp and /mcp/)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 OAuth Client ID: value of OAUTH_CLIENT_ID (e.g. claude-mcp)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 OAuth Client Secret: value of OAUTH_CLIENT_SECRET"
+      ]
+    },
+    {
+      "para": [
+        "Both OAuth fields MUST be filled \u2014 leaving blank causes 401 on token exchange and claude.ai logs you out."
+      ]
+    },
+    {
+      "para": [
+        "After Add \u2192 Connect \u2192 password prompt (OAuth consent form) \u2192 enter OAUTH_PASSWORD value \u2192 status becomes Connected."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Bugs Fixed During Setup (2026-03-23)"
+      }
+    },
+    {
+      "para": [
+        "1. Wrong transport (SSE not Streamable HTTP) \u2014 symptom: 408 timeout after OAuth succeeds."
+      ]
+    },
+    {
+      "para": [
+        "2. Double-path bug \u2014 LocationMatch + ProxyPass inside block appends full request path to proxy URL (/mcp \u2192 /mcp//mcp). Fix: top-level ProxyPass directives."
+      ]
+    },
+    {
+      "para": [
+        "3. handle_sse NoneType crash \u2014 request._send is None in newer Starlette. Fixed by switching transport entirely."
+      ]
+    },
+    {
+      "para": [
+        "4. OAuth 401 on token exchange \u2014 OAuth fields left blank in connector UI."
+      ]
+    },
+    {
+      "para": [
+        "5. Wrong db path \u2014 used relative path py/gdata-server/.agent_notes.gdbm; does not exist. Always use /home/john/.agent_notes.gdbm."
+      ]
+    }
+  ]
+}

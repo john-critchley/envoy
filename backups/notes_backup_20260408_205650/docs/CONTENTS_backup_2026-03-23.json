@@ -1,0 +1,294 @@
+{
+  "title": "CONTENTS \u2014 Notes Index",
+  "version": 14,
+  "updated": "2026-03-15",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Contents"
+      }
+    },
+    {
+      "para": [
+        "This is the main index of the notes system. Each project has a main page with links to detailed sub-pages."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Projects"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy",
+            "text": "envoy"
+          }
+        },
+        " \u2014 Email-native LLM agent with structured memory (GPT + IMAP + GData)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "popit3",
+            "text": "popit3"
+          }
+        },
+        " \u2014 Intelligent email processing pipeline with AI-powered job analysis"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server",
+            "text": "gdata-server"
+          }
+        },
+        " \u2014 JSONHTL notes system with GDBM storage and HTTP API"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "ask",
+            "text": "ask"
+          }
+        },
+        " \u2014 Multi-file document analysis tool using OpenAI"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-browser",
+            "text": "gdata-browser"
+          }
+        },
+        " \u2014 Hypertext notes viewer (wxPython)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/index",
+            "text": "Z80 Sudoku Challenge"
+          }
+        },
+        " \u2014 Z80 assembly Sudoku solver: memory layout, candidate-mask algorithm, code notes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "JSONHTL-HTML-converter/index",
+            "text": "JSONHTL \u2192 HTML Converter"
+          }
+        },
+        " \u2014 Static HTML exporter for JSONHTL notes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        },
+        " \u2014 Open-source password manager (Bruce Schneier design): TwoFish encryption, cross-platform C++ with MFC/wxWidgets/CLI frontends"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "insta-prune",
+            "text": "insta-prune"
+          }
+        },
+        " \u2014 Selenium tool to auto-unfollow all accounts on Instagram profile john_appreciates"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Creative"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "poems",
+            "text": "poems"
+          }
+        },
+        " \u2014 Personal poetry collection"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Standards & Architecture"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES",
+            "text": "PROGRAMMING_RULES"
+          }
+        },
+        " \u2014 Coding standards, exception handling, main function pattern, philosophy"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "STATE_OF_PLAY",
+            "text": "STATE_OF_PLAY"
+          }
+        },
+        " \u2014 Storage architecture snapshot: UIDL vs Message-ID, planned indexes, BOM issue"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Reference"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80/instruction-set",
+            "text": "Z80/instruction-set"
+          }
+        },
+        " \u2014 Complete Z80 CPU instruction set: 491 instructions, opcodes, T-states, flags. Includes undocumented and Z80N/Next extensions."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Documentation"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "README",
+            "text": "README"
+          }
+        },
+        " \u2014 Convention guide for the notes system"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "JSONHTL_SPEC",
+            "text": "JSONHTL_SPEC"
+          }
+        },
+        " \u2014 Format specification for JSONHTL documents"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Future",
+            "text": "Future"
+          }
+        },
+        " \u2014 Planned features and roadmap"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "System & Configuration"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "john/system-config",
+            "text": "System Configuration"
+          }
+        },
+        " \u2014 Modular shell configuration, cron environment, and system patterns"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Agent Memory"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "memory/envoy",
+            "text": "memory/envoy"
+          }
+        },
+        " \u2014 Claude Code working memory for the Envoy project: orchestrator, bugs, testing, notes conventions, WebDAV"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "General Information"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "INFORMATION",
+            "text": "INFORMATION"
+          }
+        },
+        " \u2014 General information and cross-project knowledge."
+      ]
+    }
+  ]
+}

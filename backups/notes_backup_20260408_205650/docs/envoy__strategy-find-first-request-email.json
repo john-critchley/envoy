@@ -1,0 +1,41 @@
+{
+  "title": "Strategy to Find First Request Email",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Strategy to Find First Request Email"
+      }
+    },
+    {
+      "para": [
+        "This strategy documents the systematic process to locate the first request email in an email thread."
+      ]
+    },
+    {
+      "para": [
+        "1. Use precise subject matching across INBOX and processed folders (Done) to locate all emails in the thread."
+      ]
+    },
+    {
+      "para": [
+        "2. Retrieve full email bodies to analyze content chronological order and references."
+      ]
+    },
+    {
+      "para": [
+        "3. Examine In-Reply-To and References headers to reconstruct reply chain."
+      ]
+    },
+    {
+      "para": [
+        "4. Identify the earliest email by date and content indicating the initial request."
+      ]
+    },
+    {
+      "para": [
+        "5. Document each step and findings to maintain clear audit trail."
+      ]
+    }
+  ]
+}

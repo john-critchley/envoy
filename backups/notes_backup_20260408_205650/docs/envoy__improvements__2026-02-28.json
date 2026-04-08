@@ -1,0 +1,188 @@
+{
+  "title": "Concrete Improvements \u2014 2026-02-28",
+  "version": 1,
+  "created": "2026-02-28",
+  "tags": [
+    "improvements",
+    "bugs-fixed"
+  ],
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Concrete Improvements \u2014 2026-02-28"
+      }
+    },
+    {
+      "para": [
+        "Improvements derived from the pwsafe article revision session. See ",
+        {
+          "link": {
+            "href": "envoy/cases/article-revision-2026-02-28",
+            "text": "Case Study: pwsafe Article Revision (2026-02-28)"
+          }
+        },
+        " for the full analysis."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Code Changes (Committed)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "1. Message-ID Normalisation (commit 7f18c41)"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "orchestrator.py"
+        },
+        ", function: email fetch comparison (lines ~1488\u20131494)."
+      ]
+    },
+    {
+      "para": [
+        "Added ",
+        {
+          "code": "def _mid(s): return s.strip().strip('<>')"
+        },
+        " and applied it to both sides of the Message-ID set membership test. Prevents silent fetch failures caused by bracket mismatch between LLM output (no brackets) and email parser output (with brackets)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "2. Better JSON Parse Error Reporting"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "orchestrator.py"
+        },
+        ", function: ",
+        {
+          "code": "_parse_note_value"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "When a note's JSON value cannot be parsed even after repair, the error now includes: the exact character position of the parse error, the error message from ",
+        {
+          "code": "json.JSONDecodeError"
+        },
+        ", and 80 characters of context either side of the failure point. Previously only the first 200 chars of the value were shown."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "New Tools Created"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "inject_email.py"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "inject_email.py"
+        },
+        " in the envoy project directory. Injects a test email directly into IMAP INBOX using ",
+        {
+          "code": "IMAPClient.append()"
+        },
+        ", bypassing sendmail. Useful when sendmail is unreliable (DNS failures, IPv6 issues). Should be used as the primary test injection tool going forward."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Notes Changes"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "pwsafe linkage restored"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        },
+        " (v7): added Articles/Writeup section linking to ",
+        {
+          "code": "pwsafe/writeup/index"
+        },
+        {
+          "link": {
+            "href": "pwsafe/writeup/index",
+            "text": "pwsafe/writeup/index"
+          }
+        },
+        " (v2): updated to reference ",
+        {
+          "code": "draft-v1"
+        },
+        " with description and editorial feedback summary"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Pending \u2014 Not Yet Implemented"
+      }
+    },
+    {
+      "para": [
+        "1. **Action success gate** \u2014 prevent status=complete reply if write_notes failed",
+        "2. **Complete-with-no-actions guard** \u2014 reject complete status if no meaningful action dispatched",
+        "3. **Gathering fallback sequence** \u2014 rewrite gathering state note with explicit numbered fallback steps",
+        "4. **Parent note update reminder** \u2014 add checklist item to working state note",
+        "5. **Note tree explorer utility** \u2014 tool to show note subtree and flag orphans",
+        "6. **LLM response capture for failed iterations** \u2014 log raw model output when actions fail"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Links"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "envoy/cases/article-revision-2026-02-28",
+            "text": "Case Study (2026-02-28)"
+          }
+        },
+        " \u2014 full analysis",
+        {
+          "link": {
+            "href": "envoy/improvements",
+            "text": "All improvements"
+          }
+        }
+      ]
+    }
+  ]
+}

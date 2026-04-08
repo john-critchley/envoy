@@ -1,0 +1,325 @@
+{
+  "title": "Memory: Notes System",
+  "version": 4,
+  "created": "2026-02-28",
+  "updated": "2026-03-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes System"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Commands"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "notes read [key]"
+        },
+        " \u2014 read a note (no key = list all)",
+        "\u2022 ",
+        {
+          "code": "notes list"
+        },
+        " \u2014 list all note keys",
+        "\u2022 ",
+        {
+          "code": "notes load -d <key> <file>"
+        },
+        " \u2014 load JSON file into note; ",
+        {
+          "code": "-d"
+        },
+        " deletes file after load",
+        "\u2022 ",
+        {
+          "code": "notes delete <key>"
+        },
+        " \u2014 delete a note"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Access Methods for Claude Code"
+      }
+    },
+    {
+      "para": [
+        "Three ways to access notes, in order of reliability:",
+        "\n1. ",
+        {
+          "strong": "Direct REST API via curl/python"
+        },
+        " (most reliable \u2014 use this by default):",
+        "\n   ",
+        {
+          "code": "curl http://localhost:8021/<key>"
+        },
+        " \u2014 GET",
+        "\n   ",
+        {
+          "code": "curl -X PUT http://localhost:8021/<key> -H \"Content-Type: application/json\" -d '...'"
+        },
+        " \u2014 PUT",
+        "\n   ",
+        {
+          "code": "curl -X DELETE http://localhost:8021/<key>"
+        },
+        " \u2014 DELETE",
+        "\n   Port 8021 on localhost is the s5pin SOCKS tunnel to noodle. No auth required on this path.",
+        "\n2. ",
+        {
+          "strong": "notes CLI"
+        },
+        ": ",
+        {
+          "code": "notes read <key>"
+        },
+        ", ",
+        {
+          "code": "notes load <key> <file>"
+        },
+        ", ",
+        {
+          "code": "notes delete <key>"
+        },
+        ".",
+        "\n   Also via localhost:8021. Same tunnel. Slightly slower due to subprocess overhead.",
+        "\n3. ",
+        {
+          "strong": "mcp__gdata__* deferred tools"
+        },
+        " (use cautiously \u2014 can hang):",
+        "\n   Routes via claude.ai connector \u2192 https://www.critchley.biz/mcp/ \u2192 OAuth \u2192 noodle.",
+        "\n   Also configured in ~/.claude.json as type=http pointing to localhost:8023 with pre-seeded Bearer token.",
+        "\n   May hang if server was restarted, token expired, or connection in bad state.",
+        "\n   If hung: use curl/notes CLI instead. Do NOT retry the stuck MCP call."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Write Workflow"
+      }
+    },
+    {
+      "para": [
+        "Always: use the ",
+        {
+          "code": "Write"
+        },
+        " tool to create a JSON file, then ",
+        {
+          "code": "notes load -d <key> <file>"
+        },
+        ". Never use inline JSON or bash one-liners for large documents \u2014 escaping breaks."
+      ]
+    },
+    {
+      "para": [
+        "When updating an existing note: read it first, preserve all content and links, increment ",
+        {
+          "code": "version"
+        },
+        ", add ",
+        {
+          "code": "updated: YYYY-MM-DD"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "JSONHTL Format"
+      }
+    },
+    {
+      "para": [
+        "Block types: ",
+        {
+          "code": "para"
+        },
+        ", ",
+        {
+          "code": "heading"
+        },
+        ", ",
+        {
+          "code": "codeblock"
+        },
+        ", ",
+        {
+          "code": "table"
+        },
+        ", ",
+        {
+          "code": "list"
+        },
+        ". See ",
+        {
+          "link": {
+            "href": "README/format",
+            "text": "README/format"
+          }
+        },
+        " for full details."
+      ]
+    },
+    {
+      "para": [
+        "The ",
+        {
+          "code": "list"
+        },
+        " block (added 2026-03-06) takes ",
+        {
+          "code": "label"
+        },
+        " (optional), ",
+        {
+          "code": "ordered"
+        },
+        " (bool, default false), and ",
+        {
+          "code": "items"
+        },
+        " (array of strings, inline arrays, or dicts). Dict items render as ",
+        {
+          "code": "key: value"
+        },
+        " pairs; path-like values auto-link. Use this for any structured list data \u2014 it replaces the old non-standard pattern of top-level list keys."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Well-Structured Means"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Index notes link to children; children link back up to parent",
+        "\u2022 CONTENTS must be updated whenever a new note subtree is created \u2014 orphaned notes are invisible to Envoy",
+        "\u2022 Version + date on every update; never append-only",
+        "\u2022 Semantic organisation by topic, not chronological",
+        "\u2022 No note is an island \u2014 always link up after creating"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Reference Notes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "README",
+            "text": "README"
+          }
+        },
+        " \u2014 notes system overview",
+        "\u2022 ",
+        {
+          "link": {
+            "href": "README/workflow",
+            "text": "README/workflow"
+          }
+        },
+        " \u2014 full conventions",
+        "\u2022 ",
+        {
+          "link": {
+            "href": "CONTENTS",
+            "text": "CONTENTS"
+          }
+        },
+        " \u2014 discovery index; must be current",
+        "\u2022 ",
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES",
+            "text": "PROGRAMMING_RULES"
+          }
+        },
+        " \u2014 coding standards"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Tooling (in ~/py/envoy)"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "jsonhtl_renderer.py"
+        },
+        " \u2014 shared JSONHTL\u2192HTML renderer class. Subclass and override ",
+        {
+          "code": "render_link_href()"
+        },
+        " for different link targets.",
+        "\u2022 ",
+        {
+          "code": "notes-browser/notes_browser.py"
+        },
+        " \u2014 wxPython browser; subclasses JSONHTLRenderer with ",
+        {
+          "code": "navigate://"
+        },
+        " links and inline styles.",
+        "\u2022 ",
+        {
+          "code": "jsonhtl_to_html.py"
+        },
+        " \u2014 static HTML generator; uses JSONHTLRenderer directly (default: appends .html to internal links).",
+        "\u2022 ",
+        {
+          "code": "utils/deploy_notes.py"
+        },
+        " \u2014 BFS crawler + WebDAV deployer. Subclasses JSONHTLRenderer as DeployRenderer (key-set-aware links). Run by cron at :28 each hour."
+      ]
+    },
+    {
+      "para": [
+        "**deploy_notes.py note**: module-level code runs on import \u2014 importing it triggers a full deploy. Do not import it in tests; call as a script or use ",
+        {
+          "code": "if __name__ == '__main__'"
+        },
+        " guard (not yet added)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Public HTTP URL"
+      }
+    },
+    {
+      "para": [
+        "Notes are served as HTML at: ",
+        {
+          "code": "http://www.critchley.biz/notes/<key>"
+        },
+        "\nExample: ",
+        {
+          "code": "http://www.critchley.biz/notes/tmp/design-question-phases-notes"
+        },
+        "\nUse this URL when sharing a note link with John."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "title": "Exception Handling Rules",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Exception Handling"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Principle"
+      }
+    },
+    {
+      "para": [
+        "Python uses exceptions for error handling, not return codes. Let exceptions propagate naturally unless you have a specific recovery strategy."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "General Rules"
+      }
+    },
+    {
+      "para": [
+        "**1. Catch specific exceptions only** \u2014 avoid bare `except Exception:`. Catching all exceptions hides bugs and unexpected errors. Specify the exceptions you expect and can handle. Never catch exceptions just to return None or False."
+      ]
+    },
+    {
+      "para": [
+        "**2. Let exceptions propagate if you can't recover** \u2014 Don't wrap exceptions without adding value. Don't convert exceptions to return codes or sentinel values. The caller is better positioned to decide how to handle errors."
+      ]
+    },
+    {
+      "para": [
+        "**3. Catch exceptions only for recovery** \u2014 Provide a meaningful fallback or default value. Try multiple fallback strategies (e.g., alternative libraries). Clean up resources (though context managers are preferred). Re-raise fatal errors immediately (FileNotFoundError, PermissionError)."
+      ]
+    },
+    {
+      "para": [
+        "**4. Python's default traceback is your friend** \u2014 More informative than custom error messages. Shows the full context of what went wrong. Don't suppress it unless you have good reason."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Application-Specific Guidelines"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Fail-Fast Scripts (one-shot tools, batch processing)"
+      }
+    },
+    {
+      "para": [
+        "Let all errors propagate to stop execution immediately. Don't catch file reading or parsing errors. Invalid input makes the entire operation meaningless. Prevents wasted resources (API calls, processing time, costs)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Long-Running Programs (servers, daemons, email processors)"
+      }
+    },
+    {
+      "para": [
+        "Use `except Exception:` only at top-level task/request loops. MUST log full stack trace using `logging.exception()` or `traceback.print_exc()`. Each iteration should be independent enough to skip on failure. Program must continue serving other requests after logging the error. Ensures one bad request/task doesn't crash the entire service."
+      ]
+    }
+  ]
+}

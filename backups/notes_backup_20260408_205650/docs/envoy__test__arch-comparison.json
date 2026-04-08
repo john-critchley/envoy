@@ -1,0 +1,123 @@
+{
+  "title": "Architecture vs Phase System Design v2 \u2014 Comparison",
+  "created": "2026-03-06",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Comparison: envoy/architecture-summary vs envoy/design-phases-v2"
+      }
+    },
+    {
+      "para": [
+        "This note compares the high-level architectural overview with the detailed Phase System Design v2 document, highlighting scope differences, complementarities, and any gaps or tensions."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "1. Scope and Abstraction Level"
+      }
+    },
+    {
+      "para": [
+        "envoy/architecture-summary operates at a macro-architectural level. It defines the four-layer structure (LLM, orchestrator, IMAP, Notes), core principles (explicit state, structured data, deterministic behaviour), lifecycle rules, and the phase-aware processing model in broad terms."
+      ]
+    },
+    {
+      "para": [
+        "envoy/design-phases-v2 operates at a micro-architectural level. It refines one subsystem of the architecture \u2014 the phase/state machine \u2014 specifying model ownership, anti-loop mechanics, dynamic phase availability, and orchestrator responsibilities in detail."
+      ]
+    },
+    {
+      "para": [
+        "The two documents are therefore complementary: the summary defines the system boundaries and philosophy; v2 defines the mechanics of one critical subsystem."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "2. Model Selection Strategy"
+      }
+    },
+    {
+      "para": [
+        "The architecture summary mentions model tiering (cheaper models for triage/gathering, full models for coding/reasoning) and notes that the LLM may hint the next model via next_model."
+      ]
+    },
+    {
+      "para": [
+        "Design v2 explicitly removes next_model from the LLM contract and makes model selection a property of the phase note, owned by the orchestrator. This is a deliberate architectural tightening to eliminate circular upgrade decisions and looping behaviour."
+      ]
+    },
+    {
+      "para": [
+        "This is not a contradiction but an evolution: v2 supersedes the earlier description in the summary. The summary will need updating to remove references to next_model being returned by the LLM."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "3. Anti-Loop and Determinism"
+      }
+    },
+    {
+      "para": [
+        "The architecture summary emphasises deterministic behaviour and explicit state. Design v2 operationalises this principle through idle_count, dynamic phase lists, and forced transitions at idle_count=5."
+      ]
+    },
+    {
+      "para": [
+        "The anti-loop mechanism directly reinforces the architectural principle of 'Inspectable systems > hidden magic' by making transition pressure explicit and rule-driven rather than heuristic."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "4. Phase Concept Consistency"
+      }
+    },
+    {
+      "para": [
+        "The summary describes a 9-phase state machine and phase-aware processing. Design v2 deepens this by defining what a phase note must contain (model, next_phases, force_next, one_shot) and how the orchestrator injects available phases each iteration."
+      ]
+    },
+    {
+      "para": [
+        "There is no conceptual conflict; v2 formalises and constrains what was previously described more loosely."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "5. Gaps and Update Opportunities"
+      }
+    },
+    {
+      "para": [
+        "1. The architecture summary still references next_model in the EnvoyResponse schema; v2 removes it. The summary should be updated to reflect phase-owned model selection."
+      ]
+    },
+    {
+      "para": [
+        "2. The summary does not mention idle_count or the dynamic degradation of phase availability. Adding a short subsection on loop prevention would align it with v2."
+      ]
+    },
+    {
+      "para": [
+        "3. The lifecycle and folder layout sections in the summary are not discussed in v2. This is acceptable, but it highlights that v2 is subsystem-focused rather than system-complete."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Conclusion"
+      }
+    },
+    {
+      "para": [
+        "envoy/design-phases-v2 is a refinement and hardening of the architecture described in envoy/architecture-summary, particularly around phase control and model governance. There are no direct contradictions, but the summary document is partially outdated regarding model selection and would benefit from revision to align with v2."
+      ]
+    }
+  ]
+}

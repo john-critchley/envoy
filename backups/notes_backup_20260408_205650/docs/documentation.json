@@ -1,0 +1,29 @@
+{
+  "title": "Documentation Library",
+  "version": 1,
+  "created": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Documentation Library"
+      }
+    },
+    {
+      "para": [
+        "Non-project reference documentation. Hard-won knowledge applicable across projects."
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "documentation/mcp-implementation",
+            "text": "MCP Implementation"
+          }
+        },
+        " \u2014 Python SDK, transports (SSE + Streamable HTTP), pitfalls, routing, auth"
+      ]
+    }
+  ]
+}

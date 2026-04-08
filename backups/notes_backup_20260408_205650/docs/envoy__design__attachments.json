@@ -1,0 +1,268 @@
+{
+  "title": "Attachment Handling \u2014 Design",
+  "version": 2,
+  "created": "2026-04-08",
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Attachment Handling \u2014 Design"
+      }
+    },
+    {
+      "para": [
+        "Covers two related improvements: lazy decoding and index-based keying. Both touch the same code paths and should be implemented together."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Current State (Problems)"
+      }
+    },
+    {
+      "para": [
+        "parse_email_message() walks all MIME parts at parse time and immediately calls filter_text() on every attachment, storing the result in ",
+        {
+          "code": "_attachment_content[filename]"
+        },
+        " (a dict keyed by filename string)."
+      ]
+    },
+    {
+      "para": [
+        "Problems:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 All attachments are decoded into memory even if the LLM never requests them. Wasteful; unbounded memory pressure for large attachments."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Duplicate filenames in the same email silently overwrite. The second attachment with the same name replaces the first in the dict. LLM has no way to reference the second one."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "1. Lazy Decoding"
+      }
+    },
+    {
+      "para": [
+        "At parse time, store raw bytes only:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "# _attachment_raw: positional list, one entry per attachment\n_attachment_raw = [\n    {'filename': fname, 'content_type': ct, 'raw': raw_bytes},\n    ...\n]"
+      }
+    },
+    {
+      "para": [
+        "Do not call filter_text() at parse time. The ",
+        {
+          "code": "attachments"
+        },
+        " metadata list (filename, content_type, size) stays as-is \u2014 it is cheap and needed for the listing."
+      ]
+    },
+    {
+      "para": [
+        "At add_attachments dispatch, retrieve raw bytes from the list and call filter_text() on demand."
+      ]
+    },
+    {
+      "para": [
+        "At add_attachments dispatch, retrieve raw bytes from the list and call filter_text() on demand."
+      ]
+    },
+    {
+      "para": [
+        "Binary attachment memory: for attachments whose content_type is not text-decodable, store ",
+        {
+          "code": "None"
+        },
+        " for raw (not the bytes). This matches the current outcome \u2014 binary bytes are never retained \u2014 and avoids a memory regression where large binary files would be held for the full email lifetime."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "",
+        "body": "Attachments (2):\n  [1] report.csv  text/csv  4321 bytes  [text]\n  [2] report.csv  text/csv  1234 bytes  [text]\nUse add_attachments with email_ref '#1' and attachment_index to fetch content."
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "2. Index-Based Keying"
+      }
+    },
+    {
+      "para": [
+        "Add an optional ",
+        {
+          "code": "attachment_index: int"
+        },
+        " field (1-based, matching the ",
+        {
+          "code": "[N]"
+        },
+        " listing and the ",
+        {
+          "code": "#N"
+        },
+        " Quick-ID convention) to the ",
+        {
+          "code": "AddAttachment"
+        },
+        " schema. The LLM uses it to disambiguate duplicate filenames. Lookup in dispatch:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If attachment_index provided: use ",
+        {
+          "code": "_attachment_raw[attachment_index - 1]"
+        },
+        " directly."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If filename only: match first entry with that name. If duplicates exist, surface to LLM via gather_results (not just logger): ",
+        {
+          "code": "\"fetch_attachment('#1', 'report.csv'): WARNING \u2014 duplicate filename, returned index 1; use attachment_index to specify\""
+        },
+        ". LLM can then retry with the correct index."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "3. Text/Binary Label Without Decoding"
+      }
+    },
+    {
+      "para": [
+        "Currently the text/binary label in the listing is determined by whether filter_text() returned None. With lazy decoding, we derive it from content_type alone \u2014 the same heuristic filter_text() uses internally:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "def is_text_type(content_type: str) -> bool:\n    return content_type.startswith('text/') or content_type == 'application/json'"
+      }
+    },
+    {
+      "para": [
+        "This avoids any decoding at listing time and is equivalent in practice."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Files to Change"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "orchestrator.py"
+        },
+        ": parse_email_message() (remove filter_text call, store _attachment_raw list); call_llm() listing (two places \u2014 thread pool and gathered emails); add_attachments dispatch (use _attachment_raw, call filter_text on demand)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "envoy_schema.py"
+        },
+        ": AddAttachment model \u2014 add ",
+        {
+          "code": "attachment_index: Optional[int] = None"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "envoy_response_schema.yaml"
+        },
+        ": AddAttachment object \u2014 add ",
+        {
+          "code": "attachment_index"
+        },
+        " integer field (optional)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "list_email_attachments.py"
+        },
+        ": not touched (standalone diagnostic tool, does not use _attachment_content)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Compatibility"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "_attachment_content"
+        },
+        " is internal, never serialised. Safe to remove."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Schema change is additive (optional field). Existing prompts that do not send attachment_index continue to work \u2014 filename-based lookup is the fallback."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 gathered_attachments format unchanged: ",
+        {
+          "code": "{email_ref, filename, content}"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Not in Scope"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Oversized attachment routing (future item \u2014 depends on this being done first)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 list_email_attachments.py diagnostic tool."
+      ]
+    }
+  ]
+}

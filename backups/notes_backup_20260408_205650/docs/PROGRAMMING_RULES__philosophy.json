@@ -1,0 +1,38 @@
+{
+  "title": "Philosophy Summary",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Philosophy Summary"
+      }
+    },
+    {
+      "para": [
+        "Make the common case simple, let the exceptional case be exceptional."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Trust Python's exception system",
+        "\u2022 Write code that works as both script and library",
+        "\u2022 Explicit is better than implicit",
+        "\u2022 Errors should never pass silently unless explicitly silenced",
+        "\u2022 Fail fast in one-shot scripts, continue gracefully in long-running services",
+        "\u2022 Use stdlib over regex when stdlib provides the functionality",
+        "\u2022 Check existing project code for API usage before guessing method names"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Use assertions and sentinel-check patterns"
+      }
+    },
+    {
+      "para": [
+        "Prefer APIs that fail loudly over ones that silently do nothing. When a library provides both a checked and an unchecked removal/access, use the checked form: verify the precondition first (e.g. `Index()` before `RemoveAt()`, `find()` before `erase()`), so that a violated assumption aborts immediately at the call site rather than producing silent corruption downstream. Write your own `assert` or early-return guard for every assumption that \u201cshould never happen\u201d \u2014 if it ever does, you want to know exactly where."
+      ]
+    }
+  ]
+}

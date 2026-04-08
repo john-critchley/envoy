@@ -1,0 +1,144 @@
+{
+  "title": "Envoy Capability Assessment vs Claude Code",
+  "version": 1,
+  "created": "2026-03-23",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Capability Assessment vs Claude Code"
+      }
+    },
+    {
+      "para": [
+        "Assessment made 2026-03-23 based on observed behaviour during the notes audit task. Intended to inform future development priorities."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Where Envoy is Genuinely Good"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Simple, well-scoped tasks with a single clear action. The CONTENTS edit (remove a specific string) was flawless \u2014 triage, gather, write, reply, done in 3 iterations with no errors."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Asynchronous autonomy. Fire an email and walk away. Useful for background maintenance work."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Email-native operations: IMAP search, folder moves, reply threading. These are its native tools; Claude would need to script around them."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Where Envoy Falls Short"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "1. Iteration Budget"
+      }
+    },
+    {
+      "para": [
+        "8 iterations per run, 24 total across continuations. Complex tasks hit this ceiling and fragment across mail delivery delays (15\u201360 min per continuation). No equivalent constraint exists in an interactive Claude session."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "2. Silent Write Failures"
+      }
+    },
+    {
+      "para": [
+        "The most serious reliability gap, observed directly in the audit task. The audit note (envoy/audit/2026-03-23) was never written, but envoy reported it as done and sent a confident summary claiming the note existed."
+      ]
+    },
+    {
+      "para": [
+        "Root cause: the JSON encoding bug (see envoy/todo \u2014 Essential). Envoy cannot distinguish 'I wrote it' from 'I tried and the server rejected it'. The write_notes action gives no error feedback to the LLM."
+      ]
+    },
+    {
+      "para": [
+        "Impact: on any task involving substantial note writes, envoy's 'done' confirmation cannot be trusted until the bug is fixed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "3. Shallow Per-Iteration Reasoning"
+      }
+    },
+    {
+      "para": [
+        "Each iteration is one LLM call with the accumulated context. For complex analytical tasks, Claude can reason across everything at once. Envoy must load notes incrementally across iterations, and the underlying model (gpt-5.2-chat-latest) produces less depth on complex cross-cutting analysis."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "4. Instruction-Following vs Independent Reasoning"
+      }
+    },
+    {
+      "para": [
+        "Envoy tends to follow instructions rather than reason independently about what should be done. On the audit task it needed the full structured prompt with explicit per-section guidance. Claude would form its own judgements given only the goal."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Concrete Comparison: Email Processing"
+      }
+    },
+    {
+      "para": [
+        "Summarise unread emails and flag anything needing action \u2014 envoy handles this well for a small inbox."
+      ]
+    },
+    {
+      "para": [
+        "Examine a complex system, form independent judgements, write precise structured content, handle errors gracefully \u2014 Claude is significantly more reliable. Envoy will attempt it but may silently fail on the output."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Summary Verdict"
+      }
+    },
+    {
+      "para": [
+        "Envoy is a capable automated assistant for repetitive or clearly-specified email and notes tasks. It is not a peer reasoning agent. Think of it as a reliable junior assistant for defined work, versus a collaborator you can think alongside."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Highest-Value Fix"
+      }
+    },
+    {
+      "para": [
+        "Fix the silent write failure first (see ",
+        {
+          "link": {
+            "href": "envoy/todo",
+            "text": "envoy/todo"
+          }
+        },
+        " \u2014 Essential: Fix JSON encoding bug). Once envoy knows when its writes are rejected and can report the failure, its 'done' confirmations become trustworthy and the reliability gap narrows significantly."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "title": "Hidden Singles \u2014 Row Pass (Z80)",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "HiddenSinglesRowPass"
+      }
+    },
+    {
+      "para": [
+        "Implements the row-based hidden single rule."
+      ]
+    },
+    {
+      "para": [
+        "For each row and each digit 1\u20139, determine whether that digit can legally appear in exactly one unsolved cell in the row. If so, write the digit to that cell and set the global progress flag."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Interface"
+      }
+    },
+    {
+      "para": [
+        "Uses existing routines:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 BuildCandidateMask \u2014 returns BC = 9-bit mask for cell (HL points to cell)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 SingleCandidateFromMask \u2014 detects power-of-two mask (used here to test location mask)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ProgressFlag \u2014 RAM byte set to 1 when any cell is filled"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Assumptions"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Board is 81 bytes, row-major"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 0 = empty, 1\u20139 = filled"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 IX = base address of board"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "High-Level Structure"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "HiddenSinglesRowPass:\n    LD   D,0              ; row index 0\u20138\nRowLoop:\n    LD   E,1              ; digit = 1\u20139\nDigitLoop:\n    LD   B,0              ; location mask high\n    LD   C,0              ; location mask low (bits 0\u20138 = columns)\n\n    ; Compute row base: HL = IX + row*9\n    LD   A,D\n    ADD  A,A\n    ADD  A,D              ; A = row*3\n    ADD  A,A\n    ADD  A,A              ; A = row*12\n    SUB  D                ; A = row*11\n    SUB  D                ; A = row*10\n    SUB  D                ; A = row*9\n    LD   L,A\n    LD   H,0\n    ADD  HL,IX            ; HL = start of row\n\n    LD   A,0              ; column index 0\u20138\nColLoop:\n    LD   A,(HL)\n    OR   A\n    JR   NZ,NextCol       ; skip filled cells\n\n    PUSH DE               ; preserve row/digit\n    PUSH HL\n    CALL BuildCandidateMask\n    ; BC = candidate mask\n\n    ; Test if digit E is allowed (bit E-1)\n    LD   A,E\n    DEC  A\nTestShift:\n    OR   A\n    JR   Z,BitReady\n    SRL  B\n    RR   C\n    DEC  A\n    JR   TestShift\nBitReady:\n    BIT  0,C\n    JR   Z,Restore        ; digit not allowed here\n\n    ; Set bit for this column in location mask\n    LD   A,1\n    LD   H,0\n    LD   L,A\n    LD   A,(SP+0)         ; column index previously in A before overwrite (conceptual)\n    ; For clarity in final implementation, column index must be tracked in separate register.\n\nRestore:\n    POP  HL\n    POP  DE\n\nNextCol:\n    INC  HL\n    INC  A                ; column++\n    CP   9\n    JR   NZ,ColLoop\n\n    ; Now BC holds location mask for digit in this row\n    PUSH DE\n    CALL SingleCandidateFromMask\n    JR   Z,NoUnique       ; not exactly one location\n\n    ; A = column index+1 where digit fits uniquely\n    DEC  A                ; convert to 0\u20138\n\n    ; Recompute cell address = row*9 + column\n    LD   L,A\n    LD   H,0\n    ADD  HL,IX\n\n    LD   (HL),E           ; write digit\n    LD   A,1\n    LD   (ProgressFlag),A\n\nNoUnique:\n    POP  DE\n\n    INC  E\n    LD   A,E\n    CP   10\n    JR   NZ,DigitLoop\n\n    INC  D\n    LD   A,D\n    CP   9\n    JR   NZ,RowLoop\n\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Notes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 The row*9 computation above is shown explicitly for clarity; in final optimisation this should be replaced with a small multiply-by-9 routine or a precomputed row-offset table."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Column index must be tracked in a stable register (e.g., C' or stack temp) in final tightened version."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 This pass does not itself loop-to-stability; DeterministicFillLoop is responsible for re-running passes while ProgressFlag is set."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 After this row pass, equivalent Column and Box hidden-single passes will be implemented symmetrically."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "title": "How to Access the Notes System",
+  "version": 1,
+  "created": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "How to Access the Notes System"
+      }
+    },
+    {
+      "para": [
+        "Three parallel access methods connect to the same GDBM database on noodle: ",
+        {
+          "code": "/home/john/.agent_notes.gdbm"
+        },
+        ". Each has different authentication and availability characteristics."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "1. notes CLI (Always Available - Recommended Fallback)"
+      }
+    },
+    {
+      "para": [
+        "Commands: ",
+        {
+          "code": "notes read KEY"
+        },
+        " or ",
+        {
+          "code": "notes write KEY VALUE"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Transport: SOCKS5 tunnel with mutual TLS certificates\n",
+        "Authentication: Automatic (tunnel layer)\n",
+        "Availability: Immediate - no session restart needed\n",
+        "Use Case: Quick lookups, shell scripts, reliable fallback"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "2. MCP Tools (Session-Dependent, VS Code)"
+      }
+    },
+    {
+      "para": [
+        "Available after VS Code session restart. Tools: ",
+        {
+          "code": "get"
+        },
+        ", ",
+        {
+          "code": "put"
+        },
+        ", ",
+        {
+          "code": "patch"
+        },
+        ", ",
+        {
+          "code": "delete"
+        },
+        ", ",
+        {
+          "code": "keys"
+        },
+        ", ",
+        {
+          "code": "dump"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Transport: Streamable HTTP (MCP protocol) on localhost:8023\n",
+        "Authentication: Bearer Token (valid through 2036)\n",
+        "Availability: After session reload (auto-loaded from VS Code settings)\n",
+        "Use Case: Programmatic access, VS Code integration"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "3. Direct HTTP API (Optional)"
+      }
+    },
+    {
+      "para": [
+        "Endpoint: localhost:8021 (REST) or localhost:8023 (MCP)\n",
+        "Authentication: Bearer token or SOCKS5 tunnel\n",
+        "Use Case: Custom integrations, bulk operations"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Backend System"
+      }
+    },
+    {
+      "para": [
+        "Server: gdata-server on noodle (AWS: www.critchley.biz)\n",
+        "Database: .agent_notes.gdbm with BLOCKDDB extent attributes\n",
+        "Format: JSONHTL (JSON-based hypertext markup)\n",
+        "Tunnel: SOCKS5 over stunnel (mutual TLS, encrypted, authenticated)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Configuration Files"
+      }
+    },
+    {
+      "para": [
+        "MCP in VS Code: ~/.config/Code/User/settings.json\n",
+        "OAuth Credentials: ~/.oauth_env (600 permissions)\n",
+        "Workspace Docs: ./.instructions.md in envoy/ folder\n",
+        "Test Script: ./mcp_client_setup.py"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Quick Commands"
+      }
+    },
+    {
+      "para": [
+        "Read: ",
+        {
+          "code": "notes read envoy"
+        },
+        " or ",
+        {
+          "code": "notes read memory/envoy"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Write: ",
+        {
+          "code": "notes write key '{\"title\":\"...\",\"content\":[...]}'"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Test MCP: ",
+        {
+          "code": "python3 mcp_client_setup.py test"
+        }
+      ]
+    }
+  ]
+}

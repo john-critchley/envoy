@@ -1,0 +1,96 @@
+{
+  "title": "General Note Discovery Strategy",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Systematic Strategy for Locating Any Note"
+      }
+    },
+    {
+      "para": [
+        "Objective: Provide a reusable, structured method for locating any note within the JSONHTL notes system before resorting to external sources such as email."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 1: Direct Key Resolution"
+      }
+    },
+    {
+      "para": [
+        "1. Attempt direct lookup of likely canonical keys based on naming conventions (e.g. projects/{name}/index, projects/{name}/plan, users/{name}/preferences)."
+      ]
+    },
+    {
+      "para": [
+        "2. Consider singular vs plural variants and common structural patterns defined in the notes naming guidelines."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 2: Index and Bundle Inspection"
+      }
+    },
+    {
+      "para": [
+        "3. Inspect the main CONTENTS index for relevant links."
+      ]
+    },
+    {
+      "para": [
+        "4. Check project index notes and bundles/{topic} notes for references to the target document."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 3: Semantic and Structural Search"
+      }
+    },
+    {
+      "para": [
+        "5. Search within the logical namespace (e.g. projects/{project}/) for semantically related terms."
+      ]
+    },
+    {
+      "para": [
+        "6. Review recently modified or thematically related notes for cross-references."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 4: Email-Origin Hypothesis"
+      }
+    },
+    {
+      "para": [
+        "7. If the note cannot be found in the notes system, search email folders for relevant subject lines or references."
+      ]
+    },
+    {
+      "para": [
+        "8. If content exists only in email, extract and normalise it into a properly structured JSONHTL note under an appropriate canonical key."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 5: Verification and Documentation"
+      }
+    },
+    {
+      "para": [
+        "9. Confirm the located or reconstructed note is complete and correctly structured."
+      ]
+    },
+    {
+      "para": [
+        "10. Record the discovery process in a persistent execution log when the search process itself is material to system understanding or audit clarity."
+      ]
+    }
+  ]
+}

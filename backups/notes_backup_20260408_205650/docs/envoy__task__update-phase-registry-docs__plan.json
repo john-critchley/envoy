@@ -1,0 +1,68 @@
+{
+  "title": "Plan \u2013 Update Phase Registry Documentation",
+  "created": "2026-03-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Objective"
+      }
+    },
+    {
+      "para": [
+        "Update Envoy documentation to reflect the new note-driven phase registry (envoy/states/index) and load_phase_registry() behaviour."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "Checklist"
+      }
+    },
+    {
+      "para": [
+        "1. Review existing notes for references to NON_TERMINAL_PHASES, TERMINAL_PHASES, and phase management."
+      ]
+    },
+    {
+      "para": [
+        "2. Update memory/envoy/orchestrator to clearly describe load_phase_registry() and fallback semantics."
+      ]
+    },
+    {
+      "para": [
+        "3. Update envoy/code-overview Phase-Aware State Machine section to describe note-driven registry."
+      ]
+    },
+    {
+      "para": [
+        "4. Update envoy/architecture-summary Phase-Aware Processing Model to mention note-driven non-terminal phases and hardcoded terminal phases."
+      ]
+    },
+    {
+      "para": [
+        "5. Update envoy/design-spec (if appropriate) to reflect that phase extensibility is note-driven."
+      ]
+    },
+    {
+      "para": [
+        "6. Check envoy/maintenance-instructions and other candidate notes for relevance; update only if it adds clarity."
+      ]
+    },
+    {
+      "para": [
+        "7. Add explicit developer procedure for adding a new phase (notes-only, no code change, hot-reload applies)."
+      ]
+    },
+    {
+      "para": [
+        "8. Re-read all modified notes to verify correctness."
+      ]
+    },
+    {
+      "para": [
+        "9. Delete this plan note once task is complete (unless worth promoting)."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "title": "Test Limerick",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "A Limerick"
+      }
+    },
+    {
+      "para": [
+        "There once was a code in the night,",
+        {
+          "code": "That debugged till the morning was bright,"
+        },
+        "With a token so true,",
+        "The tests all came through,",
+        "And the MCP connection worked right!"
+      ]
+    }
+  ]
+}

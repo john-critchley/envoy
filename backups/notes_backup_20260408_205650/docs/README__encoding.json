@@ -1,0 +1,126 @@
+{
+  "title": "Encoding Rules for Note Content",
+  "version": 1,
+  "created": "2026-03-23",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Encoding Rules for Note Content"
+      }
+    },
+    {
+      "para": [
+        "JSONHTL documents are JSON. JSON strings cannot contain literal control characters (U+0000\u2013U+001F), including newline (U+000A), carriage return (U+000D), or tab (U+0009). These must be escaped as \\n, \\r, \\t."
+      ]
+    },
+    {
+      "para": [
+        "This matters most when an LLM generates note content via the write_notes action. Literal newlines in string values produce invalid JSON that the notes server rejects. The write fails silently from the LLM's perspective."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Golden Rule: Use para Blocks"
+      }
+    },
+    {
+      "para": [
+        "JSONHTL has a natural solution to multiline content: separate para blocks. Use them."
+      ]
+    },
+    {
+      "para": [
+        "WRONG \u2014 literal newline embedded in a para string:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"para\": [\"First point\\nSecond point\\nThird point\"]}"
+      }
+    },
+    {
+      "para": [
+        "CORRECT \u2014 one para block per item:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"para\": [\"First point\"]},\n{\"para\": [\"Second point\"]},\n{\"para\": [\"Third point\"]}"
+      }
+    },
+    {
+      "para": [
+        "This also produces better output: each item renders on its own line rather than as a single blob."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Codeblock Bodies"
+      }
+    },
+    {
+      "para": [
+        "Codeblock body is also a JSON string. Line breaks within code must use \\n escape sequences."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"codeblock\": {\"lang\": \"python\", \"body\": \"x = 1\\ny = 2\\nprint(x + y)\"}}"
+      }
+    },
+    {
+      "para": [
+        "Note: in the JSON source the body value is the string literal x = 1\\ny = 2\\nprint(x + y) \u2014 the \\n is a two-character escape sequence, not a byte 0x0A."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What the Repair Function Covers"
+      }
+    },
+    {
+      "para": [
+        "orchestrator.py:_parse_note_value() applies one repair: it fixes \\\\\" (double-escaped quotes) \u2192 \\\". This covers a specific LLM encoding pattern. It does not handle embedded control characters. If the LLM embeds a literal newline, the repair fails and the write is rejected."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Checklist Before Writing a Note"
+      }
+    },
+    {
+      "para": [
+        "A failed note write should return a clear error to the LLM so it can retry correctly. Do not rely on silent rejection \u2014 and do not rely on the server to silently sanitise bad input. Encoding correctly the first time avoids the round-trip entirely."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Codeblock bodies \u2014 use \\n escape sequences for line breaks."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Do not rely on the repair function to fix control-character errors."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why This Matters"
+      }
+    },
+    {
+      "para": [
+        "A failed note write produces no LLM-visible error. The LLM proceeds under the assumption the write succeeded. Notes are left unwritten, data is lost, and the error only appears in the orchestrator log. Encoding correctly the first time is essential."
+      ]
+    }
+  ]
+}

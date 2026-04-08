@@ -1,0 +1,141 @@
+{
+  "title": "Phase Registry",
+  "version": 2,
+  "created": "2026-03-28",
+  "non_terminal_phases": [
+    "triage",
+    "gathering",
+    "summarising",
+    "working",
+    "coding",
+    "composing",
+    "waiting",
+    "inbox_scan"
+  ],
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Phase Registry"
+      }
+    },
+    {
+      "para": [
+        "Authoritative list of non-terminal phases. Loaded by the orchestrator at startup via ",
+        {
+          "code": "load_phase_registry()"
+        },
+        ". The orchestrator falls back to hardcoded defaults if this note is missing or malformed."
+      ]
+    },
+    {
+      "para": [
+        "Terminal phases (",
+        {
+          "code": "complete"
+        },
+        ", ",
+        {
+          "code": "escalate"
+        },
+        ") are hardcoded in ",
+        {
+          "code": "envoy_schema.py"
+        },
+        " as a safety invariant and cannot be overridden here."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Non-Terminal Phases"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "triage"
+        },
+        " \u2014 first pass: classify the email and decide next phase. No emails sent."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "gathering"
+        },
+        " \u2014 load context: fetch notes, search emails, retrieve reference material."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "summarising"
+        },
+        " \u2014 condense loaded material into scratch notes, drop originals. No emails sent."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "working"
+        },
+        " \u2014 general processing: analysis, research, writing. write_notes heavily."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "coding"
+        },
+        " \u2014 code-writing: load existing code first, implement one routine per iteration."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "composing"
+        },
+        " \u2014 prepare outbound emails. Primary email-sending phase."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "waiting"
+        },
+        " \u2014 park the task: send continuation email and stop this run. Resumes when reply arrives."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Adding a Phase"
+      }
+    },
+    {
+      "para": [
+        "1. Add the phase name to ",
+        {
+          "code": "non_terminal_phases"
+        },
+        " in this note (bump version).",
+        "2. Create the instruction note at ",
+        {
+          "code": "envoy/states/<phase>"
+        },
+        " with ",
+        {
+          "code": "model"
+        },
+        " and ",
+        {
+          "code": "next_phases"
+        },
+        " fields.",
+        "3. No code change or redeploy needed."
+      ]
+    }
+  ],
+  "updated": "2026-04-08"
+}

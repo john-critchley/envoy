@@ -1,0 +1,323 @@
+{
+  "title": "GData Server \u2014 JSONHTL Notes System",
+  "version": "2.2",
+  "created": "2026-02-06",
+  "updated": "2026-03-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "GData Server \u2014 JSONHTL Notes System"
+      }
+    },
+    {
+      "para": [
+        "A complete knowledge management system built around GDBM storage and JSONHTL format specification. Provides HTTP API access and command-line tools for document storage, retrieval, and management."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Deployment (current)"
+      }
+    },
+    {
+      "para": [
+        "gdata-server now runs on noodle, proxied to this machine via s5pin over the stunnel/SOCKS5 tunnel. See ",
+        {
+          "link": {
+            "href": "john/system-config/socks5",
+            "text": "SOCKS5 Proxy via Noodle"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 REST API: localhost:8021 (proxied to noodle:8021)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 MCP SSE: localhost:8023 (proxied to noodle:8023)"
+      ]
+    },
+    {
+      "para": [
+        "Start command on noodle: ",
+        {
+          "code": "python gdata_mcp_server.py --db .agent_notes.gdbm --rest-port 8021 --mcp-port 8023"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Proxies started from ",
+        {
+          "code": "~/.rc start"
+        },
+        " on this machine (via rc.local)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Access Methods"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "gdata-server/access-methods",
+            "text": "Access Methods"
+          }
+        },
+        " for all ways to read and write the notes system: envoy, notes CLI, direct HTTP, MCP (Claude Code and external LLMs), notes browser, WSGI web browser, direct GDBM, and the SOCKS5h/mutual-TLS remote access path."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Architecture Overview"
+      }
+    },
+    {
+      "para": [
+        "Three-tier architecture:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/database",
+            "text": "Database Layer"
+          }
+        },
+        " \u2014 GDBM storage with extent attribute handling"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/server",
+            "text": "HTTP Server"
+          }
+        },
+        " \u2014 FastAPI-based REST API with dual-mode operation"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/notes",
+            "text": "Client Interface"
+          }
+        },
+        " \u2014 Command-line and Python module access"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Components"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/server",
+            "text": "HTTP Server (gdata_server.py)"
+          }
+        },
+        " \u2014 FastAPI server with STDIN/HTTP modes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/database",
+            "text": "Database Layer (gdata.py)"
+          }
+        },
+        " \u2014 GDBM abstraction with JSON handling"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/notes",
+            "text": "Notes Client (notes_client.py)"
+          }
+        },
+        " \u2014 CLI and module interface"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/mcp-server",
+            "text": "MCP Server (gdata_mcp_server.py)"
+          }
+        },
+        " \u2014 Combined REST+MCP SSE server, single process"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/backup",
+            "text": "Backup System"
+          }
+        },
+        " \u2014 Archive import/export with directory structure preservation"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/testing",
+            "text": "Test Infrastructure"
+          }
+        },
+        " \u2014 Comprehensive test suites for all protocols"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design & Planned Work"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/partial-editing",
+            "text": "Partial Note Editing"
+          }
+        },
+        " \u2014 Design for block-level patch operations (POST /{key} + notes:patch MCP tool)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Document Format"
+      }
+    },
+    {
+      "para": [
+        "All documents conform to ",
+        {
+          "link": {
+            "href": "JSONHTL_SPEC",
+            "text": "JSONHTL specification"
+          }
+        },
+        " with:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Block elements: ",
+        {
+          "code": "para"
+        },
+        ", ",
+        {
+          "code": "heading"
+        },
+        ", ",
+        {
+          "code": "codeblock"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Inline elements: plain text, ",
+        {
+          "code": "link"
+        },
+        ", ",
+        {
+          "code": "code"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Semantic markup without presentation concerns"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Features"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Dual-mode operation (HTTP server and STDIN protocol)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Hierarchical document organisation with ",
+        {
+          "code": "/"
+        },
+        " separator"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Automatic daily backups via cron integration"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Directory-preserving archive import/export"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Comprehensive test coverage for all interfaces"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/notes-wsgi",
+            "text": "Notes WSGI Server"
+          }
+        },
+        " \u2014 Deployed at https://www.critchley.biz/notes/ via Apache mod_wsgi (2026-03-28)"
+      ]
+    }
+  ]
+}

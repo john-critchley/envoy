@@ -1,0 +1,364 @@
+{
+  "title": "03 \u2014 The six phases",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "03 \u2014 The six phases"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "pwsafe/story",
+            "text": "story index"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 1 \u2014 Transport infrastructure"
+      }
+    },
+    {
+      "para": [
+        "Files: ",
+        {
+          "code": "src/os/transport.h"
+        },
+        ", ",
+        {
+          "code": "src/os/unix/transport.cpp"
+        }
+      ]
+    },
+    {
+      "para": [
+        "The foundation. Define the PWSTransport ABI, write the plugin loader, and hook ",
+        {
+          "code": "pws_os::FOpen"
+        },
+        " / ",
+        {
+          "code": "FClose"
+        },
+        " in ",
+        {
+          "code": "file.cpp"
+        },
+        ". No actual network code yet \u2014 a URL at this point would load a plugin and call fetch, but there was no WebDAV plugin to load."
+      ]
+    },
+    {
+      "para": [
+        "Key decisions made here: single-fd TOCTOU prevention, RFC 3986 scheme validation, cache dir at ",
+        {
+          "code": "~/.cache/pwsafe/"
+        },
+        ", ",
+        {
+          "code": "FILE*"
+        },
+        "-keyed cache map."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 2 \u2014 file: plugin and smoke test"
+      }
+    },
+    {
+      "para": [
+        "Files: ",
+        {
+          "code": "src/os/plugins/file/transport-file.cpp"
+        },
+        ", ",
+        {
+          "code": "src/os/unix/file.cpp"
+        }
+      ]
+    },
+    {
+      "para": [
+        "A ",
+        {
+          "code": "file:///path/to/db.psafe3"
+        },
+        " URL now works end-to-end. The plugin just copies the file in and out. More importantly this tested the entire intercept machinery before adding real network code."
+      ]
+    },
+    {
+      "para": [
+        "Also added: ",
+        {
+          "code": "LockFile"
+        },
+        ", ",
+        {
+          "code": "UnlockFile"
+        },
+        ", ",
+        {
+          "code": "IsLockedFile"
+        },
+        " in ",
+        {
+          "code": "file.cpp"
+        },
+        " \u2014 the lock plumbing that would later call the daemon."
+      ]
+    },
+    {
+      "para": [
+        "First bug found: on a colon-free path, ",
+        {
+          "code": "url.find(':')"
+        },
+        " returns ",
+        {
+          "code": "npos"
+        },
+        ". On 64-bit, ",
+        {
+          "code": "npos < 2"
+        },
+        " is false (npos is size_t(-1)), so the old check would have returned the entire path as the scheme. Fixed by adding ",
+        {
+          "code": "pos == npos"
+        },
+        " as the first guard."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 3 \u2014 DbSelectionPanel URL-aware UI"
+      }
+    },
+    {
+      "para": [
+        "Files: ",
+        {
+          "code": "src/ui/wxWidgets/DbSelectionPanel.h/.cpp"
+        }
+      ]
+    },
+    {
+      "para": [
+        "The 'Open database' panel used a ",
+        {
+          "code": "wxFilePickerCtrl"
+        },
+        " \u2014 a widget that only accepts local file paths via the OS file dialog. Replaced with a ",
+        {
+          "code": "wxComboBox"
+        },
+        " (free text + dropdown history) plus a 'Browse\u2026' button that opens ",
+        {
+          "code": "wxFileDialog"
+        },
+        " for local files."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "DoValidation"
+        },
+        " updated to check ",
+        {
+          "code": "pws_is_transport_url(path)"
+        },
+        " first. If true, calls ",
+        {
+          "code": "pws_find_transport()"
+        },
+        " to verify a plugin is available, then accepts the URL as-is. Local paths go through the original ",
+        {
+          "code": "wxFileName"
+        },
+        " validation path."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 4 \u2014 WebDAV plugin (libcurl)"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "src/os/plugins/webdav/transport-webdav.cpp"
+        }
+      ]
+    },
+    {
+      "para": [
+        "libcurl drives all five operations: fetch (GET \u2192 cache file with O_CREAT 0600 permissions), store (PUT with ",
+        {
+          "code": "If: (<token>)"
+        },
+        " header when lock held per RFC 4918 \u00a710.4.1), exists (HEAD), lock (OPTIONS probe for DAV:2 first; 5-minute timeout; stores token in ",
+        {
+          "code": "s_lock_tokens"
+        },
+        "), unlock (looks up token from map)."
+      ]
+    },
+    {
+      "para": [
+        "A shared ",
+        {
+          "code": "make_curl()"
+        },
+        " helper sets protocol restrictions, SSL verification, redirect policy, and timeouts uniformly \u2014 no per-operation curl configuration drift."
+      ]
+    },
+    {
+      "para": [
+        "First live smoke test: opened ",
+        {
+          "code": "https://webdav.critchley.biz/test/test2.psafe3"
+        },
+        " successfully."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 5 \u2014 Lock daemon"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "src/os/unix/transport_lockd.cpp"
+        }
+      ]
+    },
+    {
+      "para": [
+        "The hardest phase. WebDAV LOCK/UNLOCK calls libcurl, which is not async-signal-safe. pwsafe's ",
+        {
+          "code": "UnlockFile"
+        },
+        " is called from signal handlers and destructors. Solution: fork a child process on the first lock acquisition; the child holds the lock token and handles all lock/unlock/store over a Unix socketpair. ",
+        {
+          "code": "write(2)"
+        },
+        " is async-signal-safe; the parent only ever writes to the socket."
+      ]
+    },
+    {
+      "para": [
+        "Also fixed: after fork(), the child has its own copy of ",
+        {
+          "code": "s_lock_tokens"
+        },
+        ". If the parent called ",
+        {
+          "code": "t->store()"
+        },
+        " directly, it checked its own empty map, omitted ",
+        {
+          "code": "If: (<token>)"
+        },
+        ", and got HTTP 423. Fix: FClose routes store through the daemon when ",
+        {
+          "code": "pws_has_lock()"
+        },
+        " is true."
+      ]
+    },
+    {
+      "para": [
+        "Also fixed: ",
+        {
+          "code": "IsLockedFile"
+        },
+        " for transport URLs \u2014 now calls ",
+        {
+          "code": "pws_has_lock(url)"
+        },
+        " (in-process registry) instead of ",
+        {
+          "code": "FileExists(url + \".plk\")"
+        },
+        " (WebDAV HEAD \u2192 404 \u2192 always false)."
+      ]
+    },
+    {
+      "para": [
+        "Full details: ",
+        {
+          "link": {
+            "href": "pwsafe/story/04-lockd",
+            "text": "04-lockd"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 6 \u2014 Open URL\u2026 menu item"
+      }
+    },
+    {
+      "para": [
+        "Files: ",
+        {
+          "code": "OpenUrlDlg.h/.cpp"
+        },
+        ", ",
+        {
+          "code": "MenuFileHandlers.cpp"
+        },
+        ", ",
+        {
+          "code": "PasswordSafeFrame.h/.cpp"
+        }
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "File \u2192 Open URL\u2026"
+        },
+        " opens a dialog with an editable ",
+        {
+          "code": "wxComboBox"
+        },
+        " pre-filled with URL history (stored in wxConfig under ",
+        {
+          "code": "/URLHistory/url0\u2026url9"
+        },
+        ", newest-first, max 10 entries)."
+      ]
+    },
+    {
+      "para": [
+        "Clicking OK calls the existing ",
+        {
+          "code": "Open(path)"
+        },
+        " method \u2014 which calls ",
+        {
+          "code": "SetCurFile \u2192 ReadCurFile \u2192 pws_os::FOpen"
+        },
+        " \u2014 so the entire transport intercept fires exactly as if the user had typed the URL in DbSelectionPanel."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "title": "Envoy Case Studies",
+  "version": 2,
+  "updated": "2026-02-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Case Studies"
+      }
+    },
+    {
+      "para": [
+        "Real task failures and near-misses, analysed to identify root causes and inform improvements to the orchestrator, state machine instructions, and working practices."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cases"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/cases/article-revision-2026-02-28",
+            "text": "pwsafe Article Revision \u2014 Issues Found (2026-02-28)"
+          }
+        },
+        " \u2014 7 issues including Message-ID bug, notes linkage gap, gathering fallback failure, sendmail DNS failure, WebDAV hallucination, action-failure/reply mismatch, and flaky JSON parse"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/cases/code-delivery-failure",
+            "text": "Code Delivery and Retrieval Failure (2026-02-22)"
+          }
+        },
+        " \u2014 Envoy stored code correctly but sent a change summary without code; then failed to retrieve from notes when asked. 7 wasted reply emails."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Common Themes (so far)"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Notes-blind retrieval \u2014 searching emails for things stored in notes",
+        "\u2022 Change summaries without content \u2014 describing what changed without including it",
+        "\u2022 CONTENTS not updated \u2014 new notes not added to discovery index",
+        "\u2022 Note key typos \u2014 stored under wrong spelling, not findable",
+        "\u2022 No variation after repeated failures \u2014 same failed approach repeated",
+        "\u2022 Reporting inconsistency \u2014 automated summary vs plain LLM email",
+        "\u2022 Hallucination of actions outside schema \u2014 claiming to perform unavailable operations",
+        "\u2022 Action failure silent to reply \u2014 write_notes fails but success email still sent",
+        "\u2022 Orphaned note subtrees \u2014 new notes not linked from parent index"
+      ]
+    }
+  ]
+}

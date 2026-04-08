@@ -1,0 +1,192 @@
+{
+  "title": "Job Analysis Processor",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Job Analysis Processor - AI-Powered CV Matching"
+      }
+    },
+    {
+      "para": [
+        "Automatically scores job opportunities (0-10 scale) against your CV using OpenAI GPT-4o-mini. Records are classified into alerts, suggestions, applications, and unclassified emails."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Processing Pipeline"
+      }
+    },
+    {
+      "para": [
+        "1. Email arrives at john.js@critchley.biz",
+        "2. newparser_jobserve.py processes the email",
+        "3. js_alert_parser.py extracts structured job data from HTML",
+        "4. Email classified as: alert, suggestion, application, or unclassified",
+        "5. For alerts/suggestions: should_skip_job() pre-filter runs FIRST (see below)",
+        "6. If not skipped: CV sent to OpenAI with scoring prompt",
+        "7. Scored jobs stored in ~/.jobserve.gdbm; applications stored in SEPARATE ~/.jobserve_applications.gdbm",
+        "8. job_analysis_report.py generates HTML and deploys to web server"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Pre-Filter: should_skip_job()"
+      }
+    },
+    {
+      "para": [
+        "BEFORE calling the OpenAI API, should_skip_job() checks the parsed job for known blockers. If triggered, the job gets score=0 and a reason string WITHOUT spending an API call.",
+        "",
+        "Current skip rules:",
+        "\u2022 Security clearance required \u2014 if description mentions SC/DV/CTC clearance as a requirement",
+        "\u2022 Unreachable location \u2014 checks against a list of locations too far for daily commute (Scotland, Northern Ireland, etc.)",
+        "",
+        "This saves significant OpenAI costs by filtering out obviously unsuitable jobs locally."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Files"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "newparser_jobserve.py"
+      }
+    },
+    {
+      "para": [
+        "Main handler for JobServe emails. Functions: classify_job(email_message), should_skip_job(parsed_job), analyze_job(parsed_job), store_result()"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "js_alert_parser.py"
+      }
+    },
+    {
+      "para": [
+        "HTML parser extracts: job_title, company, location, salary, work_type (full-time, contract, etc.), description, employment_business, job_url, reference, posted_date"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "job_analysis_report.py"
+      }
+    },
+    {
+      "para": [
+        "Report generator with three sections:",
+        "\u2022 Scored Jobs - AI-ranked opportunities (from ~/.jobserve.gdbm)",
+        "\u2022 Job Applications - Application confirmations (from ~/.jobserve_applications.gdbm)",
+        "\u2022 Unclassified Emails - Debug table for non-matching emails"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Classification Logic"
+      }
+    },
+    {
+      "para": [
+        "Email Subject Analysis:",
+        "\u2022 'Job Alert' or similar \u2192 job_type='alert'",
+        "\u2022 'Job Suggestion' or similar \u2192 job_type='suggestion'",
+        "\u2022 'Job Application' or 'Application Confirmation' \u2192 job_type='application' \u2192 stored in APPLICATIONS DB",
+        "\u2022 Other \u2192 unclassified={}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "OpenAI Scoring Prompt"
+      }
+    },
+    {
+      "para": [
+        "MODEL: gpt-4o-mini",
+        "",
+        "SYSTEM PROMPT KEY POINTS:",
+        "\u2022 BE DISCRIMINATING: Use full 0-10 range, avoid grade inflation",
+        "\u2022 Scores 0-3: Poor fit or critical blockers",
+        "\u2022 Scores 4-6: Moderate fit with gaps",
+        "\u2022 Scores 7-8: Strong fit with minor gaps",
+        "\u2022 Scores 9-10: Exceptional fit",
+        "",
+        "CRITICAL BLOCKERS (score 0-2):",
+        "\u2022 Job requires ACTIVE security clearance, candidate has none",
+        "\u2022 Job location requires daily commute >2.5 hours and not remote/hybrid",
+        "\u2022 Candidate fundamentally lacks core required skills (not nice-to-have)",
+        "",
+        "LOCATION ASSESSMENT:",
+        "\u2022 Bristol area: Home base",
+        "\u2022 Bath, Swindon, local: Commutable",
+        "\u2022 London, Reading, Guildford: 2-3 hours, acceptable for 2-3 days/week hybrid",
+        "\u2022 Birmingham, Cardiff: 1-1.5 hours, good for hybrid",
+        "\u2022 Scotland/Northern England/daily onsite: NOT SUITABLE"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Deduplication"
+      }
+    },
+    {
+      "para": [
+        "Uses Message-ID as unique key. If same Message-ID seen twice, existing record is skipped (idempotent)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Database Cleanup"
+      }
+    },
+    {
+      "para": [
+        "Triggered by job_analysis_report.py::process_job_analysis():",
+        "\u2022 Scored jobs older than 14 days: Deleted from ~/.jobserve.gdbm, UIDL returned for email deletion",
+        "\u2022 Applications older than 28 days: Deleted from ~/.jobserve_applications.gdbm, UIDL returned for email deletion",
+        "\u2022 Unclassified emails: Kept indefinitely for debugging"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Configuration"
+      }
+    },
+    {
+      "para": [
+        "\u2022 MODEL: gpt-4o-mini",
+        "\u2022 CV_PATH: Environment variable, defaults to ~/CV/cv_llm_optimized.md",
+        "\u2022 OpenAI key: ~/.openai",
+        "\u2022 Jobs DB: ~/.jobserve.gdbm",
+        "\u2022 Applications DB: ~/.jobserve_applications.gdbm"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Reports"
+      }
+    },
+    {
+      "para": [
+        "Live at https://www.critchley.biz/JobAnalysis",
+        "Click score to view detailed AI reasoning",
+        "Color-coded by score (see popit3/report-generation for details)"
+      ]
+    }
+  ]
+}

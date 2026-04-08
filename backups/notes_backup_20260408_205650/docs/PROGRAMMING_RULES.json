@@ -1,0 +1,116 @@
+{
+  "title": "PROGRAMMING_RULES",
+  "version": 2,
+  "updated": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "PROGRAMMING_RULES"
+      }
+    },
+    {
+      "para": [
+        "Project-wide coding standards and design philosophy. These rules apply to all code in the workspace and should be followed by both humans and LLMs."
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES/exceptions",
+            "text": "Exception Handling"
+          }
+        },
+        " \u2014 core exception handling principles and patterns"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES/main-pattern",
+            "text": "Main Function Pattern"
+          }
+        },
+        " \u2014 separating business logic from CLI handling"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES/error-messages",
+            "text": "Error Messages"
+          }
+        },
+        " \u2014 CLI vs library error reporting"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES/philosophy",
+            "text": "Philosophy"
+          }
+        },
+        " \u2014 summary of guiding principles"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES/temp-files",
+            "text": "Temporary Files"
+          }
+        },
+        " \u2014 naming and cleanup conventions"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES/project-documentation",
+            "text": "Project Documentation Structure"
+          }
+        },
+        " \u2014 how to structure notes for any project: app docs vs dev process"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES/project-testing",
+            "text": "Project Testing Patterns"
+          }
+        },
+        " \u2014 two-tier testing, standalone vs integration, what to document"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES/security-interfaces",
+            "text": "Security Interfaces"
+          }
+        },
+        " \u2014 structured vs delimiter-based interfaces; the meta-rule on documenting decisions"
+      ]
+    }
+  ],
+  "children": [
+    "PROGRAMMING_RULES/exceptions",
+    "PROGRAMMING_RULES/main-pattern",
+    "PROGRAMMING_RULES/error-messages",
+    "PROGRAMMING_RULES/philosophy",
+    "PROGRAMMING_RULES/temp-files",
+    "PROGRAMMING_RULES/project-documentation",
+    "PROGRAMMING_RULES/project-testing",
+    "PROGRAMMING_RULES/security-interfaces"
+  ]
+}

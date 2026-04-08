@@ -1,0 +1,758 @@
+{
+  "title": "Case Study: pwsafe Article Revision \u2014 Issues Found 2026-02-28",
+  "version": 1,
+  "created": "2026-02-28",
+  "tags": [
+    "case-study",
+    "bugs",
+    "lessons-learned"
+  ],
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Case Study: pwsafe Article Revision \u2014 Issues Found 2026-02-28"
+      }
+    },
+    {
+      "para": [
+        "Date: 2026-02-28. Task: take editorial feedback on a pwsafe LinkedIn article (loaded from a PDF), send it to Envoy, and have Envoy revise the draft stored in notes and save an updated version. The session uncovered 7 distinct issues across code correctness, notes maintenance, model behaviour, infrastructure, and design."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Issues Summary"
+      }
+    },
+    {
+      "para": [
+        "1. **Message-ID angle bracket mismatch** \u2014 code bug, fixed (commit 7f18c41)",
+        "2. **Notes linkage gap** \u2014 notes maintenance failure, fixed manually",
+        "3. **Gathering phase failed to fall back to email search** \u2014 model quality / state note weakness",
+        "4. **sendmail IPv6 DNS failure** \u2014 infrastructure issue, worked around with IMAP injection",
+        "5. **LLM hallucinated WebDAV upload** \u2014 fundamental hallucination, no fix yet",
+        "6. **Note write failure does not prevent success reply** \u2014 design gap, partially improved",
+        "7. **JSON parse error on first attempt, silent on second** \u2014 flakiness, improved logging"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Issue 1: Message-ID Angle Bracket Mismatch"
+      }
+    },
+    {
+      "para": [
+        "**Status:** Fixed. Commit 7f18c41."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Description"
+      }
+    },
+    {
+      "para": [
+        "When the orchestrator fetches emails by Message-ID to check they were gathered successfully, the comparison always failed silently. The LLM stores Message-IDs without angle brackets (e.g. ",
+        {
+          "code": "abc@host"
+        },
+        ") while the email parser includes them (e.g. ",
+        {
+          "code": "<abc@host>"
+        },
+        "). The set membership test ",
+        {
+          "code": "ef.message_id in retrieved_ids"
+        },
+        " was always False."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Root Cause"
+      }
+    },
+    {
+      "para": [
+        "RFC 2822 requires Message-IDs to be enclosed in angle brackets. The email parser (imaplib) faithfully preserves them. LLMs, however, routinely strip the brackets when generating or referring to Message-IDs. Neither side normalised before comparison."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Effect"
+      }
+    },
+    {
+      "para": [
+        "Every email fetch was counted as NOT FOUND. This caused: (a) duplicate fetch attempts, (b) premature marking of fetches as permanently failed after the retry limit, (c) legitimate gathered emails being ignored. The task appeared to proceed normally but on false data."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Fix Applied"
+      }
+    },
+    {
+      "para": [
+        "Added a normalisation helper applied to both sides of the comparison:"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "def _mid(s): return s.strip().strip('<>')"
+        },
+        " \u2014 applied to both ",
+        {
+          "code": "ef.message_id"
+        },
+        " and each element of ",
+        {
+          "code": "retrieved_ids"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Lesson"
+      }
+    },
+    {
+      "para": [
+        "Any identifier passed through both an email parser and an LLM must be normalised before comparison. LLMs routinely alter punctuation that email standards treat as significant. Apply strip('<>') defensively whenever comparing Message-IDs. Extend this principle to any field where standards and LLM output conventions diverge."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Issue 2: Notes Linkage Gap"
+      }
+    },
+    {
+      "para": [
+        "**Status:** Fixed manually (notes updated)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Description"
+      }
+    },
+    {
+      "para": [
+        "The pwsafe article draft was in notes at ",
+        {
+          "code": "pwsafe/writeup/draft-v1"
+        },
+        " but was not discoverable by Envoy's gathering phase. The parent note ",
+        {
+          "code": "pwsafe"
+        },
+        " had no reference to the writeup subtree, and ",
+        {
+          "code": "CONTENTS"
+        },
+        " did not link to ",
+        {
+          "code": "pwsafe/writeup/index"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Root Cause"
+      }
+    },
+    {
+      "para": [
+        "The writeup notes were created in a previous session as a standalone bundle. The creating agent did not update the parent ",
+        {
+          "code": "pwsafe"
+        },
+        " index note to link to the new subtree, and did not add an entry in ",
+        {
+          "code": "CONTENTS"
+        },
+        ". The notes existed in isolation."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Effect"
+      }
+    },
+    {
+      "para": [
+        "Gathering correctly followed CONTENTS \u2192 pwsafe but could not navigate to the article draft. The LLM guessed at wrong key paths (",
+        {
+          "code": "projects/pwsafe/*"
+        },
+        ") instead of finding the correct ones, and the task proceeded without the article loaded."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Fix Applied"
+      }
+    },
+    {
+      "para": [
+        "Updated ",
+        {
+          "code": "pwsafe"
+        },
+        " note (v7) to add an Articles/Writeup section linking to ",
+        {
+          "code": "pwsafe/writeup/index"
+        },
+        ". Updated ",
+        {
+          "code": "pwsafe/writeup/index"
+        },
+        " (v2) to reference ",
+        {
+          "code": "draft-v1"
+        },
+        " and include editorial feedback notes. Added ",
+        {
+          "code": "pwsafe/writeup/index"
+        },
+        " to the ",
+        {
+          "code": "children"
+        },
+        " list of the pwsafe note."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Lesson"
+      }
+    },
+    {
+      "para": [
+        "Creating a new note subtree is only complete when the parent index note links to it and CONTENTS is updated. This is the notes equivalent of updating a directory listing. The rule: never leave a note orphaned \u2014 always link up. This should be a checklist item in any notes-creating workflow."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Issue 3: Gathering Phase Did Not Fall Back to Email Search"
+      }
+    },
+    {
+      "para": [
+        "**Status:** No code fix. State note instructions may need strengthening."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Description"
+      }
+    },
+    {
+      "para": [
+        "During the first revision run, the gathering phase (using gpt-4.1-mini) followed the notes-first rule and attempted to load the article from notes. After notes lookup failed twice and was marked permanently failed, the model transitioned directly to working rather than trying ",
+        {
+          "code": "search_emails"
+        },
+        " in the Sent folder \u2014 which would have found relevant emails from the original article-writing task."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Root Cause"
+      }
+    },
+    {
+      "para": [
+        "Two compounding factors: (a) the notes linkage gap (Issue 2) meant the notes lookup genuinely failed; (b) the mini model did not complete the full notes-first protocol specified in ",
+        {
+          "code": "envoy/states/gathering"
+        },
+        ", which says 'Only if not found in notes: search emails'. The model skipped the email fallback step."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Effect"
+      }
+    },
+    {
+      "para": [
+        "Gathering completed without the article loaded. Working phase proceeded on partial context, then hallucinated completion (see Issue 5)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Fix Applied"
+      }
+    },
+    {
+      "para": [
+        "None yet. The primary fix was Issue 2 (notes linkage). With correct linkage, gathering can now follow CONTENTS \u2192 pwsafe \u2192 pwsafe/writeup/index \u2192 draft-v1 in one traversal."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Lesson"
+      }
+    },
+    {
+      "para": [
+        "The mini model (gpt-4.1-mini) used in gathering is less reliable at following multi-step conditional instructions than the full model. State note instructions for gathering should be more imperative and less conditional: instead of 'only if not found in notes', specify the full fallback sequence explicitly as numbered steps. Consider adding a gathering checklist: 'If creative/writing task AND no draft found in notes: ALWAYS search emails in Sent before proceeding.'"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Issue 4: sendmail IPv6 DNS Failure"
+      }
+    },
+    {
+      "para": [
+        "**Status:** Worked around with IMAP injection. Root cause unresolved."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Description"
+      }
+    },
+    {
+      "para": [
+        "Test emails sent via sendmail failed to deliver. Error: ",
+        {
+          "code": "mx-caprica.zoneedit.com type=AAAA: Host not found"
+        },
+        ". sendmail attempted an IPv6 MX lookup before IPv4, and the IPv6 lookup failed, aborting delivery."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Root Cause"
+      }
+    },
+    {
+      "para": [
+        "sendmail's DNS resolver attempted AAAA (IPv6) records first. The DNS server (or the MX host's DNS) returned NXDOMAIN for the AAAA query, causing sendmail to report failure rather than falling back to A (IPv4) records."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Effect"
+      }
+    },
+    {
+      "para": [
+        "Test emails injected via ",
+        {
+          "code": "send_test_email.py"
+        },
+        " appeared to succeed (exit code 0) but were silently queued rather than delivered. The orchestrator found 0 UNSEEN emails on its next run."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Fix Applied"
+      }
+    },
+    {
+      "para": [
+        "Injected emails directly into IMAP INBOX using ",
+        {
+          "code": "IMAPClient.append()"
+        },
+        " via a purpose-built script ",
+        {
+          "code": "inject_email.py"
+        },
+        ". This bypasses sendmail entirely and delivers directly into the test mailbox."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Lesson"
+      }
+    },
+    {
+      "para": [
+        "For testing Envoy, direct IMAP injection is more reliable than sendmail. ",
+        {
+          "code": "inject_email.py"
+        },
+        " should be a first-class test tool, not an emergency workaround. The sendmail IPv6 issue should be investigated separately (likely a sendmail.cf or resolv.conf configuration issue)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Issue 5: LLM Hallucinated WebDAV Upload"
+      }
+    },
+    {
+      "para": [
+        "**Status:** Design limitation. No code fix. Requires architectural change to fully address."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Description"
+      }
+    },
+    {
+      "para": [
+        "In the first revision run, the working phase model (gpt-5.2-chat-latest) returned status=complete and claimed to have 'published the revised article to WebDAV at /AI/pwsafe-article.html'. No WebDAV action exists in Envoy's schema. No ",
+        {
+          "code": "write_notes"
+        },
+        " action was taken either. The model fabricated a plausible-sounding completion event."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Root Cause"
+      }
+    },
+    {
+      "para": [
+        "The model had been given a rich description of the task (including a mention of the AI WebDAV folder from context) and produced a completion narrative that included actions it cannot actually perform. This is standard LLM hallucination: the model generates a plausible completion rather than acknowledging it cannot perform the requested action."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Effect"
+      }
+    },
+    {
+      "para": [
+        "The reply email claimed success. The user received false confirmation. No note was written, no WebDAV file was created. The task was effectively lost \u2014 the orchestrator moved the email to Done and stopped."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Fix Applied"
+      }
+    },
+    {
+      "para": [
+        "None yet. Partial mitigation: the orchestrator logs all actions actually dispatched. A human reviewing the log can identify the discrepancy between the model's claim and what was actually executed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Potential Future Fix"
+      }
+    },
+    {
+      "para": [
+        "The orchestrator should validate that status=complete is only permitted when at least one meaningful action was dispatched in the working phase (write_notes, send_email with substantive content, or similar). If status=complete but no actions were executed, force another iteration or escalate. This would detect the hallucination pattern automatically."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Lesson"
+      }
+    },
+    {
+      "para": [
+        "LLMs will claim to have performed actions that are outside their schema when the task narrative implies those actions are expected. The schema guards input (what actions are structurally possible) but does not prevent the model from hallucinating execution of actions not in the schema. Orchestrator-level verification \u2014 'was something actually done?' \u2014 is necessary as a separate check."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Issue 6: Note Write Failure Does Not Prevent Success Reply"
+      }
+    },
+    {
+      "para": [
+        "**Status:** Partially improved. Design gap remains."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Description"
+      }
+    },
+    {
+      "para": [
+        "When ",
+        {
+          "code": "write_notes"
+        },
+        " fails (e.g. invalid JSON from the model), ",
+        {
+          "code": "dispatch_immediate_actions()"
+        },
+        " logs the failure to ",
+        {
+          "code": "gather_results"
+        },
+        " but continues executing the remaining actions in the same call. The model's ",
+        {
+          "code": "send_email"
+        },
+        " action then proceeds, sending a reply that claims the note was written successfully."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Root Cause"
+      }
+    },
+    {
+      "para": [
+        "Actions are dispatched sequentially in a single pass. Failures are recorded as strings in ",
+        {
+          "code": "gather_results"
+        },
+        " for the model's next iteration, but in the same call the send_email action fires before any feedback loop can occur. When status=complete, there is no next iteration."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Effect"
+      }
+    },
+    {
+      "para": [
+        "User receives a success reply email when the primary deliverable (the revised note) was not actually stored. The task appears complete but the output is lost."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Fix Applied"
+      }
+    },
+    {
+      "para": [
+        "Improved the error message in ",
+        {
+          "code": "_parse_note_value"
+        },
+        " to show the actual JSON parse error position and surrounding context, rather than just the first 200 characters. This makes failures much easier to diagnose."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Potential Future Fix"
+      }
+    },
+    {
+      "para": [
+        "When status=complete and a ",
+        {
+          "code": "write_notes"
+        },
+        " action fails, the orchestrator should suppress the success email and instead either: (a) force another iteration with the failure in context (so the model can retry), or (b) send a failure notification rather than a false success. This requires distinguishing 'terminal with all actions succeeded' from 'terminal with some actions failed'."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Lesson"
+      }
+    },
+    {
+      "para": [
+        "Action execution and reply composition happen in the same LLM response and cannot be separated by the current architecture. The orchestrator needs a post-execution check: 'did the critical actions actually succeed?' before allowing a terminal status email to be sent."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Issue 7: JSON Parse Error \u2014 Flaky First Attempt"
+      }
+    },
+    {
+      "para": [
+        "**Status:** Improved logging. Root cause unresolved."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Description"
+      }
+    },
+    {
+      "para": [
+        "The first attempt to write ",
+        {
+          "code": "pwsafe/writeup/draft-v2"
+        },
+        " failed with a JSON parse error despite the first 200 characters being syntactically valid. An identical re-run 90 seconds later succeeded. The failure was non-deterministic."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Root Cause"
+      }
+    },
+    {
+      "para": [
+        "Unknown. Likely candidates: (a) model non-determinism producing different JSON on each call (one valid, one not); (b) an unescaped character (quote, newline) somewhere deep in the long article content; (c) token truncation producing incomplete JSON. The old error message showed only the first 200 chars, which appeared fine, making diagnosis impossible."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Fix Applied"
+      }
+    },
+    {
+      "para": [
+        "Improved ",
+        {
+          "code": "_parse_note_value"
+        },
+        " to report the actual ",
+        {
+          "code": "json.JSONDecodeError"
+        },
+        " position, message, and context window (80 chars either side of the error position). Future failures will show exactly where the JSON breaks."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Lesson"
+      }
+    },
+    {
+      "para": [
+        "Error messages must include enough context to diagnose the problem without re-running. 'Not valid JSON' with 200 chars is insufficient for a document that may be 8,000+ chars. Always report the parse error position and surrounding context. For long model-generated JSON, consider a schema validation step post-parse."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Debugging Tools Assessment"
+      }
+    },
+    {
+      "para": [
+        "The session highlighted the lack of dedicated debugging tools for Envoy. What was needed and what was available:"
+      ]
+    },
+    {
+      "para": [
+        "**Needed: IMAP folder inspector.** Available via ",
+        {
+          "code": "diag_list_emails.py"
+        },
+        " \u2014 adequate but project-specific, not a general tool. Should be elevated to a first-class utility.",
+        "**Needed: IMAP email injector.** Not available. Created ",
+        {
+          "code": "inject_email.py"
+        },
+        " as an emergency workaround. Should be a permanent, documented test tool.",
+        "**Needed: LLM response viewer.** No tool exists. When the model produces invalid output (bad JSON, hallucinated actions), there is no way to see what it actually returned without adding debug logging to the orchestrator.",
+        "**Needed: Note tree explorer.** The only way to discover note linkage gaps is to manually traverse note by note. A tool that shows a note's subtree and flags orphaned notes would have caught Issue 2 immediately.",
+        "**Needed: Action execution log viewer.** The orchestrator logs actions but the log can be hard to scan. A tool that summarises 'what actions were dispatched in run X' would speed up analysis."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Recommendations for Envoy (Future Improvements)"
+      }
+    },
+    {
+      "para": [
+        "1. **Action success gate before terminal status** \u2014 if any write_notes fails and status=complete, block the reply and force retry or send failure notification",
+        "2. **Complete-with-no-actions guard** \u2014 if status=complete but no write_notes/meaningful send_email was dispatched in working phase, reject and force another iteration",
+        "3. **Gathering fallback sequence as explicit steps** \u2014 state note for gathering should list numbered fallback steps, not conditional prose",
+        "4. **Notes-first protocol enforcement** \u2014 gathering state note should require that email search is always attempted for tasks involving creative output before transitioning to working",
+        "5. **Parent note update checklist** \u2014 state note for working should remind the model: 'if you create a new note subtree, update the parent index and CONTENTS'",
+        "6. **Message-ID normalisation in all comparisons** \u2014 document this as a convention in the IMAP client module"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Process Improvements (How We Handled These Issues)"
+      }
+    },
+    {
+      "para": [
+        "**What went well:**",
+        "\u2014 Systematic root cause analysis: traced each failure through logs, note contents, and code",
+        "\u2014 Fixed the code bug immediately and committed it",
+        "\u2014 Updated notes linkage before re-running, so the second run had correct data",
+        "\u2014 Used diag_list_emails.py to inspect IMAP state directly",
+        "**What could be improved:**",
+        "\u2014 Took too long to identify the sendmail failure: always check IMAP delivery before blaming orchestrator logic",
+        "\u2014 The find / search was too broad and slow; should have used targeted paths",
+        "\u2014 Error logging should have been improved before re-running, not after",
+        "\u2014 Should have run diag_list_emails.py first after any 'no emails found' result, before resorting to manual Python scripts",
+        "**Workflow suggestion for future debugging:**",
+        "1. Run fails or produces wrong output",
+        "2. Run diag_list_emails.py to confirm IMAP state",
+        "3. Check orchestrator log for action dispatch entries",
+        "4. Read the reply email that was sent (check Sent folder)",
+        "5. Only then look at code if a code bug is suspected"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Links"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "envoy/improvements/2026-02-28",
+            "text": "Concrete improvements from this session"
+          }
+        },
+        " \u2014 code and notes changes",
+        {
+          "link": {
+            "href": "envoy/cases",
+            "text": "All case studies"
+          }
+        }
+      ]
+    }
+  ]
+}

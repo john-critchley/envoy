@@ -1,0 +1,259 @@
+Return-Path: <srs0=xdy5=ch=critchley.biz=envoy@srszone.org>
+Delivered-To: 91856663936246973677@89104858831793341860
+Received: from dovecot-director-003.int.p.bluenet.ch ([10.250.205.74])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-backend-007.int.p.bluenet.ch with LMTPS
+	id EDLbMkP21WmIHwwAa+UnFg:T6269:P1:P1
+	(envelope-from <srs0=xdy5=ch=critchley.biz=envoy@srszone.org>)
+	for <91856663936246973677@89104858831793341860>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from dovecot-proxy-024.int.p.bluenet.ch ([10.250.205.74])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-director-003.int.p.bluenet.ch with LMTPS
+	id EDLbMkP21WmIHwwAa+UnFg:T6269:P1
+	(envelope-from <srs0=xdy5=ch=critchley.biz=envoy@srszone.org>)
+	for <91856663936246973677@89104858831793341860>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from mailin-003.p.bluenet.ch ([10.250.205.74])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-proxy-024.int.p.bluenet.ch with LMTPS
+	id EDLbMkP21WmIHwwAa+UnFg:T6269
+	(envelope-from <srs0=xdy5=ch=critchley.biz=envoy@srszone.org>)
+	for <john.critchley@bluewin.ch>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from mxc03.zoneedit.com ([64.68.198.23])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 256/256 bits)
+	(Client did not present a certificate)
+	by mailin-003.p.bluenet.ch Swisscom AG with ESMTPS
+	id AQghwaKI5xq81AQghwoTyE; Wed, 08 Apr 2026 11:03:12 +0000
+X-Bluewin-Bp: 32768
+X-Bluewin-Spam-Analysis: v=2.4 cv=S77pBosP c=1 sm=1 tr=0 ts=69d635f0
+ cx=a_idp_d:c_swc a=dJsIo5p4G1fKs0zcoZttIg==:117 a=8fnugnrgUqxILc+nMlaYag==:17
+ a=IkcTkHD0fZMA:10 a=A5OVakUREuEA:10 a=5KLPUuaC_9wA:10
+ a=juKWxnv9fAfmbNyiKPYA:9 a=QEXdDO2ut3YA:10 a=OpbFwHzBB_NAIXhOV6bD:22
+ a=bMrFyaAnRwegQDxt2Pzk:22 a=yawl-sLvOMvEfexm4rfH:22 a=yfSia7K1e2hel4VwuK32:22
+ a=p-dnK0njbqwfn1k4-x12:22 a=7aar8cbMflRChVwg8ngv:22
+X-Bluewin-Spam-Score: 0.00
+X-Originating-IP: 64.68.198.23
+Received: from localhost (localhost [127.0.0.1])
+	by mxc03.zoneedit.com (Postfix) with ESMTP id 9B33424A557
+	for <john.critchley@bluewin.ch>; Wed,  8 Apr 2026 11:03:10 +0000 (UTC)
+Received: from mxc03.zoneedit.com ([127.0.0.1])
+	by localhost (mxc03-zpc.zoneedit.vpn [127.0.0.1]) (amavisd-new, port 10024)
+	with ESMTP id E0XELT63R9EF for <john.critchley@bluewin.ch>;
+	Wed,  8 Apr 2026 11:03:10 +0000 (UTC)
+Received: from pomelo.critchley.biz (aztw-28-b2-v4wan-166609-cust2963.vm26.cable.virginm.net [82.36.75.148])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature RSA-PSS (2048 bits) server-digest SHA256)
+	(No client certificate requested)
+	by mxc03.zoneedit.com (Postfix) with ESMTPS id 49F96260A78
+	for <john@critchley.biz>; Wed,  8 Apr 2026 11:03:09 +0000 (UTC)
+Received: from pomelo.critchley.biz (localhost [127.0.0.1])
+	by pomelo.critchley.biz (Postfix) with ESMTP id D49109605CF
+	for <john@critchley.biz>; Wed,  8 Apr 2026 11:44:40 +0100 (BST)
+From: Envoy <envoy@critchley.biz>
+To: john@critchley.biz
+Subject: Notes System Audit =?utf-8?b?4oCU?= Envoy & memory/envoy Findings
+Date: Wed, 08 Apr 2026 11:44:40 +0100
+Message-ID: <177564508086.541358.15180326725110262289@critchley.biz>
+In-Reply-To: <177564493982.4034650.6765252268129337461@critchley.biz>
+References: <177564493982.4034650.6765252268129337461@critchley.biz>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+X-CMAE-Envelope: MS4xfJJ5Geo5wnhA1GAWoXSMPF2JwHc+XaAIZG6N9x9Xm+Wys0jNGdefF+nRI1tMQvVfDKgLKQow6IiGGccMSctKvH0TLcTVA8uvSxU3JzfJfP454odxnYGk
+ rkxl6IMVHE8apcg2EjZD3LQYAxzfETVmhdsijd5UW4r6hMcC+ey82KW/CmJfPHLRhzcSeV+bOUo0anEi9gvCYoRMw8ZK/imOj6rdzb5gJn0grqD2hTXrCAUU
+
+Hello John,
+
+Below is the structured audit report of the notes system, focused on envoy/* =
+and memory/envoy/* as requested.
+
+I have grouped findings under your seven categories. High=E2=80=91priority it=
+ems are clearly flagged.
+
+------------------------------------------------------------
+1. TODOs Not Marked Done
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY: "Partial note editing (patch/append) =E2=80=94 gd=
+ata-server API and MCP"
+- Status: Listed under High Priority in envoy/todo.
+- Reality: Block-level patching is implemented in Envoy (patch_notes action, =
+append_block/replace_block/etc.) and is actively used.
+- Gap: The TODO item refers specifically to gdata-server API support (HTTP PA=
+TCH /docs/{key}) and MCP tool support. If this has not been implemented serve=
+r-side, the TODO is correct. However, the note does not clearly distinguish =
+=E2=80=9CEnvoy-level patch support=E2=80=9D from =E2=80=9Cserver-level patch =
+support.=E2=80=9D
+- Issue: Ambiguity between orchestration-layer capability and persistence-lay=
+er capability.
+
+=F0=9F=9F=A1 "Prevent duplicate replies when move-to-Done fails"
+- Observed: This run surfaced an ACTION FAILED on move (#1), yet duplicate-se=
+nd protection did prevent resend.
+- Suggestion: Clarify whether idempotency guard is now partially implemented =
+(sent_to_addresses tracking exists) but move retry logic is incomplete. The T=
+ODO description predates some anti-loop protections now marked completed.
+
+=F0=9F=9F=A1 "Remove hardcoded 20 result limit"
+- Still listed as open under High Priority and also duplicated under Current =
+Limitations.
+- No changelog entry suggests it was fixed; appears legitimately open.
+
+=F0=9F=9F=A1 "Progressive email summarization"
+- Not implemented yet; still valid.
+
+=F0=9F=9F=A2 No obvious cases where a clearly completed item remains incorrec=
+tly unchecked, but several TODO entries predate architectural changes and sho=
+uld be re-reviewed for accuracy.
+
+------------------------------------------------------------
+2. Changelog Gaps
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY: Patch system introduction lacks explicit changelo=
+g entry
+- Block-level patch_notes support is operational and central to workflow.
+- envoy/todo references the need for partial editing.
+- However, there is no clear envoy/changelog/* entry documenting when JSONHTL=
+ block patching became first-class.
+- This is a major architectural shift and should have a formal changelog entr=
+y.
+
+=F0=9F=9F=A1 Phase instruction refinements (e.g., force_next=3D"composing" in=
+ working phase)
+- Not clearly traceable to a changelog entry.
+- These materially affect execution model.
+
+=F0=9F=9F=A1 Operational discipline updates in envoy/start (Plan-First rule t=
+ightening, scratch cleanup formalisation)
+- These represent behavioural policy evolution but lack changelog traceabilit=
+y.
+
+Recommendation: Cross-reference envoy/start version increments against envoy/=
+changelog to ensure alignment.
+
+------------------------------------------------------------
+3. Stale or Potentially Outdated Content
+------------------------------------------------------------
+
+=F0=9F=9F=A1 envoy/usage-guide (updated 2026=E2=80=9102=E2=80=9113)
+- Mentions Archive folder prominently.
+- Current practice (as reinforced in March thread) prefers Done over deletion=
+ and defers archiving manually.
+- The guidance is not wrong, but emphasis is slightly outdated relative to cu=
+rrent behavioural norms.
+
+=F0=9F=9F=A1 envoy/email-access
+- Accurate overall.
+- Does not mention idempotency safeguards or anti-loop logic now present in e=
+nvoy/todo Completed section.
+- Could be augmented with current duplicate-send protections.
+
+=F0=9F=9F=A1 envoy/start
+- Version 13 (2026=E2=80=9103=E2=80=9124).
+- Accurately reflects Plan-First discipline.
+- However, it assumes flawless write feedback from write_notes =E2=80=94 the =
+JSON encoding failure issue described in envoy/todo indicates that write fail=
+ure visibility is still imperfect.
+
+=F0=9F=9F=A2 Phase instruction notes appear consistent with current behaviour.
+
+------------------------------------------------------------
+4. Fragmented Documentation
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY: Email handling & delivery chain documentation is =
+fragmented
+- Relevant material is split across:
+  - envoy/email-access
+  - envoy/usage-guide
+  - memory/envoy/smtp
+  - memory/envoy/orchestrator
+  - envoy/todo (duplicate-send discussion)
+- The lifecycle from INBOX =E2=86=92 processing =E2=86=92 Done =E2=86=92 Sent=
+ copy =E2=86=92 idempotency guard is not documented in one canonical place.
+
+=F0=9F=9F=A1 Patch/notes editing capability is split across:
+  - envoy/todo
+  - envoy/start (patch vs write guidance)
+  - Phase Instructions (working)
+- Consolidation into a single =E2=80=9CNotes Mutation Model=E2=80=9D document=
+ would improve clarity.
+
+=F0=9F=9F=A1 Anti-loop / continuation logic
+- Described in envoy/todo Completed section.
+- Also partially referenced in memory/envoy/orchestrator.
+- Not consolidated.
+
+------------------------------------------------------------
+5. Broken or Missing Links
+------------------------------------------------------------
+
+=F0=9F=9F=A1 memory/envoy references envoy/api-calls
+- Note exists but is not implemented as functional capability.
+- Not broken, but aspirational; may mislead.
+
+=F0=9F=9F=A2 No hard broken links were detected in the reviewed notes.
+
+=F0=9F=9F=A1 Some cross-links rely on implied paths (e.g., envoy/changelog/*)=
+ but no central index of changelog entries is referenced from CONTENTS.
+
+------------------------------------------------------------
+6. memory/envoy Drift
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY: memory/envoy under-represents recent operational =
+safeguards
+- Does not clearly summarise:
+  - sent_to_addresses idempotency guard
+  - move-to-Done failure scenario behaviour
+  - patch_notes as first-class mutation mechanism
+
+=F0=9F=9F=A1 memory/envoy/testing
+- Does not reference patch-based workflows or JSON encoding failure class.
+
+=F0=9F=9F=A1 memory/envoy/orchestrator
+- Mentions phase model and dispatch, but does not reflect recent refinements =
+such as force_next enforcement.
+
+Overall: memory/envoy is directionally accurate but under-detailed relative t=
+o current envoy/* implementation sophistication.
+
+------------------------------------------------------------
+7. Other Inconsistencies / Observations
+------------------------------------------------------------
+
+=F0=9F=94=B4 HIGH PRIORITY: Ambiguity between =E2=80=9CEnvoy capability=E2=80=
+=9D and =E2=80=9Cgdata-server capability=E2=80=9D
+- envoy/todo sometimes describes missing capabilities that exist at the orche=
+strator layer but not at persistence layer.
+- This can create false-positive TODOs or mislead future audits.
+
+=F0=9F=9F=A1 Duplicate conceptual entries
+- Hardcoded 20-result limit appears both under High Priority and Current Limi=
+tations.
+- Could be collapsed to a single authoritative statement.
+
+=F0=9F=9F=A1 Version discipline
+- Several notes show version increments but corresponding changelog entries a=
+re absent.
+- Version metadata and changelog system are not tightly coupled.
+
+------------------------------------------------------------
+Summary of Highest-Priority Items
+------------------------------------------------------------
+
+1. Document patch_notes introduction in changelog.
+2. Consolidate email lifecycle & idempotency documentation.
+3. Clarify TODO items that mix orchestrator-layer vs server-layer capabilitie=
+s.
+4. Update memory/envoy to reflect anti-loop and patch-first mutation model.
+
+No changes were made to the notes system, as instructed.
+
+If useful, I can next:
+- Produce a consolidation plan,
+- Draft changelog entries for missing architectural milestones,
+- Or perform a structural refactor proposal (purely as a report).
+
+Best,
+Envoy

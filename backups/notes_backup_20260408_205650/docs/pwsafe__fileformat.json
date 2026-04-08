@@ -1,0 +1,198 @@
+{
+  "title": "pwsafe \u2014 File Format",
+  "version": 1,
+  "created": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 File Format"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Versions"
+      }
+    },
+    {
+      "para": [
+        "Four major file format versions exist. V3 (",
+        {
+          "code": ".psafe3"
+        },
+        ") is the current default. V4 (",
+        {
+          "code": ".psafe4"
+        },
+        ") adds attachment support. V1/V2 are legacy and can be read but not written. The version history is documented in ",
+        {
+          "code": "docs/formatV1.txt"
+        },
+        " through ",
+        {
+          "code": "docs/formatV4.txt"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "V3 On-Disk Layout"
+      }
+    },
+    {
+      "para": [
+        "The V3 format (spec: ",
+        {
+          "code": "docs/formatV3.txt"
+        },
+        ") is:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "TAG | SALT | ITER | H(P') | B1 | B2 | B3 | B4 | IV | HDR | R1..Rn | EOF | HMAC"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "TAG"
+        },
+        ": 4-byte ASCII \"PWS3\" magic\n",
+        "\u2022 ",
+        {
+          "code": "SALT"
+        },
+        ": 256-bit random salt\n",
+        "\u2022 ",
+        {
+          "code": "ITER"
+        },
+        ": 32-bit iteration count for key stretching\n",
+        "\u2022 ",
+        {
+          "code": "H(P')"
+        },
+        ": SHA-256 of stretched key \u2014 used to verify the passphrase\n",
+        "\u2022 ",
+        {
+          "code": "B1/B2"
+        },
+        ": encryption key K, wrapped with TwoFish(P') ECB\n",
+        "\u2022 ",
+        {
+          "code": "B3/B4"
+        },
+        ": HMAC key L, wrapped with TwoFish(P') ECB\n",
+        "\u2022 ",
+        {
+          "code": "IV"
+        },
+        ": 128-bit CBC initialisation vector\n",
+        "\u2022 ",
+        {
+          "code": "HDR"
+        },
+        ": database header (typed fields, TwoFish CBC)\n",
+        "\u2022 ",
+        {
+          "code": "R1..Rn"
+        },
+        ": encrypted records (typed fields)\n",
+        "\u2022 ",
+        {
+          "code": "EOF"
+        },
+        ": 16-byte marker \"PWS3-EOFPWS3-EOF\" (unencrypted)\n",
+        "\u2022 ",
+        {
+          "code": "HMAC"
+        },
+        ": HMAC-SHA-256 over all encrypted data"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Typed Field Structure"
+      }
+    },
+    {
+      "para": [
+        "Both the header and each record consist of a sequence of typed fields. Each field has a 1-byte type tag, a 4-byte little-endian length, and the data. Records are terminated by an END field (type 0xFF). Mandatory record fields: UUID, Title, Password."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Entry Fields (V3)"
+      }
+    },
+    {
+      "para": [
+        "Defined in ",
+        {
+          "code": "src/core/Item.h"
+        },
+        " enum ",
+        {
+          "code": "FieldType"
+        },
+        ". Key fields: GROUP (0x02), TITLE (0x03), USER (0x04), NOTES (0x05), PASSWORD (0x06), URL (0x0D), AUTOTYPE (0x0E), EMAIL (0x14), TOTP fields, custom fields."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Entry Types"
+      }
+    },
+    {
+      "para": [
+        "Entries can be: Normal, AliasBase, Alias (password is a reference to a base entry), ShortcutBase, Shortcut. Aliases and shortcuts share credentials from their base entry at access time."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Source Files"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "src/core/PWSfile.cpp"
+        },
+        " \u2014 abstract base (factory, CheckPasskey)\n",
+        {
+          "code": "src/core/PWSfileV3.cpp"
+        },
+        " \u2014 V3 read/write logic\n",
+        {
+          "code": "src/core/PWSfileV4.cpp"
+        },
+        " \u2014 V4 read/write (adds attachments)\n",
+        {
+          "code": "src/core/PWSfileHeader.cpp"
+        },
+        " \u2014 header field parsing"
+      ]
+    }
+  ]
+}

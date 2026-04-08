@@ -1,0 +1,336 @@
+{
+  "title": "README \u2014 Convention Guide",
+  "version": 6,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Convention Guide"
+      }
+    },
+    {
+      "para": [
+        "This document describes the conventions used in this notes system. It supplements the base JSONHTL format specification. If you are an LLM or tool, check the version number above \u2014 if you already know version 5, you do not need to re-read this document."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Base Format"
+      }
+    },
+    {
+      "para": [
+        "All documents use JSONHTL. The base format defines three block types (",
+        {
+          "code": "para"
+        },
+        ", ",
+        {
+          "code": "heading"
+        },
+        ", ",
+        {
+          "code": "codeblock"
+        },
+        ") and three inline types (plain strings, ",
+        {
+          "code": "link"
+        },
+        ", ",
+        {
+          "code": "code"
+        },
+        "). String values may also contain markdown inline formatting. See ",
+        {
+          "link": {
+            "href": "README/format",
+            "text": "Format Details"
+          }
+        },
+        " for the full rules."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Content Encoding"
+      }
+    },
+    {
+      "para": [
+        "Critical for LLMs writing notes: JSON strings cannot contain literal newlines or other control characters. Use separate ",
+        {
+          "code": "para"
+        },
+        " blocks for multiline content; use ",
+        {
+          "code": "\\n"
+        },
+        " escape sequences in codeblock bodies. See ",
+        {
+          "link": {
+            "href": "README/encoding",
+            "text": "Encoding Rules"
+          }
+        },
+        " for full guidance and examples."
+      ]
+    },
+    {
+      "para": [
+        "Encoding errors cause note writes to fail silently \u2014 the LLM receives no error and will proceed believing the write succeeded."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Links"
+      }
+    },
+    {
+      "para": [
+        "Links connect documents in this store. A link may have an ",
+        {
+          "code": "href"
+        },
+        " that does not yet point to an existing node \u2014 this is permitted. See ",
+        {
+          "link": {
+            "href": "README/links",
+            "text": "Link Conventions"
+          }
+        },
+        " for resolution rules."
+      ]
+    },
+    {
+      "para": [
+        "Always add links when creating child notes. See ",
+        {
+          "link": {
+            "href": "README/orphaning",
+            "text": "Avoiding Orphaned Notes and Information Loss"
+          }
+        },
+        " for critical best practices."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Creating and Updating Notes"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "README/workflow",
+            "text": "Workflow \u2014 Creating and Updating Notes"
+          }
+        },
+        " for the correct order of operations when creating linked notes. Do not upload partial or incomplete documents. When something is learned during a session, update the relevant note before finishing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Naming"
+      }
+    },
+    {
+      "para": [
+        "Keys are plain strings. We use ",
+        {
+          "code": "/"
+        },
+        " as a logical separator to organise related documents, e.g. ",
+        {
+          "code": "README/format"
+        },
+        ". The server does not treat ",
+        {
+          "code": "/"
+        },
+        " specially \u2014 this is a convention only. See ",
+        {
+          "link": {
+            "href": "README/keys",
+            "text": "Key Conventions"
+          }
+        },
+        " for details."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Document Size"
+      }
+    },
+    {
+      "para": [
+        "Documents should be brief. Prefer many small, focused nodes over fewer large ones. This supports fine-grained recall \u2014 an LLM or tool can load only the specific information it needs without consuming unnecessary context window."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Metadata and Extensions"
+      }
+    },
+    {
+      "para": [
+        "The base JSONHTL spec allows any top-level keys. Convention documents define what additional keys mean. See ",
+        {
+          "link": {
+            "href": "README/metadata",
+            "text": "Metadata Conventions"
+          }
+        },
+        " for keys like ",
+        {
+          "code": "version"
+        },
+        ", ",
+        {
+          "code": "created"
+        },
+        ", and ",
+        {
+          "code": "tags"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Tools"
+      }
+    },
+    {
+      "para": [
+        "The primary CLI tool is notes_client.py (symlinked as ",
+        {
+          "code": "notes"
+        },
+        "). It supports read, write, load, list, and delete. See ",
+        {
+          "link": {
+            "href": "README/tools",
+            "text": "Tools Reference"
+          }
+        },
+        " for full usage."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Best Practices"
+      }
+    },
+    {
+      "para": [
+        {
+          "bold": "Ephemeral infrastructure:"
+        },
+        " Before starting work on any project that provisions cloud hosts, containers, or VMs, read ",
+        {
+          "link": {
+            "href": "ephemeral-infrastructure",
+            "text": "Ephemeral Infrastructure \u2014 Reproducibility Principle"
+          }
+        },
+        ". The core rule: anything built or configured on an ephemeral host must be encoded in automation that lives outside that host, or it will be lost when the host is destroyed."
+      ]
+    },
+    {
+      "para": [
+        "- Use ",
+        {
+          "code": "notes list"
+        },
+        " to discover and audit all notes in the system"
+      ]
+    },
+    {
+      "para": [
+        "- Always link child notes from their parent pages"
+      ]
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "README/editing-issues",
+            "text": "Editing Issues"
+          }
+        },
+        " for known patch API gotchas and workarounds \u2014 particularly around replace_block, index shifting, and recovering from accumulated patch failures. If you encounter persistent problems with the notes MCP connection or API, log them there."
+      ]
+    },
+    {
+      "para": [
+        "- Use ",
+        {
+          "code": "notes load -d"
+        },
+        " to load files and clean up temp files atomically"
+      ]
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "README/orphaning",
+            "text": "Avoiding Orphaned Notes and Information Loss"
+          }
+        },
+        " for critical guidance on maintaining system integrity."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Future Extensions"
+      }
+    },
+    {
+      "para": [
+        "Runnable documents (executable codeblocks) are planned. See ",
+        {
+          "link": {
+            "href": "README/runnable",
+            "text": "Runnable Document Conventions"
+          }
+        },
+        " for the current placeholder."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Keeping Notes Current"
+      }
+    },
+    {
+      "para": [
+        "Notes drift from reality over time if not actively maintained. The most common failure is writing new notes instead of updating old ones, leaving summaries and index pages stale. See ",
+        {
+          "link": {
+            "href": "README/maintenance",
+            "text": "Notes Maintenance \u2014 what to do continuously, what to do periodically, how to spot stale notes"
+          }
+        },
+        " for the full discipline."
+      ]
+    }
+  ]
+}

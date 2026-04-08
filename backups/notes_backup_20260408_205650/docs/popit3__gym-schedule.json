@@ -1,0 +1,135 @@
+{
+  "title": "Gym Schedule Parser - David Lloyd",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "David Lloyd Schedule Parser"
+      }
+    },
+    {
+      "para": [
+        "Extracts fitness class bookings from David Lloyd booking confirmation emails and maintains a web-accessible calendar."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Overview"
+      }
+    },
+    {
+      "para": [
+        "Emails arrive at john.dl@critchley.biz",
+        "MyDavidLloydSchedule.py processes booking emails",
+        "Extracts class details: date, time, class name, location, instructor",
+        "Maintains calendar in GDBM database",
+        "Exports timetable.html for web viewing at https://www.critchley.biz/DavidLloyd/timetable.html"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Components"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "MyDavidLloydSchedule.py"
+      }
+    },
+    {
+      "para": [
+        "Main handler for David Lloyd emails",
+        "",
+        "Functions:",
+        "\u2022 parse_dl_email(email_message): Extract booking details from HTML",
+        "\u2022 update_calendar(booking): Add/update calendar entry",
+        "\u2022 export_html(): Generate timetable.html",
+        "",
+        "Database: Uses ~/.dl.gdbm to store bookings",
+        "Key: Booking reference (from email)",
+        "Value: JSON {start, end, class_name, instructor, location}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "dl_email.py"
+      }
+    },
+    {
+      "para": [
+        "Helper functions for David Lloyd email processing",
+        "Parses HTML email body to extract booking confirmation details"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Data Structure"
+      }
+    },
+    {
+      "para": [
+        "Stored in GDBM with datetime fields:",
+        "Key: booking_reference",
+        "Value: {",
+        "  'start': '2026-02-01T10:00:00+00:00'  (ISO8601)",
+        "  'end': '2026-02-01T11:00:00+00:00'",
+        "  'class_name': 'Body Combat',",
+        "  'instructor': 'Sarah',",
+        "  'location': 'Bristol',",
+        "  'booking_reference': 'DL-12345'",
+        "}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "HTML Export"
+      }
+    },
+    {
+      "para": [
+        "Generated timetable.html displays:",
+        "\u2022 Weekly view of booked classes",
+        "\u2022 Class name, time, instructor, location",
+        "\u2022 Color-coded by class type",
+        "\u2022 Automatically updated when new bookings arrive"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email Parsing"
+      }
+    },
+    {
+      "para": [
+        "Looks for patterns in David Lloyd confirmation emails:",
+        "\u2022 Subject: Contains 'booking' or 'confirmation'",
+        "\u2022 Body: HTML table with class details",
+        "\u2022 Booking reference extracted for deduplication",
+        "",
+        "Handles cancellations: Deletes entry from GDBM"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Integration"
+      }
+    },
+    {
+      "para": [
+        "Triggered by process_emails.py router",
+        "Runs after email retrieval from POP3",
+        "Updates GDBM immediately",
+        "HTML export scheduled by cron for web deployment"
+      ]
+    }
+  ]
+}

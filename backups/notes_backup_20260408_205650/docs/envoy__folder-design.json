@@ -1,0 +1,307 @@
+{
+  "title": "Envoy Folder System Design",
+  "version": 1,
+  "created": "2026-02-11",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Folder System Design"
+      }
+    },
+    {
+      "para": [
+        "Technical design documentation for the IMAP folder organization system and email disposition mechanism."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Overview"
+      }
+    },
+    {
+      "para": [
+        "Envoy uses IMAP folders to organize processed emails, enabling future retrieval and preventing re-processing of handled mail. The system uses LLM-based decision making to determine appropriate folder placement."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Architecture"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Cron Processing Model"
+      }
+    },
+    {
+      "para": [
+        "1. Cron job runs orchestrator.py with search_criteria='UNSEEN' on folder='INBOX'",
+        "2. Only unread emails in INBOX are fetched for processing",
+        "3. After processing, LLM decides disposition via move_emails action",
+        "4. Emails are moved to appropriate folders, leaving INBOX clean for next run"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Automatic Folder Creation"
+      }
+    },
+    {
+      "para": [
+        "Implementation in orchestrator.py execute_actions() (lines 502-522):"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "# Move emails\nwith IMAPClient(IMAP_HOST) as client:\n    client.select_folder('INBOX')\n    for email_move in response.move_emails:\n        if email_move.message_id in msg_id_map:\n            imap_id = msg_id_map[email_move.message_id]\n            try:\n                client.move_message(imap_id, email_move.folder)\n            except imaplib.IMAP4.error as e:\n                # Move failed - try creating the folder\n                try:\n                    client.create_folder(email_move.folder)\n                    # Retry the move\n                    client.move_message(imap_id, email_move.folder)\n                except Exception as retry_error:\n                    logger.exception(f\"Failed to create folder\")"
+      }
+    },
+    {
+      "para": [
+        "**Key behavior:** If move fails (folder doesn't exist), creates folder and retries. This enables organic folder growth without pre-configuration."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Schema Support"
+      }
+    },
+    {
+      "para": [
+        "The EmailMove schema in envoy_schema.py:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "class EmailMove(EnvoyBaseModel):\n    message_id: str = Field(description=\"Message-ID to move\")\n    folder: str = Field(description=\"Destination folder name\")"
+      }
+    },
+    {
+      "para": [
+        "LLM specifies both the email to move (by Message-ID) and destination folder name."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Search Support"
+      }
+    },
+    {
+      "para": [
+        "The EmailSearch schema supports folder-specific searches:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "class EmailSearch(EnvoyBaseModel):\n    folder: str = Field(description=\"IMAP folder to search\")\n    sender: str = Field(description=\"Filter by sender\")\n    subject_contains: str = Field(description=\"Filter by subject\")\n    since: str = Field(description=\"Emails since date\")\n    before: str = Field(description=\"Emails before date\")"
+      }
+    },
+    {
+      "para": [
+        "Implementation in orchestrator.py search_emails_imap() (lines 213-263):"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "def search_emails_imap(search: 'EmailSearch') -> List[Dict[str, Any]]:\n    # Determine folder to search\n    folder = search.folder if search.folder else 'INBOX'\n    \n    # Build IMAP search criteria\n    criteria_parts = []\n    if search.sender:\n        criteria_parts.append(f'FROM \"{search.sender}\"')\n    # ... other criteria\n    \n    with IMAPClient(IMAP_HOST) as client:\n        client.select_folder(folder)\n        imap_ids = client.search(search_criteria)\n        # Fetch and return emails"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Bootstrap Discovery & Resolution"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Problem Identified"
+      }
+    },
+    {
+      "para": [
+        "**Date:** 2026-02-11",
+        "**Context:** Testing folder search functionality with test email requesting \"Summarize completed work from today\""
+      ]
+    },
+    {
+      "para": [
+        "**Discovery:** Running python3 imap_client.py imap revealed:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Only INBOX folder existed",
+        "\u2022 All 15 emails (both processed and unprocessed) were in INBOX",
+        "\u2022 No Done, Archive, Active, or other folders had been created",
+        "\u2022 Only distinction: SEEN (read) vs UNSEEN (unread) flags"
+      ]
+    },
+    {
+      "para": [
+        "**Root cause:** Early versions of envoy/start instructions didn't include folder organization guidelines. Emails were processed but remained in INBOX, only marked as SEEN."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Why Only One Email Was Fetched"
+      }
+    },
+    {
+      "para": [
+        "User question: \"If they were NOT moved to Done, why did it only count one email earlier?\""
+      ]
+    },
+    {
+      "para": [
+        "**Answer:** Cron uses search_criteria='UNSEEN' (unread only). Of 15 emails in INBOX:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 14 were SEEN (previously processed, marked as read)",
+        "\u2022 1 was UNSEEN (test email manually marked unread)",
+        "\u2022 Cron fetched only the 1 UNSEEN email"
+      ]
+    },
+    {
+      "para": [
+        "The SEEN flag prevented re-processing, but all emails remained in INBOX rather than being organized into folders."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Design Resolution"
+      }
+    },
+    {
+      "para": [
+        "Rather than mandate rigid folder rules or migrate old emails, implemented flexible LLM-based approach:"
+      ]
+    },
+    {
+      "para": [
+        "1. **Enhanced envoy/start (v5)** with email disposition guidelines",
+        "2. **Created detailed guide** (envoy/email-organization) linked from envoy/start",
+        "3. **Added bootstrap awareness** \u2014 instructions note that early on, completed work may still be in INBOX",
+        "4. **Natural transition** \u2014 as new emails arrive with updated instructions, folders get created organically",
+        "5. **LLM judgment** \u2014 Envoy decides folder placement based on content, not rigid rules"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation Details"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "IMAP Client Folder Operations"
+      }
+    },
+    {
+      "para": [
+        "From imap_client.py:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **list_folders()** \u2014 Lists all folders in mailbox",
+        "\u2022 **select_folder(folder)** \u2014 Selects folder for operations",
+        "\u2022 **create_folder(name)** \u2014 Creates new folder",
+        "\u2022 **move_message(id, dest)** \u2014 Copies to dest, marks original deleted"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Connection Details"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Protocol: IMAP4_SSL (encrypted)",
+        "\u2022 Port: 993 (default IMAP SSL port)",
+        "\u2022 Host: 'imap' (from orchestrator.py IMAP_HOST)",
+        "\u2022 Auth: .netrc credentials for machine 'imap'"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Command Line Testing"
+      }
+    },
+    {
+      "para": [
+        "The imap_client.py can be run standalone for testing:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "python3 imap_client.py imap [folder]"
+      }
+    },
+    {
+      "para": [
+        "Shows available folders, message counts, and first message preview."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design Principles"
+      }
+    },
+    {
+      "para": [
+        "1. **Automatic vs Manual** \u2014 Folders created automatically on first use, no manual setup required",
+        "2. **Flexible not Rigid** \u2014 LLM uses judgment about folder placement, not hard-coded rules",
+        "3. **Organic Growth** \u2014 Folder structure emerges from email patterns rather than pre-planned hierarchy",
+        "4. **Search-Driven** \u2014 Organization optimizes for future retrieval via folder-specific searches",
+        "5. **Bootstrap Friendly** \u2014 System works during transition from flat INBOX to organized structure"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Future Enhancements"
+      }
+    },
+    {
+      "para": [
+        "Documented in ",
+        {
+          "link": {
+            "href": "envoy/todo",
+            "text": "envoy/todo"
+          }
+        },
+        ":"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Folder listing capability for LLM",
+        "\u2022 Multi-folder search (search several folders in one iteration)",
+        "\u2022 Email size checking before fetching",
+        "\u2022 Progressive summarization for large email sets"
+      ]
+    }
+  ]
+}

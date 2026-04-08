@@ -1,0 +1,60 @@
+{
+  "title": "insta-prune \u2014 Setup",
+  "version": 1,
+  "created": "2026-03-15",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Setup"
+      }
+    },
+    {
+      "para": [
+        "**Location:** `~/py/insta-prune/`"
+      ]
+    },
+    {
+      "para": [
+        "**Dependencies:** Python 3, Selenium (`pip install selenium`), geckodriver on PATH, Firefox installed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Firefox Profile"
+      }
+    },
+    {
+      "para": [
+        "A real Firefox profile is stored in `firefox-profile/`. It contains login cookies for `john_appreciates` on Instagram."
+      ]
+    },
+    {
+      "para": [
+        "On each run the profile is **copied to a temp dir** so the original is not locked by Firefox. After the browser closes, the temp profile is **copied back** to `firefox-profile/`, preserving session state (cookies, localStorage etc.) for the next run."
+      ]
+    },
+    {
+      "para": [
+        "The copy excludes: `lock`, `storage`, `cache2`, `startupCache`, `thumbnails`, `chrome_debugger_profile`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Profile Fixes Applied"
+      }
+    },
+    {
+      "para": [
+        "- `MicrosoftRewards@microsoft.com.xpi` deleted from `extensions/` and removed from `extensions.json` \u2014 was opening a consent tab on every launch."
+      ]
+    },
+    {
+      "para": [
+        "- `permissions.default.desktop-notification = 2` added to `prefs.js` \u2014 blocks notification permission prompts."
+      ]
+    }
+  ]
+}

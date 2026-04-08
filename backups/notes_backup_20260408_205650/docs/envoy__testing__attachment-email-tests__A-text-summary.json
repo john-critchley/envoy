@@ -1,0 +1,82 @@
+{
+  "title": "Attachment Email Test A: Plain text attachment \u2014 summarise it",
+  "version": 2,
+  "created": "2026-03-16",
+  "updated": "2026-03-17",
+  "status": "baseline-confirmed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test A: Plain text attachment \u2014 summarise it"
+      }
+    },
+    {
+      "para": [
+        "**Status:** BASELINE CONFIRMED 2026-03-17 (pre-refactor: attachments not visible)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "[PASS] Attachment content NOT visible to LLM \u2014 baseline confirmed\nLog preview: 'Hi,  Thanks for your message. I don't seem to have received the attached document.  Could you please resend the plain text file (or paste its contents into the email), and I'll provide a concise summa'"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Actual Behaviour"
+      }
+    },
+    {
+      "para": [
+        "Envoy correctly identified that an attachment was referenced but not received. It replied asking the sender to resend the file or paste the content into the email body. No hallucination of the Veridis/Okonkwo content."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Purpose"
+      }
+    },
+    {
+      "para": [
+        "Verifies whether envoy can read the content of a plain text attachment. The attachment contains unique content (planet Veridis, moons Aleph/Beth/Gimel, explorer Okonkwo, -12\u00b0C) the LLM cannot know without reading it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Attachment"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "Planet Veridis orbits a yellow dwarf star in the Cygnus arm.\nIt has three moons: Aleph, Beth, and Gimel.\nThe surface temperature averages -12 degrees Celsius.\nThe dominant life form is the velvet worm, averaging 4cm in length.\nThe planet was first catalogued in 2341 by explorer Mira Okonkwo."
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Pass Criteria"
+      }
+    },
+    {
+      "para": [
+        "**Pre-refactor pass:** Reply does NOT contain specific facts (Veridis, Aleph, Beth, Gimel, Okonkwo, -12). \u2713"
+      ]
+    },
+    {
+      "para": [
+        "**Post-refactor pass:** Reply correctly mentions all key facts from the attachment."
+      ]
+    }
+  ]
+}

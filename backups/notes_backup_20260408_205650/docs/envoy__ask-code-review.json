@@ -1,0 +1,169 @@
+{
+  "title": "Ask: Code Review Pattern",
+  "version": 2,
+  "created": "2026-03-07",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Ask: Code Review Pattern"
+      }
+    },
+    {
+      "para": [
+        "See also: ",
+        {
+          "link": {
+            "href": "ask",
+            "text": "ask"
+          }
+        },
+        " \u2014 main tool overview"
+      ]
+    },
+    {
+      "para": [
+        "Round 2 results: ",
+        {
+          "link": {
+            "href": "envoy/thread-chain-review2",
+            "text": "envoy/thread-chain-review2"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "notes-put utility: ",
+        {
+          "link": {
+            "href": "README/notes-put",
+            "text": "README/notes-put"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How it was used (thread chain review)"
+      }
+    },
+    {
+      "para": [
+        "Files passed to ask_with_files_structured.py:"
+      ]
+    },
+    {
+      "list": {
+        "items": [
+          "thread_chain_description.txt \u2014 system overview and feature description",
+          "thread_chain_diff.patch \u2014 git diff from the base branch",
+          "orchestrator_thread_chain.py \u2014 full source (2000+ lines)",
+          "imap_client.py \u2014 IMAP wrapper",
+          "envoy_schema.py \u2014 Pydantic models",
+          "new_envoy_response_schema.json \u2014 JSON schema for structured LLM output"
+        ]
+      }
+    },
+    {
+      "para": [
+        "System prompt: experienced senior Python engineer, email/IMAP expert, LLM application architect."
+      ]
+    },
+    {
+      "para": [
+        "Question: broad 'is it correct and robust?' \u2014 produced 17 numbered findings."
+      ]
+    },
+    {
+      "para": [
+        "Model: gpt-5.3-chat-latest. gpt-4o hit 30k TPM limit with full file included."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What it found (round 1)"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "envoy/thread-chain-review",
+            "text": "envoy/thread-chain-review"
+          }
+        }
+      ]
+    },
+    {
+      "list": {
+        "items": [
+          "Missing f-string: #{i} literal sent to LLM (FIXED)",
+          "new_emails/dir() idle detection hack (FIXED)",
+          "Cache key .strip('<>') strips multiple chars (FIXED)",
+          "Silent except: pass in thread discovery (FIXED)",
+          "Date sort for ancestors wrong \u2014 use References order (FIXED)",
+          "Folder search explosion \u2014 noted",
+          "IMAP fetch data[0] assumption \u2014 noted",
+          "Continuation/thread cache duplication \u2014 noted"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Lessons: what worked well"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          "Description file for system context: reviewer oriented fast, no time lost on basics",
+          "Diff + full source: sees old vs new AND full context",
+          "Domain-specific system prompt (IMAP, LLM apps): got domain findings",
+          "gpt-5.3 produced numbered findings with code examples"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How to improve Ask for code review"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          "Structured JSON output (--schema-file): get {severity, location, description, suggestion} for each finding \u2014 easier to track fixes",
+          "Focused questions per area: IMAP robustness, prompt engineering, production failures \u2014 not one broad question",
+          "Diff only (no full source) when diff is self-contained \u2014 saves tokens, avoids TPM limit",
+          "Multiple passes: broad first, then targeted follow-ups",
+          "Include test files if they exist",
+          "--no-document-references for cleaner prose when headers aren't needed",
+          "Save structured findings as JSON, track which were fixed vs deferred"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Future Ask code review use cases"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          "Pre-merge review: run ask on every PR diff with standard system prompt + schema",
+          "Security audit: OWASP-focused system prompt",
+          "Schema drift detection: compare Pydantic model vs JSON schema vs LLM prompt description",
+          "Prompt engineering audit: send messages[] array, ask if thread context is clear and well-ordered",
+          "Performance review: identify O(n*m) patterns",
+          "Refactoring suggestions: find code ready for extraction"
+        ]
+      }
+    }
+  ]
+}

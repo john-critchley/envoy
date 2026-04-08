@@ -1,0 +1,108 @@
+{
+  "title": "Z80 Sudoku \u2014 Backtracking Layer",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Depth-First Backtracking Layer"
+      }
+    },
+    {
+      "para": [
+        "This document defines the depth-first search layer that sits above the deterministic fill loop."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design Goals"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Select unsolved cell with minimum candidate count (>1)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Detect contradiction (zero candidates) early."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Push guess frame to stack."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Recurse using deterministic propagation first."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Restore state cleanly on failure."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Stack Frame Layout"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; Stack frame (per recursion level)\n; +0  Cell address (low)\n; +1  Cell address (high)\n; +2  Candidate mask (low byte)\n; +3  Candidate mask (high byte)"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "High-Level Flow"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "SOLVE:\n    CALL FILL_DETERMINISTIC\n    CALL FIND_MIN_CELL      ; Z = solved, C = contradiction\n    JR Z, SOLVED\n    JR C, FAIL\n\nTRY_NEXT:\n    CALL EXTRACT_LOWEST_BIT ; returns digit in A, mask updated\n    CALL WRITE_GUESS        ; write digit to (HL) low nibble\n    CALL SOLVE\n    JR Z, SUCCESS\n\n    CALL RESTORE_CELL       ; write 0 to low nibble\n    CALL CLEAR_TRIED_BIT\n    JR NZ, TRY_NEXT\n\nFAIL:\n    RET                     ; backtrack\n\nSOLVED:\n    XOR A                   ; Z flag set\n    RET\n\nSUCCESS:\n    XOR A                   ; Z flag set\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cell Selection Strategy"
+      }
+    },
+    {
+      "para": [
+        "FIND_MIN_CELL scans all 81 cells, computing candidate masks and counting bits. The cell with the smallest count (>1) is selected to minimise branching factor."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Integration"
+      }
+    },
+    {
+      "para": [
+        "Board base address: $A000."
+      ]
+    },
+    {
+      "para": [
+        "Low nibble (bits 0\u20133) = value (0\u20139)."
+      ]
+    },
+    {
+      "para": [
+        "High nibble reserved for workspace."
+      ]
+    },
+    {
+      "para": [
+        "The solver now consists of propagation + depth-first search."
+      ]
+    }
+  ]
+}

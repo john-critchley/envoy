@@ -1,0 +1,366 @@
+{
+  "title": "Implementation Status",
+  "version": 2,
+  "updated": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Implementation Status"
+      }
+    },
+    {
+      "para": [
+        "Current state of the transport plugin work. All six phases complete. See also: ",
+        {
+          "link": {
+            "href": "pwsafe/dev/testing",
+            "text": "testing"
+          }
+        },
+        ", ",
+        {
+          "link": {
+            "href": "pwsafe/dev/decisions",
+            "text": "decisions"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 0 \u2014 Verify Before Writing Code \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 wxFilePickerCtrl confirmed incompatible with URL input (calls wxFileName::FileExists() directly)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Decision: replace with wxComboBox + Browse button in Phase 3"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 pws_os::LoadLibrary confirmed Windows-only \u2014 use dlopen directly on Linux"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 1 \u2014 Transport Interface & Dispatch \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/transport.h"
+        },
+        " \u2014 PWSTransport struct, ABI version, all public API declarations"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/unix/transport.cpp"
+        },
+        " \u2014 lazy loader, dlopen/dlsym, plugin cache, FILE* map, scheme validation, cache dir, lockd registry"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/unix/file.cpp"
+        },
+        " \u2014 FileExists (\u00d72), FOpen, FClose, LockFile, UnlockFile intercepts"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/CMakeLists.txt"
+        },
+        " \u2014 transport.cpp added, plugins/file subdir, -ldl"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 2 \u2014 file: Reference Plugin \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/plugins/file/transport-file.cpp"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/plugins/file/CMakeLists.txt"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Smoke-tested: all assertions pass"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 3 \u2014 UI: Accept URLs in Open Dialog \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/ui/wxWidgets/DbSelectionPanel.h"
+        },
+        " \u2014 wxComboBox replaces wxFilePickerCtrl"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/ui/wxWidgets/DbSelectionPanel.cpp"
+        },
+        " \u2014 URL-aware DoValidation(), Browse button, transport error dialog"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 3b \u2014 File \u2192 Open URL\u2026 menu item \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/ui/wxWidgets/OpenUrlDlg.h/.cpp"
+        },
+        " \u2014 URL entry dialog with editable combo + history dropdown"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/ui/wxWidgets/MenuFileHandlers.cpp"
+        },
+        " \u2014 OnOpenUrlClick, URL history helpers (wxConfig /URLHistory/)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/ui/wxWidgets/PasswordSafeFrame.h/.cpp"
+        },
+        " \u2014 ID_OPEN_URL, EVT_MENU binding, menu item after \"Open...\""
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 4 \u2014 WebDAV Plugin \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/plugins/webdav/transport-webdav.cpp"
+        },
+        " \u2014 libcurl GET/PUT/HEAD/OPTIONS/LOCK/UNLOCK"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/plugins/webdav/CMakeLists.txt"
+        },
+        " \u2014 builds pwsafe-https.so, symlink for pwsafe-http.so"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 First live smoke test: opened https://webdav.critchley.biz/test/test2.psafe3 successfully"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase 5 \u2014 Lock Daemon \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/unix/transport_lockd.cpp"
+        },
+        " \u2014 fork/socketpair child process, binary IPC protocol, EOF-triggered cleanup"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fixed: IsLockedFile uses in-process registry (pws_has_lock), not WebDAV HEAD"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fixed: FClose routes store through daemon child when lock held (parent s_lock_tokens empty after fork)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fixed: SOCK_CLOEXEC on socketpair (self-review finding)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Test Infrastructure \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/test/transport_standalone_test.cpp"
+        },
+        " \u2014 standalone infrastructure tests"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/test/transport_webdav_test.cpp"
+        },
+        " \u2014 WebDAV plugin tests (11 sections, 59 assertions)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/test/transport_lock_lifecycle_test.cpp"
+        },
+        " \u2014 lock daemon tests (6 sections, 49 assertions)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/test/webdav_test_server.py"
+        },
+        " \u2014 local wsgidav server for offline live tests"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/test/run_local_webdav_tests.sh"
+        },
+        " \u2014 test runner with server lifecycle"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Makefile.transport-tests"
+        },
+        " \u2014 offline / local-live / live targets"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Security Audits \u2713"
+      }
+    },
+    {
+      "para": [
+        "Three rounds: o3, gpt-5.2, self-review. All Critical+High findings fixed. See ",
+        {
+          "link": {
+            "href": "pwsafe/security_audits",
+            "text": "security_audits"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Dual Installation \u2713"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "scripts/install-local.sh"
+        },
+        " \u2014 installs stripped binary + plugins to ~/.local/share/pwsafe-webdav/"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "~/.local/share/applications/pwsafe-webdav.desktop"
+        },
+        " \u2014 desktop launcher entry"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Both original (/usr/bin/pwsafe) and webdav-branch binary available from application launcher"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Pending"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Windows/macOS transport support (file.cpp equivalents for those platforms)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 CI wxWidgets cache speedup"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Plugin ABI signature / Ed25519 verification (audit recommendation, future work)"
+      ]
+    }
+  ]
+}

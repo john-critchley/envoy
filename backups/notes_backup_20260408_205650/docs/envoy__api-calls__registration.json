@@ -1,0 +1,111 @@
+{
+  "title": "API Registration",
+  "version": 1,
+  "created": "2026-03-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "API Registration"
+      }
+    },
+    {
+      "para": [
+        "APIs are registered by adding an entry to CONTENTS and a stub note. No code changes are needed to add a new service."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CONTENTS Entry"
+      }
+    },
+    {
+      "para": [
+        "Add a line to the CONTENTS note linking to the stub note, with a brief description:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "Available APIs:\n- weather: current conditions and forecast \u2014 see api/weather\n- home-automation: lights, heating \u2014 see api/home-auto"
+      }
+    },
+    {
+      "para": [
+        "The LLM reads CONTENTS at startup and knows what APIs exist and roughly what they do."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Stub Note"
+      }
+    },
+    {
+      "para": [
+        "The stub note (e.g. ",
+        {
+          "code": "api/weather"
+        },
+        ") must contain at minimum:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "yaml",
+        "body": "service_url: http://example.com\n# spec_url: optional, discovered automatically if absent"
+      }
+    },
+    {
+      "para": [
+        "On first use the orchestrator runs spec discovery and schema generation, then writes the full cached schema into this same note (see ",
+        {
+          "link": {
+            "href": "envoy/api-calls/schema-cache",
+            "text": "Schema Cache"
+          }
+        },
+        "). The note becomes self-documenting."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Test Service \u2014 httpbin"
+      }
+    },
+    {
+      "para": [
+        "httpbin is the first integration target \u2014 a public HTTP testing service with a full OpenAPI spec. Useful for developing and testing the pipeline without real-world side effects or auth."
+      ]
+    },
+    {
+      "para": [
+        "Stub note at ",
+        {
+          "link": {
+            "href": "api/httpbin",
+            "text": "api/httpbin"
+          }
+        },
+        " (to be created when implementation begins)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Credentials"
+      }
+    },
+    {
+      "para": [
+        "HTTP service credentials are looked up from ",
+        {
+          "code": "~/.netrc"
+        },
+        " by hostname \u2014 the same mechanism used for IMAP. The LLM never handles credentials directly."
+      ]
+    }
+  ]
+}

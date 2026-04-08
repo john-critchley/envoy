@@ -1,0 +1,96 @@
+{
+  "title": "JSONHTL Para Arrays - Formatting Guide",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "JSONHTL Para Arrays - Formatting Guide for LLMs"
+      }
+    },
+    {
+      "para": [
+        "CRITICAL: Multiple strings in one para array render inline (concatenated on same line)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "WRONG - All on one line"
+      }
+    },
+    {
+      "para": [
+        "{\"para\": [\"Item 1\", \"Item 2\", \"Item 3\"]}"
+      ]
+    },
+    {
+      "para": [
+        "Result: Item 1Item 2Item 3 (no separation)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CORRECT - Separate para blocks"
+      }
+    },
+    {
+      "para": [
+        "{\"para\": [\"Item 1\"]},"
+      ]
+    },
+    {
+      "para": [
+        "{\"para\": [\"Item 2\"]},"
+      ]
+    },
+    {
+      "para": [
+        "{\"para\": [\"Item 3\"]}"
+      ]
+    },
+    {
+      "para": [
+        "Result: Each item appears on its own line."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "When to keep strings together in one array"
+      }
+    },
+    {
+      "para": [
+        "Only when they should render inline (like mixed text and links):"
+      ]
+    },
+    {
+      "para": [
+        "{\"para\": [\"See \", {\"link\": {...}}, \" for details.\"]}"
+      ]
+    },
+    {
+      "para": [
+        "Renders as: See [link] for details. (all inline)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Real example from popit3"
+      }
+    },
+    {
+      "para": [
+        "The Documentation section lists each link in separate para blocks so they display on separate lines, not all concatenated together."
+      ]
+    },
+    {
+      "para": [
+        "This is the correct pattern for creating organized, readable notes."
+      ]
+    }
+  ]
+}

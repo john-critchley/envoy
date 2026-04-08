@@ -1,0 +1,313 @@
+{
+  "title": "Ask - Architecture and Data Flow",
+  "version": 3,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Architecture"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "High-Level Flow"
+      }
+    },
+    {
+      "para": [
+        "1. User invokes ask_with_files_structured.py with files, question, and optional system prompt/schema"
+      ]
+    },
+    {
+      "para": [
+        "2. Script extracts text from all input files using format-specific parsers"
+      ]
+    },
+    {
+      "para": [
+        "3. Prepares formatted message with file contents, system prompt, and question"
+      ]
+    },
+    {
+      "para": [
+        "4. Sends to OpenAI API (via openai Python library)"
+      ]
+    },
+    {
+      "para": [
+        "5. If schema provided, OpenAI enforces it server-side via response_format (not validated locally)"
+      ]
+    },
+    {
+      "para": [
+        "6. Outputs response to stdout or file"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Component: File Processing"
+      }
+    },
+    {
+      "para": [
+        "Each supported file type has a dedicated extraction function:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "extract_text_from_txt()"
+        },
+        " \u2014 Plain text, code, log, CSV, JSON, XML"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "extract_text_from_docx()"
+        },
+        " \u2014 Microsoft Word documents (via python-docx)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "extract_text_from_pdf()"
+        },
+        " \u2014 PDF files (tries pdfplumber, pypdf, PyPDF2 in order)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "extract_text_from_odt()"
+        },
+        " \u2014 OpenDocument text (via odfpy)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "extract_text_from_html()"
+        },
+        " \u2014 HTML parsing with tag/script/style removal (via BeautifulSoup)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "extract_text_from_markdown()"
+        },
+        " \u2014 Markdown \u2192 HTML \u2192 text conversion (via markdown + BeautifulSoup)"
+      ]
+    },
+    {
+      "para": [
+        "Non-text files (images, audio) return None; upstream provides metadata placeholder to LLM. Duplicate filenames are rejected (ValueError) since LLM references by filename."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Component: OpenAI Integration"
+      }
+    },
+    {
+      "para": [
+        "API Key retrieval (in priority order):"
+      ]
+    },
+    {
+      "para": [
+        "1. ",
+        {
+          "code": "OPENAI_API_KEY"
+        },
+        " environment variable"
+      ]
+    },
+    {
+      "para": [
+        "2. ",
+        {
+          "code": "~/.env_data"
+        },
+        " GDBM file via gdata library (keys: 'api_key' or 'OPENAI_API_KEY')"
+      ]
+    },
+    {
+      "para": [
+        "Note: gdata is a custom GDBM wrapper library (from the ",
+        {
+          "link": {
+            "href": "gdata-server",
+            "text": "gdata-server"
+          }
+        },
+        " project, not Google gdata)."
+      ]
+    },
+    {
+      "para": [
+        "Library: ",
+        {
+          "code": "openai"
+        },
+        " Python package"
+      ]
+    },
+    {
+      "para": [
+        "Models: Configurable via ",
+        {
+          "code": "-m"
+        },
+        " flag, default ",
+        {
+          "code": "gpt-4o-mini"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Request format: Chat completion with system + user messages"
+      ]
+    },
+    {
+      "para": [
+        "Structured output: Optional ",
+        {
+          "code": "response_format"
+        },
+        " using JSON schema (enforced by OpenAI server-side)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Component: Structured Output (Schema)"
+      }
+    },
+    {
+      "para": [
+        "Three ways to specify schema (mutually exclusive):"
+      ]
+    },
+    {
+      "para": [
+        "1. ",
+        {
+          "code": "--schema '{json}'"
+        },
+        " \u2014 Direct JSON string on command line"
+      ]
+    },
+    {
+      "para": [
+        "2. ",
+        {
+          "code": "--schema-file path.json"
+        },
+        " \u2014 JSON file"
+      ]
+    },
+    {
+      "para": [
+        "3. ",
+        {
+          "code": "--schema-yaml path.yaml"
+        },
+        " \u2014 YAML file (converted to JSON)"
+      ]
+    },
+    {
+      "para": [
+        "Schema is passed to OpenAI as ",
+        {
+          "code": "response_format"
+        },
+        " parameter. OpenAI enforces schema compliance server-side \u2014 ask does not validate the response. YAML is superset of JSON so JSON files can be passed to ",
+        {
+          "code": "--schema-yaml"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Component: Document References"
+      }
+    },
+    {
+      "para": [
+        "Default mode:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Wraps each file in ",
+        {
+          "code": "===== filename ====="
+        },
+        " headers"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Prefixes message: 'I am providing you with N document(s) below'"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Post-question instruction: 'reference them by filename'"
+      ]
+    },
+    {
+      "para": [
+        "With ",
+        {
+          "code": "--no-document-references"
+        },
+        ":"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 No headers, no preamble, no referencing instruction"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Content and question are concatenated directly"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Used by jobs workflow for clean structured JSON output"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "main() as Library Function"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "main()"
+        },
+        " accepts all parameters as keyword arguments and returns the response string. Can be imported and called programmatically \u2014 not limited to CLI usage. Progress messages go to stderr; only the response goes to stdout."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "title": "HTTP Server Component",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "HTTP Server Component"
+      }
+    },
+    {
+      "para": [
+        "FastAPI-based HTTP server with dual-mode operation (HTTP and STDIN protocols). Provides REST API access to GDBM-backed document storage."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Components"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/server/usage",
+            "text": "Usage Instructions"
+          }
+        },
+        " - How to start and configure the server"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/server/design",
+            "text": "Design Architecture"
+          }
+        },
+        " - Internal structure and design decisions"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/server/configuration",
+            "text": "Configuration"
+          }
+        },
+        " - Settings and environment variables"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "gdata-server/server/api",
+            "text": "API Reference"
+          }
+        },
+        " - REST endpoints and protocols"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "title": "Email Delivery & Address Routing",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Email Delivery & Address Routing"
+      }
+    },
+    {
+      "para": [
+        "Outbound emails are routed through a dispatch table that determines both the delivery method and the target address."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How Mail Reaches the Mailbox"
+      }
+    },
+    {
+      "para": [
+        "There are three ways an email can arrive in the john mailbox on webdav.critchley.biz:",
+        "",
+        "1. **SMTP \u2192 Postfix \u2192 local delivery** \u2014 Standard inbound mail. Postfix receives via SMTP and delivers to the local maildir. Thunderbird (via IMAP) and Envoy (via imap_client.py) read from here.",
+        "",
+        "2. **WebDAV write from Envoy** \u2014 `webdav_deliver.py` constructs a full .eml (with headers) and uploads it directly to the maildir `new/` folder via WebDAV. Used for outbound replies to recipients whose mail servers block SMTP from this host (e.g. Hotmail, Swisscom/bluewin). The recipient sees it in Thunderbird as a normal email.",
+        "",
+        "3. **WebDAV write from popit3** \u2014 `mailspool.py` in popit3 delivers processed emails the same way. Uses the same WebDAV endpoint but different filename patterns (8-char CRC32 hex vs Envoy's `E-` prefix)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Dispatch Table Architecture"
+      }
+    },
+    {
+      "para": [
+        "The dispatch table `EMAIL_DISPATCH` in orchestrator.py maps cleaned email addresses to `(delivery_function, target_address)` tuples. When `send_email()` is called, `resolve_delivery()` cleans the address (using `email.utils.parseaddr`) and looks it up. If not found, the default is `(deliver_via_mail, same_address)`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Delivery Methods"
+      }
+    },
+    {
+      "para": [
+        "**deliver_via_mail** \u2014 Sends via the `mail` command on localhost. The mail goes through Postfix and out via SMTP. Used for recipients with no delivery issues.",
+        "",
+        "**WebDAVDelivery.deliver** \u2014 Writes .eml files directly to the WebDAV maildir (`webdav.critchley.biz/mail/john/new/`). Bypasses SMTP entirely. The `WebDAVDelivery` class is in `webdav_deliver.py`; it uses `webdav4.client`, credentials from `~/.netrc`, and generates unique filenames with an 'E' prefix to avoid clashes with popit3's CRC32 filenames."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Current Dispatch Table"
+      }
+    },
+    {
+      "para": [
+        "\u2022 `john.critchley@bluewin.ch` \u2192 `WebDAVDelivery.deliver` (Swisscom blocks SMTP from this host)",
+        "\u2022 `jsr_critchley@hotmail.com` \u2192 `WebDAVDelivery.deliver` (Hotmail blocks SMTP from this host)",
+        "\u2022 All others \u2192 `deliver_via_mail` to same address (default)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Adding New Entries"
+      }
+    },
+    {
+      "para": [
+        "Add entries to `EMAIL_DISPATCH` in orchestrator.py. Keys are bare email addresses. Values are `(delivery_function, target_address)` tuples. For WebDAV delivery, use `_webdav_delivery.deliver`. For mail command delivery, use `deliver_via_mail`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Helper Functions"
+      }
+    },
+    {
+      "para": [
+        "\u2022 `resolve_delivery(raw)` \u2014 Returns `(delivery_fn, target_address)` for a raw email address",
+        "\u2022 `map_email_address(raw)` \u2014 Returns just the target address (used for reply-dedup comparisons in `execute_actions`)"
+      ]
+    }
+  ]
+}

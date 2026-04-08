@@ -1,0 +1,163 @@
+{
+  "title": "pwsafe \u2014 UI Frontends",
+  "version": 1,
+  "created": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 UI Frontends"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "All frontends live under ",
+        {
+          "code": "src/ui/"
+        },
+        " and share the same core (see ",
+        {
+          "link": {
+            "href": "pwsafe/core",
+            "text": "core"
+          }
+        },
+        "). Each implements the ",
+        {
+          "code": "Observer"
+        },
+        " mixin from ",
+        {
+          "code": "UIinterface.h"
+        },
+        " and holds a ",
+        {
+          "code": "PWScore"
+        },
+        " instance."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Windows (MFC)"
+      }
+    },
+    {
+      "para": [
+        "The original frontend, in ",
+        {
+          "code": "src/ui/Windows/"
+        },
+        " (~170 files). Uses Microsoft MFC with property sheets for the add/edit dialog. Built with Visual Studio (",
+        {
+          "code": "pwsafe-16.sln"
+        },
+        "). Windows-only."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "wxWidgets (Cross-Platform)"
+      }
+    },
+    {
+      "para": [
+        "In ",
+        {
+          "code": "src/ui/wxWidgets/"
+        },
+        " (~170 files). Targets Linux, macOS, and Windows. Uses wxWidgets widgets toolkit. Built with CMake or the provided Makefiles. This is the active cross-platform frontend used for Linux and Mac releases."
+      ]
+    },
+    {
+      "para": [
+        "Key entry points: the main frame and the add/edit property sheet (",
+        {
+          "code": "AddEditPropSheetDlg.cpp"
+        },
+        "). Drag-and-drop, clipboard handling, and auto-type are in dedicated files."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CLI"
+      }
+    },
+    {
+      "para": [
+        "A command-line interface in ",
+        {
+          "code": "src/ui/cli/"
+        },
+        ". Allows scriptable access to a safe file: list, find, get, add, delete entries without a GUI."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "OS Abstraction Layer"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "src/os/"
+        },
+        " provides platform shims for file I/O, random number generation, clipboard, key-sending (auto-type), UUID, environment, sleep, registry (Windows), and Yubikey. Platform subdirectories: ",
+        {
+          "code": "unix/"
+        },
+        ", ",
+        {
+          "code": "windows/"
+        },
+        ", ",
+        {
+          "code": "mac/"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Build System"
+      }
+    },
+    {
+      "para": [
+        "CMake is the primary build system (",
+        {
+          "code": "CMakeLists.txt"
+        },
+        ", ",
+        {
+          "code": "CMakePresets.json"
+        },
+        "). Platform-specific Makefiles (",
+        {
+          "code": "Makefile.linux"
+        },
+        ", ",
+        {
+          "code": "Makefile.macos"
+        },
+        ", etc.) are also provided. Windows uses Visual Studio solution files."
+      ]
+    }
+  ]
+}

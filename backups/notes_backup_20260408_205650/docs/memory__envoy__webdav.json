@@ -1,0 +1,81 @@
+{
+  "title": "Memory: WebDAV",
+  "version": 2,
+  "updated": "2026-02-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "WebDAV"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "AI HTML Folder"
+      }
+    },
+    {
+      "para": [
+        "WebDAV path: ",
+        {
+          "code": "/AI/"
+        },
+        " on host ",
+        {
+          "code": "webdav.critchley.biz"
+        },
+        "Local mount at ",
+        {
+          "code": "/z/AI/"
+        },
+        " but the mount is flaky \u2014 do NOT write via direct file path.",
+        "Existing files: envoy-phase-design.html, envoy-phase-design-v2.html, envoy-phase-owns-model.html, envoy-issues-2026-02-28.html, notes-map.svg, notes-graph.html",
+        "Style: Georgia serif, max-width 860\u2013900px, h2 with left border. See any existing file for full CSS."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Preferred Write Method: webdav4"
+      }
+    },
+    {
+      "para": [
+        "Always write to /z/AI/ via the webdav4 Python module, not direct file I/O:",
+        {
+          "codeblock": {
+            "lang": "python",
+            "body": "import netrc, io\nimport webdav4.client\n\ndef webdav_write(remote_path, content_bytes, host='webdav.critchley.biz'):\n    user, _, pwd = netrc.netrc().authenticators(host)\n    client = webdav4.client.Client(f'https://{host}', auth=(user, pwd))\n    client.upload_fileobj(io.BytesIO(content_bytes), remote_path)"
+          }
+        },
+        "Credentials come from ",
+        {
+          "code": "~/.netrc"
+        },
+        " \u2014 same as the notes system and webdav_deliver.py.",
+        "Fallback: ",
+        {
+          "code": "cadaver"
+        },
+        " (CLI WebDAV client) also works reliably."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Envoy WebDAV Delivery"
+      }
+    },
+    {
+      "para": [
+        "Envoy uses ",
+        {
+          "code": "webdav_deliver.py"
+        },
+        " to deliver emails to a WebDAV maildir (bypassing SMTP for certain recipients).",
+        "Envoy has NO schema action for writing arbitrary HTML/files to WebDAV \u2014 models that claim to have done this are hallucinating."
+      ]
+    }
+  ]
+}

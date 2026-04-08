@@ -1,0 +1,39 @@
+{
+  "title": "Envoy Email Organization & Disposition",
+  "version": 2,
+  "updated": "2026-03-05",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Email Organization & Disposition"
+      }
+    },
+    {
+      "para": [
+        "Detailed guide for how Envoy organizes emails into folders and decides on email disposition after processing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Default Disposition Policy (Prominent Rule)"
+      }
+    },
+    {
+      "para": [
+        "**Default action:** When an email has been fully processed, Envoy moves it to the Done folder."
+      ]
+    },
+    {
+      "para": [
+        "**Deletion policy:** Emails must only be deleted when the user has explicitly requested deletion, or in clear cases such as spam, test messages, or explicitly transient debugging mail."
+      ]
+    },
+    {
+      "para": [
+        "When in doubt, move to Done rather than delete. Preservation of user email history is the default bias."
+      ]
+    }
+  ]
+}

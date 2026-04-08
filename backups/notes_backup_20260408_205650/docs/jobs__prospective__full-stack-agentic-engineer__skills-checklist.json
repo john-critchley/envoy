@@ -1,0 +1,223 @@
+{
+  "title": "Skills Checklist \u2014 Agentic Engineer",
+  "version": 1,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Skills Checklist"
+      }
+    },
+    {
+      "para": [
+        "Parent: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/next-steps",
+            "text": "Next Steps"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "Status key: \u2705 done / solid  |  \ud83d\udfe1 partial / needs formalising  |  \u2b1c gap to fill"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Foundations"
+      }
+    },
+    {
+      "para": [
+        "\u2705 Python \u2014 solid"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Async Python (asyncio) \u2014 needed for agents waiting on tools"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 API design and consumption"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 System design and state machines"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "LLM Integration"
+      }
+    },
+    {
+      "para": [
+        "\u2705 Anthropic API (Claude) \u2014 in active use"
+      ]
+    },
+    {
+      "para": [
+        "\ud83d\udfe1 OpenAI API \u2014 probably familiar but worth confirming function calling / structured outputs"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Gemini API \u2014 lower priority but worth a brief look"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Prompt engineering, structured outputs, tool/function calling"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Agentic Frameworks \u2014 THE GAP TO FILL"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c LangChain \u2014 foundation library (chains, prompts, tool wrappers). Learn alongside LangGraph; don't do it separately."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c LangGraph \u2014 primary target. Stateful, cyclic agents; state machines, checkpointing, branching. This is the dominant production framework. Build something real in it."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c CrewAI \u2014 multi-agent orchestration (Researcher + Writer + Editor pattern). Lighter lift than LangGraph. Do this second."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c AutoGen \u2014 Microsoft's multi-agent framework. Conversational agents. Do this third."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c LlamaIndex \u2014 data ingestion and retrieval for agents (RAG, SQL, PDFs). Useful to know exists and when to reach for it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Model Context Protocol (MCP)"
+      }
+    },
+    {
+      "para": [
+        "\ud83d\udfe1 MCP deployed and working in Claude.ai context \u2014 real practical experience."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Be able to articulate what MCP is, why it matters, how it abstracts tool integration. This is a CV/interview talking point \u2014 formalise it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Memory Systems"
+      }
+    },
+    {
+      "para": [
+        "\u2705 Long-term structured memory \u2014 JSONHTL/gdata-server is a bespoke implementation of exactly this."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Vector stores (Pinecone, Chroma, pgvector) \u2014 know when RAG is the right tool vs key-value memory. Don't need to be expert but need to speak to it."
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Short-term / session state management \u2014 Envoy handles this."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Orchestration Patterns"
+      }
+    },
+    {
+      "para": [
+        "\u2705 State machine design \u2014 Envoy states (triage, working, waiting, coding, etc.)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Multi-step agentic workflows \u2014 built and running in production"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Tool use / function calling / API wiring"
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Manager-worker multi-agent patterns \u2014 understand how LangGraph/CrewAI implement this; relate it to Envoy's orchestrator design"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Observability & Production"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c LangSmith \u2014 LangChain's observability layer for agent runs. Important for production credibility on CV."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Be able to discuss agent failure modes, retries, cost management, latency."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Deployment"
+      }
+    },
+    {
+      "para": [
+        "\ud83d\udfe1 Docker / containerisation \u2014 worth confirming comfort level"
+      ]
+    },
+    {
+      "para": [
+        "\ud83d\udfe1 Cloud (AWS/GCP/Azure) \u2014 relevant for production deployments; assess current depth"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Vocabulary / Framing (No New Coding Required)"
+      }
+    },
+    {
+      "para": [
+        "\u2b1c Reframe existing work in standard agentic vocabulary: 'multi-agent orchestration', 'tool-use pipelines', 'long-term key-value memory', 'stateful agentic workflows', 'MCP-compatible tool integration', 'ReAct reasoning pattern'."
+      ]
+    },
+    {
+      "para": [
+        "\u2b1c Prepare a 2-minute verbal explanation of Envoy as an agentic system \u2014 what it perceives, plans, executes, and remembers."
+      ]
+    }
+  ]
+}

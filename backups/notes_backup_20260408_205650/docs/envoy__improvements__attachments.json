@@ -1,0 +1,76 @@
+{
+  "title": "Future Work: Email Attachments (Incoming & Outgoing)",
+  "version": 1,
+  "created": "2026-03-03",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Future Work: Email Attachments"
+      }
+    },
+    {
+      "para": [
+        "Two distinct attachment features are needed. Neither is currently implemented. The delivery pipeline now supports text attachments internally (used by send_confirmation_reply), but the LLM cannot yet attach files to emails it sends, nor can it see attachments on incoming emails."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "1. Incoming attachment parsing"
+      }
+    },
+    {
+      "para": [
+        "parse_email_message() in orchestrator.py currently extracts only text/plain body and application/json (continuation). All other MIME parts are silently dropped."
+      ]
+    },
+    {
+      "para": [
+        "What to build:\n\u2022 Walk all MIME parts in parse_email_message()\n\u2022 For text/* parts (text/html, text/csv, text/plain extras): decode and include content\n\u2022 For application/pdf, application/msword etc.: record filename, content-type, size \u2014 do not inline binary\n\u2022 For image/*: record filename and size; optionally base64-encode for multimodal models\n\u2022 Return attachments as a list under the 'attachments' key in the parsed dict\n\u2022 Present to LLM in the email context block, e.g.:\n  Attachments: report.pdf (application/pdf, 42 KB), notes.txt (text/plain, 1.2 KB)\n  --- notes.txt ---\n  [content here]\n  ---"
+      ]
+    },
+    {
+      "para": [
+        "Key files: orchestrator.py:parse_email_message() (line ~143), and the email context formatting in call_llm()."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "2. Outgoing attachments (LLM-driven)"
+      }
+    },
+    {
+      "para": [
+        "The LLM cannot currently attach files to emails it sends. EmailOut in envoy_schema.py has no attachments field."
+      ]
+    },
+    {
+      "para": [
+        "What to build:\n\u2022 Add AttachmentOut model to envoy_schema.py:\n    class AttachmentOut(EnvoyBaseModel):\n        filename: str\n        content: str  # plain text content\n        content_type: str  # e.g. 'text/plain', 'text/csv'\n\u2022 Add attachments: List[AttachmentOut] to EmailOut\n\u2022 Regenerate new_envoy_response_schema.json (run: python3 generate_schema.py or equivalent)\n\u2022 Update dispatch_immediate_actions() to pass attachments when calling send_email()\n\u2022 The _build_message() / deliver_via_* functions already accept attachments (added 2026-03-03)\n\u2022 Update composing phase note to document the attachments field usage"
+      ]
+    },
+    {
+      "para": [
+        "Note: the composing phase note and envoy/start already reference 'the attachments field' \u2014 this was aspirational. Once implemented, those references will be correct."
+      ]
+    },
+    {
+      "para": [
+        "Key files: envoy_schema.py, new_envoy_response_schema.json, orchestrator.py:dispatch_immediate_actions() (~line 1032)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Status"
+      }
+    },
+    {
+      "para": [
+        "\u2022 2026-03-03: Internal attachment support added to _build_message, deliver_via_local_smtp, deliver_via_brevo, send_email (text attachments only). Used by send_confirmation_reply for the >3 emails case.\n\u2022 Incoming parsing: not started\n\u2022 LLM-driven outgoing: not started (schema change needed)"
+      ]
+    }
+  ]
+}

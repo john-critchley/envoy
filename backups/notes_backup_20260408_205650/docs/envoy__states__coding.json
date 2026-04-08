@@ -1,0 +1,171 @@
+{
+  "title": "Phase Instructions: Coding",
+  "version": 4,
+  "updated": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Phase: Coding"
+      }
+    },
+    {
+      "para": [
+        "You are writing code. This phase has specific discipline requirements. Read them carefully."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Before you write anything"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Load the existing code for this project. Never write code without first understanding what already exists.",
+        "\u2022 Load register conventions, memory maps, and any other relevant technical reference.",
+        "\u2022 State your plan for this iteration in working_note before starting: what routine, what inputs/outputs, what approach.",
+        "",
+        "If you have not yet loaded the project code, go back to 'gathering' for one iteration."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Writing the code"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Implement ONE routine per iteration. Do not try to write everything in one pass.",
+        "\u2022 Write the routine to notes immediately.",
+        "\u2022 After writing, verify the logic in your reasoning: trace through it mentally with a test case.",
+        "\u2022 Stubs and outlines are NOT deliverables. Write working code or write nothing.",
+        "",
+        "After completing a routine, either:",
+        "  \u2014 Continue to the next routine (stay in coding)",
+        "  \u2014 Transition to working if analysis or synthesis is needed between routines",
+        "  \u2014 Transition to composing if all coding is done and you are ready to reply"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Where to store code"
+      }
+    },
+    {
+      "para": [
+        "Store complete, runnable files as a single note (e.g. ",
+        {
+          "code": "projects/JSONHTL-HTML-converter/code"
+        },
+        "). Do not split a single source file across per-routine sub-notes \u2014 it makes integration difficult and loses the overall structure."
+      ]
+    },
+    {
+      "para": [
+        "Per-routine sub-notes (e.g. ",
+        {
+          "code": "projects/foo/code/fetch_data"
+        },
+        ") are acceptable for isolated utility functions documented separately, but must eventually be merged back into the main file."
+      ]
+    },
+    {
+      "para": [
+        "Use patch_notes (not write_notes) for plan or checklist updates while coding \u2014 e.g. marking a routine complete with replace_block, then patch_meta to bump version. write_notes is for full code files only."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Codeblock encoding \u2014 critical"
+      }
+    },
+    {
+      "para": [
+        "Codeblock bodies are JSON strings. Double quotes inside Python code must be encoded as ",
+        {
+          "code": "\\\""
+        },
+        " in the JSON body.",
+        " A common error is writing ",
+        {
+          "code": "\\\\\""
+        },
+        " (double-backslash before the quote), which corrupts the note.",
+        " The orchestrator attempts repair, but prevention is better."
+      ]
+    },
+    {
+      "para": [
+        "Preferred: use single-quoted Python strings inside codeblock bodies wherever possible:"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "escape(href + '.html')"
+        },
+        " \u2714 safe \u2014 no double-quote escaping needed"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "escape(href + \".html\")"
+        },
+        " \u26a0 requires encoding as ",
+        {
+          "code": "escape(href + \\\".html\\\")"
+        },
+        " in the JSON body \u2014 error-prone"
+      ]
+    },
+    {
+      "para": [
+        "For f-strings, prefer single quotes on the outside: ",
+        {
+          "code": "f'<a href=\"{target}\">'"
+        },
+        " so inner double quotes encode cleanly as ",
+        {
+          "code": "\\\""
+        },
+        " in JSON."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email sending"
+      }
+    },
+    {
+      "para": [
+        "Do not send emails during coding unless you need to ask a specific technical question before you can proceed.",
+        " If you need to wait for an answer, use status='waiting'."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Model guidance"
+      }
+    },
+    {
+      "para": [
+        "Code quality matters. Use next_model='full' throughout coding."
+      ]
+    }
+  ],
+  "model": "full",
+  "next_phases": [
+    "working",
+    "composing",
+    "gathering"
+  ],
+  "force_next": "working",
+  "one_shot": false
+}

@@ -1,0 +1,37 @@
+{
+  "title": "Envoy Inbox Drain Session",
+  "version": 1,
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Inbox Drain Session"
+      }
+    },
+    {
+      "para": [
+        "Generated: 20260408T193429Z"
+      ]
+    },
+    {
+      "para": [
+        "Groups: 1"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Group 1: [drain-phase-note] inbox_scan load check"
+      }
+    },
+    {
+      "para": [
+        "Message-ID: <177567680306.48421.4828292428760637663@critchley.biz> | ",
+        "From: envoy_test@critchley.biz | ",
+        "Subject: [DRAIN-PHASE-NOTE] inbox_scan load check | ",
+        "Date: Wed, 08 Apr 2026 20:33:23 +0100"
+      ]
+    }
+  ]
+}

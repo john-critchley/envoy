@@ -1,0 +1,280 @@
+{
+  "title": "pwsafe \u2014 Core Layer",
+  "version": 1,
+  "created": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 Core Layer"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "The core layer lives in ",
+        {
+          "code": "src/core/"
+        },
+        " and is platform-independent C++. It is shared by all UI frontends."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "PWScore \u2014 Application Controller"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "PWScore"
+        },
+        " (",
+        {
+          "code": "src/core/PWScore.h/.cpp"
+        },
+        ") is the central class. It owns the in-memory database (a map of UUID \u2192 CItemData), manages open/save/close lifecycle, mediates between the UI and the file layer, and drives the undo/redo stack. It implements the ",
+        {
+          "code": "CommandInterface"
+        },
+        " abstract class."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CItem / CItemData \u2014 Password Entries"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "CItem"
+        },
+        " (",
+        {
+          "code": "src/core/Item.h"
+        },
+        ") is the base for all database objects. It stores fields in a map keyed by FieldType, each field encrypted with BlowFish in memory (see ",
+        {
+          "link": {
+            "href": "pwsafe/crypto",
+            "text": "crypto"
+          }
+        },
+        ")."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "CItemData"
+        },
+        " (",
+        {
+          "code": "src/core/ItemData.h"
+        },
+        ") extends CItem for password entries. It provides typed ",
+        {
+          "code": "Get*()"
+        },
+        "/",
+        {
+          "code": "Set*()"
+        },
+        " accessors (GetTitle, GetPassword, GetURL, etc.), handles entry type (Normal/Alias/Shortcut), and owns per-entry password policy and history."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "CItemAtt"
+        },
+        " (",
+        {
+          "code": "src/core/ItemAtt.h"
+        },
+        ") extends CItem for binary attachments (V4 only)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "PWSfile \u2014 File I/O Hierarchy"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "PWSfile"
+        },
+        " (",
+        {
+          "code": "src/core/PWSfile.h"
+        },
+        ") is an abstract base providing a factory method and the ",
+        {
+          "code": "Open/Close/ReadRecord/WriteRecord"
+        },
+        " interface. Concrete subclasses: ",
+        {
+          "code": "PWSfileV1V2"
+        },
+        ", ",
+        {
+          "code": "PWSfileV3"
+        },
+        ", ",
+        {
+          "code": "PWSfileV4"
+        },
+        ". See ",
+        {
+          "link": {
+            "href": "pwsafe/fileformat",
+            "text": "fileformat"
+          }
+        },
+        " for the on-disk layout."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Command Pattern \u2014 Undo/Redo"
+      }
+    },
+    {
+      "para": [
+        "All user-initiated mutations are encapsulated in ",
+        {
+          "code": "Command"
+        },
+        " subclasses (",
+        {
+          "code": "src/core/Command.h/.cpp"
+        },
+        "). Every command implements ",
+        {
+          "code": "Execute()"
+        },
+        ", ",
+        {
+          "code": "Redo()"
+        },
+        ", and ",
+        {
+          "code": "Undo()"
+        },
+        ". ",
+        {
+          "code": "MultiCommands"
+        },
+        " composes several commands atomically. ",
+        {
+          "code": "PWScore"
+        },
+        " maintains the undo/redo stacks."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Observer \u2014 Core\u2192UI Interface"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "UIinterface.h"
+        },
+        " defines the ",
+        {
+          "code": "Observer"
+        },
+        " mixin (classic Observer/Listener pattern). The UI main class inherits ",
+        {
+          "code": "Observer"
+        },
+        " and overrides callbacks such as ",
+        {
+          "code": "DatabaseModified()"
+        },
+        ", ",
+        {
+          "code": "UpdateGUI()"
+        },
+        ". ",
+        {
+          "code": "PWScore"
+        },
+        " holds a pointer to the ",
+        {
+          "code": "Observer"
+        },
+        " and calls it without knowing the concrete UI type."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Other Notable Core Classes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "PWSprefs"
+        },
+        " \u2014 persistent preferences (XML-backed on all platforms)\n",
+        "\u2022 ",
+        {
+          "code": "PWPolicy / PolicyManager"
+        },
+        " \u2014 password generation policies\n",
+        "\u2022 ",
+        {
+          "code": "PWHistory"
+        },
+        " \u2014 per-entry password change history\n",
+        "\u2022 ",
+        {
+          "code": "PWSFilters"
+        },
+        " \u2014 saved search/filter definitions\n",
+        "\u2022 ",
+        {
+          "code": "TotpCore"
+        },
+        " \u2014 TOTP/HOTP two-factor auth support\n",
+        "\u2022 ",
+        {
+          "code": "CustomFields"
+        },
+        " \u2014 user-defined entry fields\n",
+        "\u2022 ",
+        {
+          "code": "RUEList"
+        },
+        " \u2014 recently-used entries list\n",
+        "\u2022 ",
+        {
+          "code": "StringX"
+        },
+        " \u2014 custom string type wrapping std::wstring, used everywhere"
+      ]
+    }
+  ]
+}

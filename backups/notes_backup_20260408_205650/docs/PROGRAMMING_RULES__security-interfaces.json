@@ -1,0 +1,157 @@
+{
+  "title": "Security Interfaces: Structured vs Delimiter-Based",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Security Interfaces: Structured vs Delimiter-Based"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "PROGRAMMING_RULES",
+            "text": "PROGRAMMING_RULES"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core principle"
+      }
+    },
+    {
+      "para": [
+        "Prefer interfaces where each element is a separate, self-contained object \u2014 like ",
+        {
+          "code": "execve(argv[])"
+        },
+        " \u2014 over flat strings that the receiver must re-parse, like ",
+        {
+          "code": "system(\"cmd \" + user_input)"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "With ",
+        {
+          "code": "execve"
+        },
+        ", each argument is its own string. No delimiter means no injection. With ",
+        {
+          "code": "system()"
+        },
+        ", the command is a flat string \u2014 any delimiter character in user input splits or extends tokens."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "In practice"
+      }
+    },
+    {
+      "para": [
+        "Instead of newline-delimited IPC (",
+        {
+          "code": "\"LOCK url\\n\""
+        },
+        ") \u2192 use binary frames: ",
+        {
+          "code": "[opcode][uint32_t len][bytes]"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Instead of ",
+        {
+          "code": "sprintf(buf, \"cmd %s\", url)"
+        },
+        " \u2192 pass url as a separate argument"
+      ]
+    },
+    {
+      "para": [
+        "Instead of CSV/TSV with unsanitised data \u2192 use fixed-width or length-prefixed records"
+      ]
+    },
+    {
+      "para": [
+        "Instead of a shell command + user string \u2192 use execve with argv array"
+      ]
+    },
+    {
+      "para": [
+        "**Note**: sanitising input (reject \\n, escape quotes) is still useful as defence-in-depth, but it doesn't replace a protocol design that makes injection structurally impossible."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Applied to the pwsafe lock daemon"
+      }
+    },
+    {
+      "para": [
+        "The original IPC protocol used newline-delimited text: ",
+        {
+          "code": "\"LOCK https://server/db.psafe3\\n\""
+        },
+        ". A URL containing \\n injected extra commands into the child's command loop \u2014 an attacker who tricked the user into opening a crafted URL could unlock or overwrite any database the user had locked."
+      ]
+    },
+    {
+      "para": [
+        "The fix was length-prefixed binary frames, analogous to ",
+        {
+          "code": "execve(argv[])"
+        },
+        " vs ",
+        {
+          "code": "system()"
+        },
+        ". A URL can now contain any byte value \u2014 including \\n, space, NUL \u2014 without affecting framing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Meta-rule: document security decisions immediately"
+      }
+    },
+    {
+      "para": [
+        "Document every non-obvious design decision (security, performance, correctness) at the time it is made, answering:"
+      ]
+    },
+    {
+      "para": [
+        "1. **What** was chosen \u2014 describe the interface, protocol, or algorithm"
+      ]
+    },
+    {
+      "para": [
+        "2. **Why** \u2014 give the concrete reason (injection risk, signal safety, race avoidance, etc.)"
+      ]
+    },
+    {
+      "para": [
+        "3. **What was rejected** and why \u2014 the tempting alternative that would have been wrong"
+      ]
+    },
+    {
+      "para": [
+        "Short notes written immediately are far more valuable than long notes written retrospectively."
+      ]
+    }
+  ]
+}

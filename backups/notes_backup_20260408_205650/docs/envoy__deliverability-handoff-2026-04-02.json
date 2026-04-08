@@ -1,0 +1,135 @@
+{
+  "title": "Envoy Deliverability Handoff (2026-04-02)",
+  "version": 1,
+  "updated": "2026-04-02",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Deliverability Handoff"
+      }
+    },
+    {
+      "para": [
+        "This note captures the current mail-deliverability state after live verification on 2026-04-01/02.",
+        "Use this as the starting point for further work instead of older SMTP memory assumptions."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Is Confirmed Working"
+      }
+    },
+    {
+      "para": [
+        "Direct ZoneEdit MX submissions are accepted when EHLO is a real FQDN (e.g. pomelo.critchley.biz).",
+        "The envoy_test loop works end-to-end for Envoy-like messages: ZoneEdit -> Hotmail/Outlook -> popit3 -> ~/py/envoy/responses/new.",
+        "Live token verified: envoy-loop-20260401T215210Z appeared in responses/new/2c983991.eml."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why Some Tests Were Missing"
+      }
+    },
+    {
+      "para": [
+        "A prior probe token (envoy-test-loop-20260401T184609Z) was later found in Hotmail Junk.",
+        "When a message lands in Junk instead of Inbox, popit3 polling does not ingest it into the Envoy response spool."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Header/Auth Findings"
+      }
+    },
+    {
+      "para": [
+        "Accepted examples still showed Authentication-Results with SPF pass but DKIM none and DMARC fail in message headers seen in responses/new.",
+        "Inbox placement currently appears reputation/trust influenced (including trusted-sender effects), not strict DMARC pass behavior.",
+        "DNS check on 2026-04-01/02 confirms SPF present, DMARC present (p=none), and Brevo DKIM selectors published (brevo1/brevo2)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Code/Tooling Added"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          {
+            "text": "check_mail_auth.py: one-command DNS diagnostics for SPF/DKIM/DMARC using recursive + authoritative DNS."
+          },
+          {
+            "text": "send_envoy_like_probe.py: deterministic Envoy-like probe sender (Envoy From identity, FQDN EHLO, optional thread headers)."
+          },
+          {
+            "text": "orchestrator.py: resolve_delivery now supports ENVOY_FORCE_BREVO_FOR (default includes envoy_test@critchley.biz)."
+          },
+          {
+            "text": "mail_sending_todo.md: active deliverability checklist and next actions."
+          }
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Operational Defaults To Keep"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          {
+            "text": "For loop probes use From: Envoy <envoy@critchley.biz>; avoid ad-hoc From addresses such as probe@critchley.biz."
+          },
+          {
+            "text": "Keep EHLO as a valid FQDN when sending directly to ZoneEdit MX."
+          },
+          {
+            "text": "Keep envoy@critchley.biz on Hotmail safe sender list for stable inbox placement."
+          }
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Next Development Priorities"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          {
+            "text": "Verify actual DKIM alignment in production sends (not just DNS presence)."
+          },
+          {
+            "text": "Once alignment is stable, stage DMARC policy tightening from p=none toward quarantine/reject."
+          },
+          {
+            "text": "Optionally add automated deliverability smoke test: send tokenized Envoy-like probe, wait for popit3 cycle, assert spool arrival."
+          }
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Quick Commands"
+      }
+    },
+    {
+      "codeblock": {
+        "language": "bash",
+        "text": "cd ~/python/envoy\n./check_mail_auth.py --domain critchley.biz\n./send_envoy_like_probe.py --to envoy_test@critchley.biz --token \"envoy-loop-$(date -u +%Y%m%dT%H%M%SZ)\""
+      }
+    }
+  ]
+}

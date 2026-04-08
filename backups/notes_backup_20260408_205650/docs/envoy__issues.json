@@ -1,0 +1,40 @@
+{
+  "title": "Envoy Issues Index",
+  "version": 2,
+  "created": "2026-02-22",
+  "updated": "2026-03-06",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Issues Index"
+      }
+    },
+    {
+      "para": [
+        "Tracked issues for the Envoy project. Each issue has a detail note linked via its path."
+      ]
+    },
+    {
+      "list": {
+        "label": "issues",
+        "items": [
+          {
+            "id": "iteration",
+            "path": "envoy/issues/iteration",
+            "title": "Iteration Continuation Email Issue",
+            "status": "resolved",
+            "resolved": "2026-02-22"
+          },
+          {
+            "id": "note-encoding",
+            "path": "envoy/issues/note-encoding",
+            "title": "Codeblock Note Encoding Bug",
+            "status": "resolved",
+            "resolved": "2026-02-22"
+          }
+        ]
+      }
+    }
+  ]
+}

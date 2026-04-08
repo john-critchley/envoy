@@ -1,0 +1,95 @@
+{
+  "title": "Email Routing & Processing Pipeline",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "process_emails.py \u2014 The Central Router"
+      }
+    },
+    {
+      "para": [
+        "This module is the actual brain of the routing. popit3.py fetches mail and stores it; process_emails.do_processing() decides what happens to each message based on the To: address."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Routing Map"
+      }
+    },
+    {
+      "para": [
+        "The `map` list in process_emails.py is an ordered list of (to_address, handler_function) pairs. Each incoming email is tested against all entries \u2014 an email can match MULTIPLE handlers if it matches multiple To: addresses.",
+        "",
+        "IMPORTANT: john.js@ has TWO entries in the map:",
+        "1. newparser_jobserve.process_js_mails \u2014 parses and scores the job",
+        "2. js_mail_spool.store_messages \u2014 archives a copy to jsMail/ for debugging",
+        "Both run for every john.js@ email.",
+        "",
+        "Spam/unwanted addresses (e.g. john.cvl@, john.adzuna@, john.monster@, john.totaljobs@) are handled by lambda functions that return ALL UIDs for that address \u2014 effectively marking every email for deletion without reading content."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "WebDAV Clients"
+      }
+    },
+    {
+      "para": [
+        "Three separate WebDAV client instances are configured:",
+        "\u2022 webdav_client \u2014 base path /john/ \u2014 used for john@ mail forwarding",
+        "\u2022 js_webdav_client \u2014 base path /john.js/ \u2014 used for john.js@ job alert forwarding",
+        "\u2022 wf_mail_spool uses webdav_client (john path) \u2014 for john.wf@ mail",
+        "",
+        "WebDAV credentials come from ~/.netrc, host webdav.critchley.biz. Each client uses a different base directory on the same server."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "MailSpool Instances"
+      }
+    },
+    {
+      "para": [
+        "Three MailSpool instances for local Maildir archiving:",
+        "\u2022 mail_spool \u2014 ~/Mail (for john@ general mail). delete=True (default) \u2014 removes from spool after forwarding",
+        "\u2022 js_mail_spool \u2014 ~/py/popit3/jsMail. delete=False \u2014 keeps archive copies",
+        "\u2022 wf_mail_spool \u2014 ~/py/popit3/wfMail. delete=False \u2014 keeps archive copies"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "do_processing() Flow"
+      }
+    },
+    {
+      "para": [
+        "1. Open GDBM database",
+        "2. For each (address, handler) in map:",
+        "   a. Find all emails with matching To: header",
+        "   b. Call handler(db, uids) \u2192 returns set of UIDs to delete",
+        "   c. Accumulate UIDs to delete",
+        "3. Delete accumulated UIDs from GDBM",
+        "4. Close database",
+        "",
+        "Note: An email going to multiple addresses (john.js@ AND john@) will be processed by ALL matching handlers. The email is only deleted from GDBM once all handlers have run and if ANY handler returns its UID for deletion."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Multi-To Handling"
+      }
+    },
+    {
+      "para": [
+        "The To: header matching uses substring matching on the decoded header. This means an email with 'To: john.js@critchley.biz, john@critchley.biz' would match BOTH john.js@ and john@ handlers. The gdata class provides the header decoding."
+      ]
+    }
+  ]
+}

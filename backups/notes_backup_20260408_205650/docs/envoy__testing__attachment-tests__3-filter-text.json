@@ -1,0 +1,115 @@
+{
+  "title": "Attachment Test 3: filter_text() Unit Tests",
+  "version": 3,
+  "created": "2026-03-16",
+  "updated": "2026-03-16",
+  "status": "passed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test 3: filter_text() Unit Tests"
+      }
+    },
+    {
+      "para": [
+        "**Status:** PASSED 2026-03-16"
+      ]
+    },
+    {
+      "para": [
+        "Tests `filter_text(ctype, content_bytes)` in `list_email_attachments.py`. Pure function, no I/O. All cases assert exact expected output, not just type."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "PASS \u2014 all 6 cases passed"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cases Covered"
+      }
+    },
+    {
+      "para": [
+        "**1. application/json \u2014 valid JSON**"
+      ]
+    },
+    {
+      "para": [
+        "Input `b'{\"b\": 2, \"a\": 1}'`. Expected: `json.dumps({\"b\": 2, \"a\": 1}, indent=2)`. Asserts exact pretty-printed string equality."
+      ]
+    },
+    {
+      "para": [
+        "**2. application/json \u2014 invalid JSON**"
+      ]
+    },
+    {
+      "para": [
+        "Input `b'{ not valid json !!!'`. Expected: `'{ not valid json !!!'` (raw decode, no exception)."
+      ]
+    },
+    {
+      "para": [
+        "**3. text/html \u2014 tags stripped**"
+      ]
+    },
+    {
+      "para": [
+        "Input `b'<p>Hello <b>world</b></p>'`. Expected exact output: `'Hello world'`."
+      ]
+    },
+    {
+      "para": [
+        "**4. text/plain**"
+      ]
+    },
+    {
+      "para": [
+        "Input `b'plain text content'`. Expected exact: `'plain text content'`."
+      ]
+    },
+    {
+      "para": [
+        "**5. text/csv**"
+      ]
+    },
+    {
+      "para": [
+        "Input `b'name,age\\nAlice,30\\nBob,25'`. Expected exact: `'name,age\\nAlice,30\\nBob,25'` \u2014 decoded, no transformation."
+      ]
+    },
+    {
+      "para": [
+        "**6. Binary types \u2192 None**"
+      ]
+    },
+    {
+      "para": [
+        "`image/png`, `application/pdf`, `application/octet-stream` all return `None`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How to Run"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "cd ~/py/envoy && python3 test_filter_text.py"
+      }
+    }
+  ]
+}

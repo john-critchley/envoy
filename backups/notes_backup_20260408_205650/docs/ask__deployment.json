@@ -1,0 +1,129 @@
+{
+  "title": "Ask - Deployment and Operations",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Deployment and Operations"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Infrastructure"
+      }
+    },
+    {
+      "para": [
+        "Primary machine: pomelo (local dev/operations, aka home.critchley.biz)",
+        "Web server: noodle (production, hosts www.critchley.biz and cv.critchley.biz)",
+        "Jobs report API: home.critchley.biz/jobs (reverse proxy to pomelo, only works when pomelo is at home)",
+        "Project path: /home/john/py/ask/",
+        "Jobs path: /home/john/py/ask/jobs/"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Credentials and Secrets"
+      }
+    },
+    {
+      "para": [
+        "OpenAI API Key:",
+        "\u2022 Stored in: ~/.env_data (GDBM format)",
+        "\u2022 Accessed via custom gdata library (from gdata-server project)",
+        "\u2022 Keys tried: 'api_key' then 'OPENAI_API_KEY'",
+        "\u2022 Also accepted from OPENAI_API_KEY environment variable (checked first)",
+        "\u2022 Inspect with: gdbm_dump ~/.env_data or gdbmtool",
+        "\u2022 Refreshed periodically",
+        "",
+        "Note: list_models.py uses a different config method - reads ~/py/popit3/.openai.yaml for OpenAI client params. This is a separate config path from ask_with_files_structured.py."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Dependencies"
+      }
+    },
+    {
+      "para": [
+        "Core Python packages:",
+        "\u2022 openai - OpenAI API client",
+        "\u2022 gdata - Custom GDBM wrapper (from gdata-server project, NOT Google gdata)",
+        "\u2022 python-docx - DOCX file generation (used by document_generator.py)",
+        "\u2022 PyYAML - YAML/JSON parsing",
+        "",
+        "Text extraction (optional, graceful fallback):",
+        "\u2022 pdfplumber - PDF text extraction (preferred)",
+        "\u2022 pypdf or PyPDF2 - PDF fallback alternatives",
+        "\u2022 beautifulsoup4 - HTML parsing and tag removal",
+        "\u2022 markdown - Markdown to HTML conversion",
+        "\u2022 odfpy - ODT file parsing",
+        "",
+        "Install core: pip install openai python-docx PyYAML pdfplumber beautifulsoup4"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key File Locations"
+      }
+    },
+    {
+      "para": [
+        "ask_with_files_structured.py - /home/john/py/ask/",
+        "schema.json - /home/john/py/ask/",
+        "document_generator.py - /home/john/py/ask/jobs/",
+        "apply.sh and variants - /home/john/py/ask/jobs/",
+        "CV source - ~/CV/cv_llm_optimized.md",
+        "API key - ~/.env_data (GDBM)",
+        "Old version - /home/john/py/ask/old/ask_with_files.py (no structured output support)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Running Ask"
+      }
+    },
+    {
+      "para": [
+        "Basic usage:",
+        "python3 ask_with_files_structured.py file1.pdf file2.docx -q 'Your question'",
+        "",
+        "With structured output:",
+        "python3 ask_with_files_structured.py doc.txt -q 'Question' --schema-file schema.json",
+        "",
+        "Job application (end-to-end):",
+        "cd /home/john/py/ask/jobs && ./apply.sh JS-131214.txt"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Error Handling"
+      }
+    },
+    {
+      "para": [
+        "ask_with_files_structured.py handles:",
+        "\u2022 FileNotFoundError - Missing input files",
+        "\u2022 ImportError - Missing optional libraries (helpful error message)",
+        "\u2022 ValueError - Duplicate filenames, invalid schema, missing API key",
+        "\u2022 openai.AuthenticationError - Bad API key",
+        "\u2022 openai.RateLimitError - API rate exceeded",
+        "\u2022 openai.APIError - General API failures",
+        "\u2022 KeyboardInterrupt - Clean exit with code 130",
+        "",
+        "document_generator.py handles:",
+        "\u2022 KeyError - Missing required keys (cv, cv.filename)",
+        "\u2022 ValueError - Unknown section type (fails loudly for schema drift)",
+        "\u2022 FileNotFoundError - Missing data file",
+        "\u2022 OSError - File write failures"
+      ]
+    }
+  ]
+}

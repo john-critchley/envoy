@@ -1,0 +1,47 @@
+{
+  "title": "Plan \u2014 Split Completed Section from envoy/todo",
+  "created": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Task Plan"
+      }
+    },
+    {
+      "para": [
+        "1. Identify all \u2705 completed items under the Completed section in envoy/todo."
+      ]
+    },
+    {
+      "para": [
+        "2. Create new note envoy/todo/completed containing those \u2705 items (preserve wording and dates)."
+      ]
+    },
+    {
+      "para": [
+        "3. Remove the Completed section (heading + items) from envoy/todo."
+      ]
+    },
+    {
+      "para": [
+        "4. Replace the Completed section in envoy/todo with a link/reference to envoy/todo/completed."
+      ]
+    },
+    {
+      "para": [
+        "5. Verify Essential, High Priority, Current Limitations, Future, and Storage sections remain structurally intact."
+      ]
+    },
+    {
+      "para": [
+        "6. Re-read both notes to verify correctness."
+      ]
+    },
+    {
+      "para": [
+        "7. Delete this plan note after successful completion (or promote if useful)."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "title": "Email Search Flags Feature",
+  "version": 2,
+  "updated": "2026-02-22",
+  "created": "2026-02-12",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Email Search Flags Feature"
+      }
+    },
+    {
+      "para": [
+        "Added 2026-02-12 to support filtering emails by IMAP flags. Documented in ",
+        {
+          "link": {
+            "href": "envoy/email-access",
+            "text": "Email Access Guide"
+          }
+        },
+        " under search_flags."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Supported Flags"
+      }
+    },
+    {
+      "para": [
+        "\u2022 **SEEN** \u2014 Read/processed emails",
+        "\u2022 **UNSEEN** \u2014 Unread emails",
+        "\u2022 **FLAGGED** \u2014 Starred/flagged emails",
+        "\u2022 **ANSWERED** \u2014 Replied-to emails",
+        "\u2022 Empty string \u2014 No flag filter",
+        "\u2022 Space-separated for AND logic: e.g. \"UNSEEN FLAGGED\""
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation"
+      }
+    },
+    {
+      "para": [
+        "\u2022 **Schema:** flags field in EmailSearch class in envoy_schema.py",
+        "\u2022 **Search:** search_emails_imap() in orchestrator.py \u2014 includes flags in IMAP search criteria",
+        "\u2022 **Documentation:** envoy/start \u2014 flags usage with examples"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Use Cases"
+      }
+    },
+    {
+      "para": [
+        "**Bulk migration:** Move all SEEN emails from INBOX to Done using {\"folder\": \"INBOX\", \"flags\": \"SEEN\"}",
+        "**Find unread:** Show all unread emails using {\"folder\": \"INBOX\", \"flags\": \"UNSEEN\"}",
+        "**Important items:** List flagged emails using {\"folder\": \"INBOX\", \"flags\": \"FLAGGED\"}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Testing"
+      }
+    },
+    {
+      "para": [
+        "**Date:** 2026-02-12 17:12\u201317:13",
+        "**Test:** Bulk email migration using SEEN flag",
+        "**Result:** Successfully searched 17 SEEN emails, moved 16 to Done (excluded instruction email)"
+      ]
+    }
+  ]
+}

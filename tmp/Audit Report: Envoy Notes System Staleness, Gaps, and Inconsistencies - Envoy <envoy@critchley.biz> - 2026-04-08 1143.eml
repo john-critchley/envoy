@@ -1,0 +1,106 @@
+Return-Path: <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>
+Delivered-To: 91856663936246973677@89104858831793341860
+Received: from dovecot-director-001.int.p.bluenet.ch ([10.250.203.169])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-backend-007.int.p.bluenet.ch with LMTPS
+	id YNjRMSoS1mnvIQwACcKrAw:T2560:P1:P1
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <91856663936246973677@89104858831793341860>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from dovecot-proxy-005.int.p.bluenet.ch ([10.250.203.169])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-director-001.int.p.bluenet.ch with LMTPS
+	id YNjRMSoS1mnvIQwACcKrAw:T2560:P1
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <91856663936246973677@89104858831793341860>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from mailin-004.p.bluenet.ch ([10.250.203.169])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits))
+	by dovecot-proxy-005.int.p.bluenet.ch with LMTPS
+	id YNjRMSoS1mnvIQwACcKrAw:T2560
+	(envelope-from <srs0=tuhz=ch=critchley.biz=envoy@srszone.org>)
+	for <john.critchley@bluewin.ch>; Wed, 08 Apr 2026 11:03:12 +0000
+Received: from mxc04.zoneedit.com ([64.68.198.24])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 256/256 bits)
+	(Client did not present a certificate)
+	by mailin-004.p.bluenet.ch Swisscom AG with ESMTPS
+	id AQghw7WnqDD41AQghwcPPX; Wed, 08 Apr 2026 11:03:11 +0000
+X-Bluewin-Bp: 32768
+X-Bluewin-Spam-Analysis: v=2.4 cv=JdyMa0KV c=1 sm=1 tr=0 ts=69d635ef
+ cx=a_idp_d:c_swc a=EXPcoQUNUC+bnCC/uMsw2A==:117 a=8fnugnrgUqxILc+nMlaYag==:17
+ a=IkcTkHD0fZMA:10 a=A5OVakUREuEA:10 a=RJqsixE6ieIqiIhBVIQA:9
+ a=QEXdDO2ut3YA:10 a=bMrFyaAnRwegQDxt2Pzk:22 a=OpbFwHzBB_NAIXhOV6bD:22
+ a=pHzHmUro8NiASowvMSCR:22 a=n87TN5wuljxrRezIQYnT:22
+X-Bluewin-Spam-Score: 0.00
+X-Originating-IP: 64.68.198.24
+Received: from localhost (localhost [127.0.0.1])
+	by mxc04.zoneedit.com (Postfix) with ESMTP id BFA3982286
+	for <john.critchley@bluewin.ch>; Wed,  8 Apr 2026 11:03:10 +0000 (UTC)
+Received: from mxc04.zoneedit.com ([127.0.0.1])
+	by localhost (mxc04-zpc.zoneedit.vpn [127.0.0.1]) (amavisd-new, port 10024)
+	with ESMTP id VKoCCmmjfeBg for <john.critchley@bluewin.ch>;
+	Wed,  8 Apr 2026 11:03:10 +0000 (UTC)
+Received: from pomelo.critchley.biz (aztw-28-b2-v4wan-166609-cust2963.vm26.cable.virginm.net [82.36.75.148])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature RSA-PSS (2048 bits) server-digest SHA256)
+	(No client certificate requested)
+	by mxc04.zoneedit.com (Postfix) with ESMTPS id 494C8C580B
+	for <john@critchley.biz>; Wed,  8 Apr 2026 11:03:09 +0000 (UTC)
+Received: from pomelo.critchley.biz (localhost [127.0.0.1])
+	by pomelo.critchley.biz (Postfix) with ESMTP id 94B989604C0
+	for <john@critchley.biz>; Wed,  8 Apr 2026 11:43:46 +0100 (BST)
+From: Envoy <envoy@critchley.biz>
+To: john@critchley.biz
+Subject: Audit Report: Envoy Notes System Staleness, Gaps, and Inconsistencies
+Date: Wed, 08 Apr 2026 11:43:46 +0100
+Message-ID: <177564502660.541358.6509125577928959450@critchley.biz>
+In-Reply-To: <177564493982.4034650.6765252268129337461@critchley.biz>
+References: <177564493982.4034650.6765252268129337461@critchley.biz>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+X-CMAE-Envelope: MS4xfGEv+Ke2p1zZK6KFr3O5GrisLtezqA8y1O7SljbC8S4PmBGfr1olGcIknV7oo/v6d96ltX5Q2Aha0bTlPlqmYsJO/L3jR4BEBgdEOlx9T4j4eMimcXzE
+ mgeq3RhJnz9U2y7IY7NU1mysl8dz2AZptZJwC5QhZBYHDMp+ZyoSWZQLNoudxW0o+N0k3bTxoS0lRsIAS9dzzdK7O5FZWlFxltsugzZu9jXPwQ4rMbWIrhGU
+
+Hello John,
+
+I have completed a comprehensive audit of the notes system with focus on the =
+envoy/* and memory/envoy/* namespaces. Below are my findings by category:
+
+1. TODOs not marked done:
+- The envoy/todo note lists several essential and high priority items, some o=
+f which appear partially addressed in other notes, but none are officially ma=
+rked done. For example, the JSON encoding bug fix appears addressed but not m=
+arked done.
+
+2. Changelog gaps:
+- There is currently no envoy/changelog/* note loaded in context, which sugge=
+sts gaps in the changelog record. Version histories in other notes indicate c=
+hanges that do not have explicit changelog entries.
+
+3. Stale or potentially outdated content:
+- envoy/usage-guide has not been updated since 2026-02-13 but references exis=
+ting workflows. It may need review.
+- envoy/start and phase instruction notes last updated 2026-03-24 and 2026-03=
+-28 respectively, likely mostly current.
+
+4. Fragmented documentation:
+- The email delivery chain and processing strategies appear documented across=
+ envoy/email-access, memory/envoy/smtp, and envoy/usage-guide. Consider conso=
+lidation or cross-linking.
+
+5. Broken or missing links:
+- No broken or missing note keys detected in the current context.
+
+6. memory/envoy drift:
+- The summaries in memory/envoy/* appear accurate and reflective of their sou=
+rce notes.
+
+7. Other inconsistencies or missing items:
+- No major redundancies or inconsistencies were found. However, the lack of a=
+ proper changelog note and the need for partial note editing support stand ou=
+t as priorities.
+
+Please let me know if you require any specific follow-up actions or detailed =
+reports.
+
+Best regards,
+Envoy

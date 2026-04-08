@@ -1,0 +1,52 @@
+{
+  "title": "Z80 Sudoku \u2013 Row/Column/Box Scan Design",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Address Calculations"
+      }
+    },
+    {
+      "para": [
+        "Board base address = $A000."
+      ]
+    },
+    {
+      "para": [
+        "Row base = $A000 + row*9."
+      ]
+    },
+    {
+      "para": [
+        "Column base = $A000 + col."
+      ]
+    },
+    {
+      "para": [
+        "Box base = $A000 + (row/3)*27 + (col/3)*3."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Iteration Strategy"
+      }
+    },
+    {
+      "para": [
+        "Row: increment pointer 9 times sequentially."
+      ]
+    },
+    {
+      "para": [
+        "Column: increment pointer by 9 each step."
+      ]
+    },
+    {
+      "para": [
+        "Box: nested 3\u00d73 iteration using row stride of 9."
+      ]
+    }
+  ]
+}

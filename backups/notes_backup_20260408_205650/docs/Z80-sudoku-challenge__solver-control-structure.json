@@ -1,0 +1,53 @@
+{
+  "title": "Z80 Sudoku \u2014 Solver Control Structure",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Solver Control Structure"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Deterministic Phase"
+      }
+    },
+    {
+      "para": [
+        "1. Scan board for UNKN cells.",
+        "2. Build candidate mask.",
+        "3. If single candidate \u2192 fill cell.",
+        "4. Repeat until no progress flag set."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Transition to Backtracking"
+      }
+    },
+    {
+      "para": [
+        "If unresolved cells remain:",
+        "\u2022 Select cell with minimum candidate count.",
+        "\u2022 Push frame with remaining candidates.",
+        "\u2022 Attempt candidates depth-first."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Backtracking Logic"
+      }
+    },
+    {
+      "para": [
+        "\u2022 On failure, pop frame.",
+        "\u2022 Restore previous state.",
+        "\u2022 Try next candidate.",
+        "\u2022 Continue until solved or stack empty."
+      ]
+    }
+  ]
+}

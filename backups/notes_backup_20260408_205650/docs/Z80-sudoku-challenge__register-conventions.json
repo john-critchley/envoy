@@ -1,0 +1,44 @@
+{
+  "title": "Z80 Sudoku \u2014 Register Conventions",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Register Usage Conventions"
+      }
+    },
+    {
+      "para": [
+        "Defined to prevent accidental clobbering and to support modular routines."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Primary Roles"
+      }
+    },
+    {
+      "para": [
+        "\u2022 HL \u2014 Primary board pointer (cell iterator)",
+        "\u2022 DE \u2014 Secondary scan pointer (row/column/box traversal)",
+        "\u2022 BC \u2014 Loop counter or candidate bit mask",
+        "\u2022 A \u2014 Accumulator for mask construction and comparisons",
+        "\u2022 IX \u2014 Pointer to current backtracking frame",
+        "\u2022 SP \u2014 Structured backtracking frame storage"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design Principle"
+      }
+    },
+    {
+      "para": [
+        "All routines should document clobbered registers explicitly.",
+        "Candidate-builder and validation routines must preserve IX and SP."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,184 @@
+{
+  "title": "Issue: mail_routing.json rewrite entries dropped \u2014 replies bypassed local SMTP",
+  "version": 1,
+  "created": "2026-04-01",
+  "updated": "2026-04-01",
+  "status": "fix applied \u2014 delivery unconfirmed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Issue: mail_routing.json rewrite entries dropped \u2014 replies bypassed local SMTP"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Summary"
+      }
+    },
+    {
+      "para": [
+        "Two entries were silently removed from the ",
+        {
+          "code": "local_smtp"
+        },
+        " table in ",
+        {
+          "code": "mail_routing.json"
+        },
+        " (uncommitted local change). As a result, envoy replies to ",
+        {
+          "code": "john.critchley@bluewin.ch"
+        },
+        " were routed via Brevo instead of local SMTP \u2192 ZoneEdit MX \u2192 Bluewin. Brevo delivery to Bluewin was not confirmed (no bounce, but email did not arrive)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Missing entries"
+      }
+    },
+    {
+      "para": [
+        "These two lines were absent from the ",
+        {
+          "code": "local_smtp"
+        },
+        " table:"
+      ]
+    },
+    {
+      "codeblock": {
+        "language": "json",
+        "text": "\"john@critchley.biz\":        \"john@critchley.biz\",\n\"john.critchley@bluewin.ch\": \"john@critchley.biz\""
+      }
+    },
+    {
+      "para": [
+        "The second entry is the key one: it rewrites replies addressed to ",
+        {
+          "code": "john.critchley@bluewin.ch"
+        },
+        " to ",
+        {
+          "code": "john@critchley.biz"
+        },
+        " for delivery via local postfix (localhost:25). ZoneEdit then routes ",
+        {
+          "code": "john@critchley.biz"
+        },
+        " onward to Bluewin."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How it was discovered"
+      }
+    },
+    {
+      "para": [
+        "John sent a test email on 2026-04-01 (~13:45) and did not receive a reply. Envoy log confirmed the reply was sent (via Brevo, 250 OK), but it never arrived at Bluewin. No bounce was received. Inspection of ",
+        {
+          "code": "mail_routing.json"
+        },
+        " revealed the entries were missing. ",
+        {
+          "code": "git show db5670b:mail_routing.json"
+        },
+        " confirmed they existed in the only committed version of the file."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Fix applied (2026-04-01)"
+      }
+    },
+    {
+      "para": [
+        "Restored the two entries to ",
+        {
+          "code": "mail_routing.json"
+        },
+        ". Restarted the envoy daemon (PID 541356). A second test email (",
+        {
+          "code": "<22a54db2-445a-4432-bac2-8c7996cc418a@bluewin.ch>"
+        },
+        ") was processed and the log confirmed:"
+      ]
+    },
+    {
+      "codeblock": {
+        "text": "Sending email to john.critchley@bluewin.ch (rewritten \u2192 john@critchley.biz) via local SMTP"
+      }
+    },
+    {
+      "para": [
+        "Local SMTP accepted the message (",
+        {
+          "code": "Email sent successfully"
+        },
+        "). End-delivery to Bluewin was not yet confirmed at time of writing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Outstanding questions"
+      }
+    },
+    {
+      "para": [
+        "1. The changes to ",
+        {
+          "code": "mail_routing.json"
+        },
+        " are uncommitted \u2014 run ",
+        {
+          "code": "git add mail_routing.json && git commit"
+        },
+        " to make permanent.",
+        "2. Delivery via local SMTP \u2192 ZoneEdit MX \u2192 Bluewin needs confirmation that the current home IP is not blocked. Previous note (",
+        {
+          "link": {
+            "href": "envoy/issues/brevo-routing",
+            "text": "envoy/issues/brevo-routing"
+          }
+        },
+        ") records that pomelo's IP 164.39.223.27 had no PTR record and was rejected by ZoneEdit. The SMTP notes record a different home IP (84.67.141.88, Vodafone) also as blocked. If delivery fails again, revert to the routing in ",
+        {
+          "code": "envoy/issues/brevo-routing"
+        },
+        " (Brevo for john addresses) and investigate PTR/IP situation.",
+        "3. Root cause of the missing entries is unknown \u2014 they were not removed in any tracked commit. Monitor for recurrence."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Related"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "memory/envoy/smtp",
+            "text": "memory/envoy/smtp"
+          }
+        },
+        " \u2014 full SMTP delivery history and Brevo setup",
+        {
+          "link": {
+            "href": "envoy/issues/brevo-routing",
+            "text": "envoy/issues/brevo-routing"
+          }
+        },
+        " \u2014 companion issue: Brevo routing for john@ added 2026-03-28"
+      ]
+    }
+  ]
+}

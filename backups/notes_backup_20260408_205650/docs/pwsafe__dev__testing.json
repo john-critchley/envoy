@@ -1,0 +1,241 @@
+{
+  "title": "Test Strategy & Suites",
+  "version": 2,
+  "updated": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test Strategy & Suites"
+      }
+    },
+    {
+      "para": [
+        "Four suites at different layers. All are independent of the full cmake build \u2014 each compiles with a single g++ command. ",
+        {
+          "code": "Makefile.transport-tests"
+        },
+        " drives them. See also: ",
+        {
+          "link": {
+            "href": "pwsafe/story/06-testing",
+            "text": "story/06-testing"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Suite 0 \u2014 GTest coretest (cmake-integrated)"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "src/test/TransportTest.cpp"
+        },
+        " \u2192 compiled into coretest binary"
+      ]
+    },
+    {
+      "para": [
+        "Run: ",
+        {
+          "code": "cd build && ctest -R Coretests --output-on-failure"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Covers: pws_is_transport_url, extract_scheme, file: plugin end-to-end via PWScore."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Suite 1 \u2014 Standalone transport infrastructure"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "src/test/transport_standalone_test.cpp"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Build: ",
+        {
+          "code": "g++ -std=c++17 -DDEVELOPMENT -I src -o /tmp/transport_standalone_test src/test/transport_standalone_test.cpp src/os/unix/transport.cpp -ldl"
+        }
+      ]
+    },
+    {
+      "para": [
+        "No network required. 9 sections, 59 assertions. Covers plugin loading, scheme detection, file: round-trips, cache path generation, FILE* map, identity pre-scan rejection, roundtrip byte identity."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Suite 2 \u2014 WebDAV plugin (live server)"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "src/test/transport_webdav_test.cpp"
+        },
+        " \u2014 11 sections, 59 assertions"
+      ]
+    },
+    {
+      "para": [
+        "Build: ",
+        {
+          "code": "g++ -std=c++17 -o /tmp/transport_webdav_test src/test/transport_webdav_test.cpp -ldl"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Skips (exit 77) if PWSAFE_WEBDAV_TEST_URL is unset. Run from build/: ",
+        {
+          "code": "PWSAFE_WEBDAV_TEST_URL=https://webdav.critchley.biz/test /tmp/transport_webdav_test"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Key sections:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u00a77 \u2014 store while locked: the If: (<token>) header regression. Server returns 423 if the header is missing; this was the original data-loss bug."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u00a711 \u2014 lock contention: EBUSY when another client holds the lock; failed lock must not populate token_out or affect the internal map."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Suite 3 \u2014 Lock lifecycle (standalone + live)"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "src/test/transport_lock_lifecycle_test.cpp"
+        },
+        " \u2014 6 sections (A\u2013F), 49 assertions (15 offline, 34 live)"
+      ]
+    },
+    {
+      "para": [
+        "Build: ",
+        {
+          "code": "g++ -std=c++17 -DDEVELOPMENT -I src -o /tmp/transport_lock_lifecycle_test src/test/transport_lock_lifecycle_test.cpp src/os/unix/transport.cpp src/os/unix/transport_lockd.cpp -ldl"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Links transport.cpp and transport_lockd.cpp directly \u2014 tests the full daemon IPC."
+      ]
+    },
+    {
+      "para": [
+        "Key sections:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u00a7A \u2014 registry unit tests: pws_lock_register/has_lock/unregister in isolation, no network"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u00a7C \u2014 crash simulation: registry cleared without plugin unlock \u2192 server lock still held; subsequent lock() returns EBUSY"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u00a7D \u2014 SafeUnlockFile simulation: the exact guard (if IsLockedFile \u2192 UnlockFile) that was broken before the fix"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u00a7E \u2014 daemon EBUSY path: lock contention propagated correctly through the pipe round-trip"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u00a7F \u2014 store regression: t->store() directly in parent \u2192 EBUSY (demonstrates the bug); pws_lockd_store() \u2192 0 (demonstrates the fix)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Running the suites"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "# Offline tests only (default):\nmake -f Makefile.transport-tests\n\n# All suites with a local wsgidav server (no remote dependency):\nmake -f Makefile.transport-tests local-live\n\n# All suites against the remote server:\nmake -f Makefile.transport-tests live"
+      }
+    },
+    {
+      "para": [
+        ".NOTPARALLEL in the Makefile ensures suites run sequentially \u2014 they share /tmp paths and ~/.cache/pwsafe/, and suite 3 forks the lock daemon which would conflict with a concurrent run."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The local wsgidav server"
+      }
+    },
+    {
+      "para": [
+        "Files: ",
+        {
+          "code": "src/test/webdav_test_server.py"
+        },
+        " + ",
+        {
+          "code": "src/test/run_local_webdav_tests.sh"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Uses wsgidav 4.3.3 + cheroot 11.1.2. DAV class 2 (locking), anonymous write access. Pre-seeds pwsafe_test.psafe3 (required by suite 2 \u00a72 and \u00a74). Prints READY once the port accepts connections."
+      ]
+    },
+    {
+      "para": [
+        "run_local_webdav_tests.sh starts the server, polls for readiness, runs suites 2 and 3 with PWSAFE_WEBDAV_TEST_URL=http://127.0.0.1:18080, tears down via trap cleanup EXIT."
+      ]
+    },
+    {
+      "para": [
+        "Install wsgidav (if needed): ",
+        {
+          "code": "ALL_PROXY=socks5h://127.0.0.1:1080 pip install --user --break-system-packages wsgidav cheroot"
+        }
+      ]
+    }
+  ]
+}

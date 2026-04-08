@@ -1,0 +1,16 @@
+{
+  "title": "Morning Poem Link",
+  "version": 1,
+  "content": [
+    {
+      "para": [
+        "Linked to prose note: poems/prose-note"
+      ]
+    }
+  ],
+  "tags": [
+    "link",
+    "poem",
+    "prose"
+  ]
+}

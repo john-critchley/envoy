@@ -1,0 +1,81 @@
+{
+  "title": "Phase Instructions: Inbox Scan",
+  "version": 1,
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Phase: Inbox Scan"
+      }
+    },
+    {
+      "para": [
+        "This phase runs at the start of an inbox-drain cycle. Treat it as a fast triage pass over the current unread batch."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Your task in this phase"
+      }
+    },
+    {
+      "para": [
+        "1. Use the drain session context to understand which messages belong together.\n2. Fetch any missing message bodies you need before analysis.\n3. Identify whether this specific trigger email should be handled now or grouped with related messages.\n4. Transition quickly to gathering or working once the required context is loaded."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "No-loop rule"
+      }
+    },
+    {
+      "para": [
+        "If your requested email fetches are already present in context (or were just upgraded), do not repeat the same fetches. Move on to working."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Action restrictions"
+      }
+    },
+    {
+      "para": [
+        "Do not send final replies in inbox_scan. Do not move/delete emails in this phase. Keep this phase short and context-focused."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Transition guidance"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Need more notes/emails/context -> gathering\n\u2022 Have enough context to proceed with analysis -> working\n\u2022 Simple request already understood and ready to draft -> composing"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Model guidance"
+      }
+    },
+    {
+      "para": [
+        "Inbox scan is lightweight and should normally use model='mini'."
+      ]
+    }
+  ],
+  "model": "mini",
+  "next_phases": [
+    "gathering",
+    "working",
+    "composing"
+  ],
+  "force_next": "gathering",
+  "one_shot": true
+}

@@ -1,0 +1,121 @@
+{
+  "title": "Ask/Jobs - Job Application Automation",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Job Application Automation"
+      }
+    },
+    {
+      "para": [
+        "Application of the ask tool to automate job application document generation. Takes job descriptions (from JobServe emails or web copies) and generates tailored CVs and cover letters in DOCX format using AI."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "End-to-End Pipeline"
+      }
+    },
+    {
+      "para": [
+        "1. Job posting arrives via JobServe email to john.js@critchley.biz",
+        "2. PopIt3 processes email, stores in jobs table, generates report",
+        "3. You copy job description from report or use saved file",
+        "4. Run: ./apply.sh <job_description.txt>",
+        "5. apply.sh calls ask_with_files_structured.py \u2192 JSON output (saved to file via -o)",
+        "6. apply.sh then calls document_generator.py on that JSON \u2192 DOCX files",
+        "7. Upload to JobServe or keep for records",
+        "",
+        "apply.sh is a complete pipeline - JSON generation and DOCX conversion in one command."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Apply Script Variants"
+      }
+    },
+    {
+      "para": [
+        "Four apply scripts for different role types:",
+        "",
+        "apply.sh - Operations/DevOps roles. System prompt inline. Uses gpt-4o.",
+        "apply_ai.sh - AI/ML roles. Supports custom prompt file or default prompt-ai.txt.",
+        "apply_ai_gpt45.sh - AI/ML roles using GPT-4.5. Inline system prompt.",
+        "apply_v2.sh - Operations/DevOps roles. Supports custom prompt file or default prompt-ops.txt.",
+        "",
+        "All scripts use:",
+        "\u2022 CV source: ~/CV/cv_llm_optimized.md",
+        "\u2022 Schema: ../schema.json",
+        "\u2022 --no-document-references flag"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Prompt Files"
+      }
+    },
+    {
+      "para": [
+        "External prompt files (used by apply_ai.sh and apply_v2.sh):",
+        "",
+        "prompt-ai.txt - AI/ML positioning (transitioning into AI/ML)",
+        "prompt-ops.txt - Operations/DevOps/SRE positioning",
+        "prompt-AI_no-SC.txt - AI/ML variant (no security clearance mention)",
+        "prompt-ops_no-SC.txt - Operations variant (no security clearance mention)",
+        "",
+        "All prompts reference cv_llm_optimized.md as authoritative CV source."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Data Sources"
+      }
+    },
+    {
+      "para": [
+        "Job descriptions come from:",
+        "\u2022 Manual copy-paste from PopIt3 report at home.critchley.biz/jobs",
+        "\u2022 PopIt3 job handler auto-saving to directory",
+        "\u2022 extract_job.py extracting text from JobServe .eml email files",
+        "",
+        "See popit3/job-analysis for email processing and job table details."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Components"
+      }
+    },
+    {
+      "para": [
+        "apply.sh / apply_ai.sh / apply_v2.sh / apply_ai_gpt45.sh - Pipeline entry points",
+        "document_generator.py - JSON/YAML \u2192 DOCX conversion (442 lines)",
+        "extract_job.py - Extract job text from JobServe .eml files (160 lines)",
+        "prompt-*.txt - External system prompts for different role types",
+        "~/CV/cv_llm_optimized.md - Authoritative CV source file (external)",
+        "../schema.json - JSON schema defining output structure"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Related Documentation"
+      }
+    },
+    {
+      "para": [
+        "ask/jobs/workflow - Step-by-step usage and examples",
+        "ask/jobs/schema - Schema structure for CV and cover letter output",
+        "ask/jobs/document-generation - DOCX generation details",
+        "popit3/job-analysis - Job data origin and storage"
+      ]
+    }
+  ]
+}

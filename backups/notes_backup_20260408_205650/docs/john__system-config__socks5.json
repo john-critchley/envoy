@@ -1,0 +1,233 @@
+{
+  "title": "SOCKS5 Proxy via Noodle",
+  "version": 2,
+  "created": "2026-03-22",
+  "updated": "2026-03-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "SOCKS5 Proxy via Noodle"
+      }
+    },
+    {
+      "para": [
+        "A SOCKS5 proxy runs on noodle, reachable from this machine via a mutually-authenticated TLS tunnel (stunnel). A local port-forwarding tool (s5pin.py) lets any service be accessed as a local port."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Architecture"
+      }
+    },
+    {
+      "para": [
+        "Local client \u2192 s5pin.py (local port) \u2192 stunnel (localhost:1080) \u2192 TLS \u2192 noodle:11080 \u2192 microsocks (noodle:1080) \u2192 remote service on noodle"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "stunnel Configuration"
+      }
+    },
+    {
+      "para": [
+        "Configured in ",
+        {
+          "code": "/etc/stunnel/stunnel.conf"
+        },
+        ". Two entries on this machine, both connecting to ",
+        {
+          "code": "noodle:11080"
+        },
+        ":"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "socks5h"
+        },
+        " \u2014 listens on localhost:1080 (default)",
+        "\u2022 ",
+        {
+          "code": "socks5h_noodle"
+        },
+        " \u2014 listens on localhost:2080 (alternate)"
+      ]
+    },
+    {
+      "para": [
+        "On noodle, stunnel accepts on ",
+        {
+          "code": ":::11080"
+        },
+        " and forwards to microsocks at ",
+        {
+          "code": "localhost:1080"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "Mutual certificate auth: ",
+        {
+          "code": "checkHost = John Critchley"
+        },
+        ", ",
+        {
+          "code": "CA.pem"
+        },
+        ", ",
+        {
+          "code": "cert.pem"
+        },
+        ", ",
+        {
+          "code": "key.pem"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "microsocks on Noodle"
+      }
+    },
+    {
+      "para": [
+        "microsocks runs as: ",
+        {
+          "code": "microsocks -i 127.0.0.1 1080"
+        }
+      ]
+    },
+    {
+      "para": [
+        "IMPORTANT: microsocks does not resolve hostnames in SOCKS5 CONNECT requests. Always use ",
+        {
+          "code": "127.0.0.1"
+        },
+        " not ",
+        {
+          "code": "localhost"
+        },
+        " as the remote-host in s5pin, otherwise connections will be refused."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "s5pin.py \u2014 Local Port Forwarder"
+      }
+    },
+    {
+      "para": [
+        "Located at ",
+        {
+          "code": "~/py/s5pin.py"
+        },
+        ". Aliased as ",
+        {
+          "code": "s5pin"
+        },
+        " (note: alias has double-slash typo: ",
+        {
+          "code": "$HOME//py/s5pin.py"
+        },
+        " \u2014 harmless but worth fixing)."
+      ]
+    },
+    {
+      "para": [
+        "Listens on a local port and proxies each connection through SOCKS5 to a fixed remote host:port. Async, handles multiple simultaneous connections. Supports IPv4, IPv6, and domain name targets."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "# Expose a remote service on noodle as a local port\ns5pin --listen-port 5432 \\\n      --remote-host 127.0.0.1 \\\n      --remote-port 5432 \\\n      --socks-host localhost \\\n      --socks-port 1080"
+      }
+    },
+    {
+      "para": [
+        "Defaults: listen on 127.0.0.1:8008, SOCKS at localhost:1080, remote 127.0.0.1:80."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "gdata-server on Noodle"
+      }
+    },
+    {
+      "para": [
+        "gdata-server (notes system) has been moved to noodle. Two s5pin instances proxy it locally, started from ",
+        {
+          "code": "~/.rc"
+        },
+        ":"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Port 8021 \u2014 REST API (",
+        {
+          "code": "s5pin --listen-port 8021 --remote-host 127.0.0.1 --remote-port 8021"
+        },
+        ")",
+        "\u2022 Port 8023 \u2014 MCP SSE server (",
+        {
+          "code": "s5pin --listen-port 8023 --remote-host 127.0.0.1 --remote-port 8023"
+        },
+        ")"
+      ]
+    },
+    {
+      "para": [
+        "REST API confirmed working through tunnel. MCP SSE also confirmed working (SSE event received). Claude Code MCP session requires a restart after server move to reconnect."
+      ]
+    },
+    {
+      "para": [
+        "On noodle, started with: ",
+        {
+          "code": "python gdata_mcp_server.py --db .agent_notes.gdbm --rest-port 8021 --mcp-port 8023"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Typical Use Case"
+      }
+    },
+    {
+      "para": [
+        "Reach a service on noodle (e.g. a database, internal API) as if it were local. The remote service sees the connection as originating from noodle."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Relevance to Envoy API Calls"
+      }
+    },
+    {
+      "para": [
+        "s5pin can expose non-public REST services on noodle's LAN as local ports, making them reachable by the envoy API call mechanism. See ",
+        {
+          "link": {
+            "href": "envoy/api-calls/registration",
+            "text": "API Registration"
+          }
+        },
+        "."
+      ]
+    }
+  ]
+}

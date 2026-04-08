@@ -1,0 +1,36 @@
+{
+  "title": "Web Server / TLS Issues",
+  "version": 2,
+  "created": "2026-02-18",
+  "tags": [
+    "webserver",
+    "tls",
+    "apache",
+    "cve"
+  ],
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Web Server / TLS Issues"
+      }
+    },
+    {
+      "para": [
+        "This category contains information about web server, TLS, and certificate-related issues, including CVEs and configuration notes."
+      ]
+    },
+    {
+      "para": [
+        "Linked item: ",
+        {
+          "link": {
+            "href": "INFORMATION/web-tls/CVE-2025-23048",
+            "text": "CVE-2025-23048"
+          }
+        },
+        " \u2014 Apache 2.4.65+ SNI/AWS ALB/HAProxy: SNI mismatch can cause 'Misdirected Request' (AH02032) errors; see note for workarounds and details."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "title": "Attachment Test 4: scan_attachments.py Smoke Test",
+  "version": 2,
+  "created": "2026-03-16",
+  "updated": "2026-03-16",
+  "status": "passed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test 4: scan_attachments.py Smoke Test"
+      }
+    },
+    {
+      "para": [
+        "**Status:** PASSED 2026-03-16"
+      ]
+    },
+    {
+      "para": [
+        "Tests `count_attachments()` in `scan_attachments.py` with fabricated MIME messages. No live IMAP needed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Refactor"
+      }
+    },
+    {
+      "para": [
+        "Extracted the counting logic from `scan_attachments()` into a new `count_attachments(raw_messages)` function that returns `(summary, filenames, total_emails, total_with_attachments)`. `scan_attachments()` now fetches raw bytes from IMAP and passes them to `count_attachments()`, then prints the results. The `__main__` block is unchanged."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "PASS \u2014 all 4 cases passed"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cases Covered"
+      }
+    },
+    {
+      "para": [
+        "**1. Single PDF attachment** \u2192 `summary['application/pdf'] == 1`, filename recorded correctly."
+      ]
+    },
+    {
+      "para": [
+        "**2. Plain email, no attachments** \u2192 `total_with_attachments == 0`, summary empty."
+      ]
+    },
+    {
+      "para": [
+        "**3. Inline image (`Content-Disposition: inline`)** \u2192 NOT counted. `total_with_attachments == 0`."
+      ]
+    },
+    {
+      "para": [
+        "**4. Two attachments in one email** \u2192 `total_with_attachments == 2`, both filenames recorded."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How to Run"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "cd ~/py/envoy && python3 test_scan_attachments.py"
+      }
+    }
+  ]
+}

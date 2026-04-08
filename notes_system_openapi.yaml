@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: Notes System API
+  description: |
+    GDBM-backed document storage (JSONHTL format).
+    Production: https://www.critchley.biz/api/{key}
+    Local dev: http://localhost:8021/{key} (via SOCKS5 tunnel)
+    Authentication: HTTP Basic Auth at Apache proxy.
+  version: '1.0.0'
+  contact:
+    name: Notes System
+    url: https://www.critchley.biz
+
+servers:
+  - url: https://www.critchley.biz/api
+    description: Production (proxied via Apache at /api/)
+  - url: http://localhost:8021
+    description: Local development (via SOCKS5 tunnel)
+
+security:
+  - basicAuth: []
+
+paths:
+  /{key}:
+    get:
+      tags:
+        - Document Operations
+      summary: Retrieve a document by key
+      description: |
+        Get a stored JSONHTL document.
+        Returns raw JSON (not wrapped).
+        Use keys like "envoy", "memory/envoy", "test/10002"
+      operationId: getDocument
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: Document key (use / for hierarchy)
+          schema:
+            type: string
+            example: 'envoy'
+      responses:
+        '200':
+          description: Document found
+          content:
+            application/json:
+              schema:
+                type: object
+                description: JSONHTL document with title, version, created, content[]
+                example:
+                  title: "Example Document"
+                  version: 1
+                  created: "2026-03-24"
+                  content:
+                    - heading:
+                        level: 1
+                        text: "Title"
+                    - para:
+                        - "Paragraph text"
+        '404':
+          description: Document not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                example:
+                  error: "Key not found"
+
+    put:
+      tags:
+        - Document Operations
+      summary: Store or update a document
+      description: |
+        Create or update a JSONHTL document.
+        Send raw JSON in request body.
+        Returns {status: ok} on success.
+      operationId: putDocument
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: Document key
+          schema:
+            type: string
+            example: 'test/10002'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: JSONHTL document structure
+              properties:
+                title:
+                  type: string
+                version:
+                  type: integer
+                created:
+                  type: string
+                  format: date
+                content:
+                  type: array
+                  items:
+                    type: object
+              example:
+                title: "My Document"
+                version: 1
+                created: "2026-03-24"
+                content:
+                  - heading:
+                      level: 1
+                      text: "Title"
+                  - para:
+                      - "Content text"
+      responses:
+        '200':
+          description: Document saved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                example:
+                  status: ok
+        '400':
+          description: Invalid JSON
+
+    delete:
+      tags:
+        - Document Operations
+      summary: Delete a document
+      description: |
+        Remove a document by key.
+        Returns {status: ok} on success.
+      operationId: deleteDocument
+      parameters:
+        - name: key
+          in: path
+          required: true
+          description: Document key to delete
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Document deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+        '404':
+          description: Document not found
+
+    head:
+      tags:
+        - Document Operations
+      summary: Check if document exists
+      description: |
+        Lightweight check without returning document body.
+        Returns 200 if exists, 404 if not.
+      operationId: headDocument
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Document exists
+        '404':
+          description: Document not found
+
+  /:
+    post:
+      tags:
+        - Administrative Operations
+      summary: Administrative operations
+      description: |
+        Administrative operations via "op" parameter.
+        POST JSON body with "op" field.
+      operationId: adminOperation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                op:
+                  type: string
+                  enum: [keys, dump, flush, stop]
+                  description: Operation to perform
+              required: [op]
+              example:
+                op: keys
+      responses:
+        '200':
+          description: Operation successful
+          content:
+            application/json:
+              oneOf:
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                      enum: [ok]
+                  description: For flush/stop ops
+                - type: object
+                  properties:
+                    keys:
+                      type: array
+                      items:
+                        type: string
+                  description: For keys op
+                - type: object
+                  properties:
+                    documents:
+                      type: object
+                  description: For dump op - full database as JSON
+
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: Apache Basic Auth for /api/ endpoints.
+
+tags:
+  - name: Document Operations
+    description: CRUD operations on individual documents
+  - name: Administrative Operations
+    description: Database administrative operations (list keys, dump, flush)
+
+x-notes:
+  authentication:
+    local: "Via SOCKS5 tunnel with mutual TLS (automatic)"
+    remote: "Via HTTP Basic Auth at Apache proxy (/api/)"
+  format:
+    description: JSONHTL (JSON HyperText Markup Language)
+    spec_url: "#/components/schemas/JSONHTL"
+  examples:
+    get: "GET /envoy"
+    put: "PUT /test/mykey with JSON body"
+    list: "POST / with {\"op\": \"keys\"}"
+    dump: "POST / with {\"op\": \"dump\"}"
+
+info:
+  x-deployment:
+    backend: "gdata-server on noodle (www.critchley.biz)"
+    database: "/home/john/.agent_notes.gdbm"
+    local_rest: "localhost:8021"
+    local_mcp: "localhost:8023"
+    tunnel: "SOCKS5 over stunnel with mutual TLS"

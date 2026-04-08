@@ -1,0 +1,63 @@
+{
+  "title": "Plan: Summarise notes.txt attachment",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Task Plan"
+      }
+    },
+    {
+      "list": {
+        "ordered": true,
+        "items": [
+          {
+            "content": [
+              {
+                "para": [
+                  "Fetch notes.txt attachment from email #1."
+                ]
+              }
+            ]
+          },
+          {
+            "content": [
+              {
+                "para": [
+                  "Read and extract key facts from the document."
+                ]
+              }
+            ]
+          },
+          {
+            "content": [
+              {
+                "para": [
+                  "Draft a brief summary reply."
+                ]
+              }
+            ]
+          },
+          {
+            "content": [
+              {
+                "para": [
+                  "Send reply to sender."
+                ]
+              }
+            ]
+          },
+          {
+            "content": [
+              {
+                "para": [
+                  "Move processed email to Done folder."
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

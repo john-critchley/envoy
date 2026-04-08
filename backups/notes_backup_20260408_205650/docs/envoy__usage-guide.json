@@ -1,0 +1,306 @@
+{
+  "title": "Envoy Usage Guide",
+  "version": 3,
+  "created": "2026-02-12",
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Usage Guide"
+      }
+    },
+    {
+      "para": [
+        "Best practices and guidance for interacting with Envoy effectively."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email Organisation \u2014 Folders"
+      }
+    },
+    {
+      "para": [
+        "Envoy can move processed emails to different folders:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Done"
+        },
+        " \u2014 Completed tasks, processed requests"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Archive"
+        },
+        " \u2014 Reference material, historical emails (not pre-created; Dovecot creates it automatically on first use)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Active"
+        },
+        " \u2014 Ongoing work, pending items"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Custom folders \u2014 Projects, clients, topics"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Deletion Policy"
+      }
+    },
+    {
+      "para": [
+        "Default: move emails to Done. Deletion is rare and deliberate \u2014 only for clear junk or explicit instruction. When in doubt, move rather than delete."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Multi-Folder Search"
+      }
+    },
+    {
+      "para": [
+        "Envoy knows all available IMAP folders (loaded at startup). Search can target any folder by name. Multiple searches can be issued within a single processing run \u2014 Envoy can search INBOX, Done, Active, and any other folder in sequence within the same iteration cycle."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "{\"folder\": \"Done\", \"since\": \"2026-04-08\"}"
+        },
+        " \u2014 Today's completed work"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "{\"folder\": \"Archive\", \"subject_contains\": \"project X\"}"
+        },
+        " \u2014 Search archive"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "{\"folder\": \"INBOX\", \"flags\": \"SEEN\"}"
+        },
+        " \u2014 Read emails still in inbox"
+      ]
+    },
+    {
+      "para": [
+        "Note: results are still returned per-folder; aggregated counts across folders require separate search calls."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Attachments"
+      }
+    },
+    {
+      "para": [
+        "Envoy can handle attachments in both directions:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Incoming: attachment list (filename, type, size) shown automatically. Request content with ",
+        {
+          "code": "add_attachments"
+        },
+        " action. Text/CSV/code/markdown decoded into context; binary files listed but not decoded."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Outgoing: Envoy can attach files to any email it sends. Files must be referenced as base64-encoded content in the ",
+        {
+          "code": "AttachmentOut"
+        },
+        " schema. LLM specifies filename, content_type, and content."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Processing Model"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Phase-Aware Workflow"
+      }
+    },
+    {
+      "para": [
+        "Each email is processed through a state machine: triage \u2192 gathering \u2192 working \u2192 composing (and others). Each phase uses the appropriate model tier (nano/mini/full) and has its own instruction note. The phase model ensures cheap triage before expensive reasoning."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Continuation and Iteration Limits"
+      }
+    },
+    {
+      "para": [
+        "Complex tasks that cannot complete in one processing run are paused via a continuation email. When the continuation arrives, Envoy resumes with the saved state (bundle_key, phase, context)."
+      ]
+    },
+    {
+      "para": [
+        "Limits: 8 iterations per run, 24 total iterations across all continuation runs for a single task. Tasks exceeding 24 iterations escalate automatically."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Asking Effective Questions"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Be Specific About Location"
+      }
+    },
+    {
+      "para": [
+        "Name folders directly:"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 \"Summarize emails in my Done folder from today\""
+      ]
+    },
+    {
+      "para": [
+        "\u2705 \"Search my Archive folder for emails about project X\""
+      ]
+    },
+    {
+      "para": [
+        "\u2705 \"What's in my Active folder?\""
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Reference the Notes System"
+      }
+    },
+    {
+      "para": [
+        "Envoy stores working memory in the notes system. You can ask it to save findings, load prior context, or reference existing notes. Use ",
+        {
+          "code": "envoy/start"
+        },
+        " as the entry point for Envoy's own context."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Understanding Envoy's Workflow"
+      }
+    },
+    {
+      "para": [
+        "1. New email arrives in INBOX (via IMAP IDLE or popit3 delivery)"
+      ]
+    },
+    {
+      "para": [
+        "2. Envoy triages it, gathers context, works the task"
+      ]
+    },
+    {
+      "para": [
+        "3. Envoy moves the email to Done, Active, or another folder as appropriate"
+      ]
+    },
+    {
+      "para": [
+        "4. If more time is needed, a continuation email is sent and processing pauses"
+      ]
+    },
+    {
+      "para": [
+        "Therefore: most of Envoy's completed work is in the Done folder, not INBOX."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Common Use Cases"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "\"What did you do today?\""
+      }
+    },
+    {
+      "para": [
+        "Ask: \"Summarize emails in Done folder from today\""
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "\"What's pending?\""
+      }
+    },
+    {
+      "para": [
+        "Ask: \"Show me unread emails in INBOX\" or \"What's in Active folder?\""
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "\"Find that email about X\""
+      }
+    },
+    {
+      "para": [
+        "Ask: \"Search Done folder for emails with subject containing 'project X'\" (or specify Archive, Active, etc.)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "\"Attach a file to your reply\""
+      }
+    },
+    {
+      "para": [
+        "Ask: \"Reply with the attached CSV\" \u2014 provide the file content inline or reference a note key where the content is stored."
+      ]
+    }
+  ]
+}

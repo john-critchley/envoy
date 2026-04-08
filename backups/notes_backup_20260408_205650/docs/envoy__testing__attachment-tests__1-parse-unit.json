@@ -1,0 +1,116 @@
+{
+  "title": "Attachment Test 1: parse_email_message() Unit Tests",
+  "version": 2,
+  "created": "2026-03-16",
+  "updated": "2026-03-16",
+  "status": "passed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test 1: parse_email_message() Unit Tests"
+      }
+    },
+    {
+      "para": [
+        "**Status:** PASSED 2026-03-16"
+      ]
+    },
+    {
+      "para": [
+        "Tests `parse_email_message()` in `orchestrator.py` (line ~159) in isolation. No live IMAP needed \u2014 builds raw MIME bytes directly with `email.mime.*`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "[2026-03-16 12:39:36] INFO Parsed continuation email: Test (iteration 2, total 5)\n[2026-03-16 12:39:36] INFO Parsed email: Test from sender@example.com (Message-ID: <test@example.com>)\n[2026-03-16 12:39:36] INFO Parsed email: Test from sender@example.com (Message-ID: <test@example.com>)\n[2026-03-16 12:39:36] INFO Parsed email: Simple from a@b.com (Message-ID: <simple@test>)\n[2026-03-16 12:39:36] INFO Parsed continuation email: Test (iteration 4, total 9)\nPASS \u2014 all 5 cases passed"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cases Covered"
+      }
+    },
+    {
+      "para": [
+        "**1. Happy path \u2014 valid continuation attachment**"
+      ]
+    },
+    {
+      "para": [
+        "Build a multipart email with a `text/plain` body and an `application/json` attachment containing `{\"type\": \"continuation\", \"iteration\": 2, ...}`. Assert `parsed['continuation']` is populated and all fields present."
+      ]
+    },
+    {
+      "para": [
+        "**2. Non-continuation JSON**"
+      ]
+    },
+    {
+      "para": [
+        "Attach JSON where `type` is set to something else. Assert `parsed.get('continuation')` is absent and body parses normally."
+      ]
+    },
+    {
+      "para": [
+        "**3. Malformed JSON attachment**"
+      ]
+    },
+    {
+      "para": [
+        "Attach a file with `application/json` content type but invalid JSON bytes. Assert no exception is raised and `continuation` is absent."
+      ]
+    },
+    {
+      "para": [
+        "**4. Plain single-part email**"
+      ]
+    },
+    {
+      "para": [
+        "Non-multipart message. Assert `body` is extracted correctly and `continuation` is absent."
+      ]
+    },
+    {
+      "para": [
+        "**5. Multiple attachments \u2014 PDF + continuation JSON**"
+      ]
+    },
+    {
+      "para": [
+        "PDF attachment alongside a continuation JSON part. Assert `continuation` is set correctly and no exception from the binary part."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How to Run"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "cd ~/py/envoy && python3 test_parse_email_message.py"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Success Criteria"
+      }
+    },
+    {
+      "para": [
+        "All 5 cases pass without exception. `continuation` is only set when a valid continuation-typed JSON attachment is present."
+      ]
+    }
+  ]
+}

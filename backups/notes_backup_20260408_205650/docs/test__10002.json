@@ -1,0 +1,20 @@
+{
+  "title": "Test via MCP",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Another Limerick (via MCP)"
+      }
+    },
+    {
+      "para": [
+        "There once was an MCP so neat,",
+        "That wrote all the notes so complete,",
+        "With a token so bright,",
+        "It worked first try, right!",
+        "Now the integration is sweet!"
+      ]
+    }
+  ]
+}

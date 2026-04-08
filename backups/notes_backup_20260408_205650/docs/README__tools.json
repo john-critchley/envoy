@@ -1,0 +1,234 @@
+{
+  "title": "Tools - notes_client.py CLI Reference",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Tools - notes_client.py CLI Reference"
+      }
+    },
+    {
+      "para": [
+        "The notes_client.py script provides command-line access to the notes system. It communicates with a running gdata server via HTTP."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Invocation"
+      }
+    },
+    {
+      "para": [
+        "The CLI is symlinked as ",
+        {
+          "code": "notes"
+        },
+        " on the PATH (",
+        {
+          "code": "/home/john/bin/notes"
+        },
+        "). Always invoke it as simply ",
+        {
+          "code": "notes"
+        },
+        " \u2014 do NOT cd to the gdata-server directory or run ",
+        {
+          "code": "python3 notes_client.py"
+        },
+        " directly."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Commands"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "read"
+      }
+    },
+    {
+      "para": [
+        "Read a document by key. Empty key reads the root page."
+      ]
+    },
+    {
+      "codeblock": {
+        "language": "bash",
+        "text": "notes read [key]"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "write"
+      }
+    },
+    {
+      "para": [
+        "Write content to a key. Content is passed as command-line arguments."
+      ]
+    },
+    {
+      "codeblock": {
+        "language": "bash",
+        "text": "notes write <key> <content>"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "load"
+      }
+    },
+    {
+      "para": [
+        "Load a JSON file into a document key. This is the preferred way to create notes from tools and scripts."
+      ]
+    },
+    {
+      "codeblock": {
+        "language": "bash",
+        "text": "notes load [-d] <key> <file>"
+      }
+    },
+    {
+      "para": [
+        "The -d flag deletes the file after successful load."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "list"
+      }
+    },
+    {
+      "para": [
+        "List all document keys currently stored in the notes system. This is essential for discovering what notes exist and identifying any orphaned documents (notes with no links from other pages)."
+      ]
+    },
+    {
+      "codeblock": {
+        "language": "bash",
+        "text": "notes list"
+      }
+    },
+    {
+      "para": [
+        "Use this command to:"
+      ]
+    },
+    {
+      "para": [
+        "- Check what notes exist before reading or linking",
+        "- Audit the system for orphaned documents",
+        "- Verify parent-child relationships are properly linked"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "delete"
+      }
+    },
+    {
+      "para": [
+        "Delete a document by key."
+      ]
+    },
+    {
+      "codeblock": {
+        "language": "bash",
+        "text": "notes delete <key>"
+      }
+    },
+    {
+      "para": [
+        "WARNING: See ",
+        {
+          "link": {
+            "href": "README/orphaning",
+            "text": "Avoiding Orphaned Notes and Information Loss"
+          }
+        },
+        " before deleting or removing links."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Best Practices for LLM/Tools"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Use the notes command directly"
+      }
+    },
+    {
+      "para": [
+        "The ",
+        {
+          "code": "notes"
+        },
+        " command is on the PATH. Run it from any directory \u2014 there is no need to change directory or reference the gdata-server source. Examples:"
+      ]
+    },
+    {
+      "codeblock": {
+        "language": "bash",
+        "text": "notes read envoy/start\nnotes list\nnotes load -d mykey doc.json"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Preferred: Use create_file tool, then load"
+      }
+    },
+    {
+      "para": [
+        "When programmatically creating notes:",
+        "1. Use your create_file/Write tool to generate a JSON file (no shell redirects like cat >)",
+        "2. Validate JSON if needed",
+        "3. Load with: notes load -d <key> <file>",
+        "The -d flag cleans up the file after successful load. This avoids terminal prompts, uses native tools, and ensures proper validation."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Avoid: Shell redirects"
+      }
+    },
+    {
+      "para": [
+        "Do not use cat > file.json << 'EOF' patterns. They trigger user prompts and are less reliable."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Always link new notes"
+      }
+    },
+    {
+      "para": [
+        "When creating a new child note, always add a link from the parent page. See ",
+        {
+          "link": {
+            "href": "README/orphaning",
+            "text": "Avoiding Orphaned Notes"
+          }
+        },
+        " for details and examples of why this matters."
+      ]
+    }
+  ]
+}

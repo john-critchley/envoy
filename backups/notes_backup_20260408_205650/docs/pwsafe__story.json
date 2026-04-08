@@ -1,0 +1,178 @@
+{
+  "title": "pwsafe \u2014 Story: Extending with WebDAV",
+  "version": 2,
+  "updated": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 Story: Extending with WebDAV"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "The narrative history of how pwsafe was extended with native WebDAV transport. Branch: ",
+        {
+          "code": "webdav"
+        },
+        ". February 2026."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "One-paragraph summary"
+      }
+    },
+    {
+      "para": [
+        "pwsafe has always stored databases on the local filesystem. To access a remote database users needed an OS DAV mount (e.g. ",
+        {
+          "code": "/z"
+        },
+        " \u2192 ",
+        {
+          "code": "https://webdav.critchley.biz/"
+        },
+        "), which is fragile and unavailable everywhere. We added a plugin loader that intercepts ",
+        {
+          "code": "pws_os::FOpen"
+        },
+        "/",
+        {
+          "code": "FClose"
+        },
+        " \u2014 the only two filesystem entry points in the codebase \u2014 and routes URLs through dynamically-loaded ",
+        {
+          "code": ".so"
+        },
+        " transport plugins. The WebDAV plugin uses libcurl and implements RFC 4918 LOCK/UNLOCK with a dedicated child process (lock daemon) that holds the server lock token safely across signal handlers and process exit. A full security audit cycle (o3, gpt-5.2, self-review) hardened the code. The result: ",
+        {
+          "code": "File \u2192 Open URL\u2026"
+        },
+        " in the menu, type ",
+        {
+          "code": "https://webdav.critchley.biz/test/mydb.psafe3"
+        },
+        ", done."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Chapters"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/story/01-motivation",
+            "text": "01-motivation"
+          }
+        },
+        " \u2014 Why we built this; the /z problem"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/story/02-architecture",
+            "text": "02-architecture"
+          }
+        },
+        " \u2014 Plugin ABI, loader, FOpen/FClose intercept"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/story/03-phases",
+            "text": "03-phases"
+          }
+        },
+        " \u2014 How the six phases unfolded"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/story/04-lockd",
+            "text": "04-lockd"
+          }
+        },
+        " \u2014 The lock daemon (hardest problem)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/story/05-security",
+            "text": "05-security"
+          }
+        },
+        " \u2014 Three security audits and what we fixed"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/story/06-testing",
+            "text": "06-testing"
+          }
+        },
+        " \u2014 Four test suites + local wsgidav server"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "pwsafe/story/07-ask",
+            "text": "07-ask"
+          }
+        },
+        " \u2014 LLM-assisted security review: how the '",
+        {
+          "link": {
+            "href": "ask",
+            "text": "ask"
+          }
+        },
+        "' utility was used, pros and cons"
+      ]
+    }
+  ],
+  "children": [
+    "pwsafe/story/01-motivation",
+    "pwsafe/story/02-architecture",
+    "pwsafe/story/03-phases",
+    "pwsafe/story/04-lockd",
+    "pwsafe/story/05-security",
+    "pwsafe/story/06-testing",
+    "pwsafe/story/07-ask"
+  ]
+}

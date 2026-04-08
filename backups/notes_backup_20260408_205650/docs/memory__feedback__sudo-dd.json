@@ -1,0 +1,45 @@
+{
+  "title": "Feedback: Writing root-owned files",
+  "version": 1,
+  "created": "2026-04-08",
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Feedback: Writing root-owned files"
+      }
+    },
+    {
+      "para": [
+        "When writing to root-owned files, write content to a temp file first, then copy with ",
+        {
+          "code": "sudo dd if=/tmp/file of=/target"
+        },
+        ", followed by ",
+        {
+          "code": "sudo chmod <mode> /target"
+        },
+        " if needed."
+      ]
+    },
+    {
+      "para": [
+        "Do NOT use ",
+        {
+          "code": "sudo tee"
+        },
+        ". Do NOT use ",
+        {
+          "code": "cat << EOF | sudo dd"
+        },
+        " \u2014 write the file first with the Write tool, then dd separately. No cat needed."
+      ]
+    },
+    {
+      "para": [
+        "Why: John explicitly corrected use of sudo tee. The dd pattern (write to /tmp, then dd) is the required approach."
+      ]
+    }
+  ]
+}

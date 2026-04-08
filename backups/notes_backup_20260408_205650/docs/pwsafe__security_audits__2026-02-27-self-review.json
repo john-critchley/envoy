@@ -1,0 +1,152 @@
+{
+  "title": "Security Audit \u2014 Self-Review (Claude, 2026-02-27)",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Security Audit \u2014 Self-Review (Claude, 2026-02-27)"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "pwsafe/security_audits",
+            "text": "security_audits index"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "3 findings: 0 Critical, 0 High, 1 Medium, 2 Low. All three fixed. Manual review of the code after two external audits, looking for anything the models might have missed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Finding A (Medium) \u2014 socketpair missing SOCK_CLOEXEC"
+      }
+    },
+    {
+      "para": [
+        "The initial socketpair() call used SOCK_STREAM without SOCK_CLOEXEC."
+      ]
+    },
+    {
+      "para": [
+        "Impact: if pwsafe's GUI spawned any child process \u2014 a browser for help, a file manager, an external editor \u2014 that child inherited sv[0] (the parent's socket end). If that child outlived pwsafe, the lock daemon would see the socket stay open even after pwsafe exited, so it would never get EOF, never call child_unlock_all(), and never release the server lock. The server lock would remain held until it expired (WebDAV timeout, typically 5 minutes)."
+      ]
+    },
+    {
+      "para": [
+        "Fix: ",
+        {
+          "code": "socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv)"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "This finding was missed by both external models, which focused more on the IPC protocol and memory safety rather than fd inheritance."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Finding B (Low) \u2014 header_cb DAV: check half-case-insensitive"
+      }
+    },
+    {
+      "para": [
+        "The previous fix for Lock-Token: used strncasecmp, but the DAV: check used a mixed approach: ",
+        {
+          "code": "line[0] == 'D' || 'd'"
+        },
+        " (note: this is actually always true \u2014 ",
+        {
+          "code": "'d'"
+        },
+        " is truthy), then ",
+        {
+          "code": "line.substr(0,4) == \"DAV:\""
+        },
+        " (case-sensitive)."
+      ]
+    },
+    {
+      "para": [
+        "Effect: ",
+        {
+          "code": "\"Dav:\""
+        },
+        " or ",
+        {
+          "code": "\"dav:\""
+        },
+        " would pass the first check but fail the substr comparison. Apache always emits ",
+        {
+          "code": "DAV:"
+        },
+        " in uppercase, so this was latent rather than active."
+      ]
+    },
+    {
+      "para": [
+        "Fix: ",
+        {
+          "code": "strncasecmp(line.c_str(), \"DAV:\", 4) == 0"
+        },
+        " for both the header name check and the Lock-Token check."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Finding C (Low) \u2014 Parent URL guard inconsistent with child limit"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "pws_lockd_release()"
+        },
+        " checked ",
+        {
+          "code": "ulen > 65535"
+        },
+        " before sending. The child's ",
+        {
+          "code": "recv_string"
+        },
+        " rejected anything ",
+        {
+          "code": "> MAX_IPC_URL"
+        },
+        " (8192)."
+      ]
+    },
+    {
+      "para": [
+        "Impact: a URL between 8193 and 65535 bytes (unusual but possible) would pass the parent's guard, be sent in full, be immediately rejected by the child, and cause the daemon to call ",
+        {
+          "code": "_exit(1)"
+        },
+        ". The daemon would exit without calling child_unlock_all(), silently failing to unlock the server lock. The parent would then get EIO on the next read() \u2014 no recovery, unrecoverable state."
+      ]
+    },
+    {
+      "para": [
+        "Fix: parent guard changed to ",
+        {
+          "code": "if (ulen > MAX_IPC_URL) return;"
+        },
+        " \u2014 same constant, consistent on both sides."
+      ]
+    }
+  ]
+}

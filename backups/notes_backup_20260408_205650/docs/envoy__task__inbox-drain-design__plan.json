@@ -1,0 +1,73 @@
+{
+  "title": "Plan \u2014 Inbox Drain with Semantic Grouping",
+  "created": "2026-04-08",
+  "tags": [
+    "envoy",
+    "design",
+    "inbox-drain"
+  ],
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Inbox Drain with Semantic Grouping \u2014 Plan"
+      }
+    },
+    {
+      "para": [
+        "This plan governs analysis and structured response to the proposed multi-message inbox drain design."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Checklist"
+      }
+    },
+    {
+      "para": [
+        "1. Restate the proposal in precise architectural terms (drain loop, grouping layer, state transitions)."
+      ]
+    },
+    {
+      "para": [
+        "2. Identify architectural concerns (IMAP semantics, concurrency, iteration limits, continuation priority, idempotence)."
+      ]
+    },
+    {
+      "para": [
+        "3. Analyse how the current phase model must adapt (new phase vs meta-loop vs orchestrator-level loop)."
+      ]
+    },
+    {
+      "para": [
+        "4. Propose a durable grouping-record mechanism that survives iteration boundaries and continuations."
+      ]
+    },
+    {
+      "para": [
+        "5. Evaluate \\Seen flag ambiguity and compare: holding folder vs ambiguity acceptance vs custom keyword flag."
+      ]
+    },
+    {
+      "para": [
+        "6. Specify inbox snapshot note structure and lifecycle (temporary vs permanent, bundle interaction)."
+      ]
+    },
+    {
+      "para": [
+        "7. Consider safety controls: iteration limits, partial drain, crash recovery, idempotence guarantees."
+      ]
+    },
+    {
+      "para": [
+        "8. Produce final structured design response suitable for promotion to a permanent design note."
+      ]
+    },
+    {
+      "para": [
+        "9. On completion, delete or promote this plan note per Plan-First rule."
+      ]
+    }
+  ]
+}

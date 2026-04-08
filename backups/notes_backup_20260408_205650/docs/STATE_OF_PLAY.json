@@ -1,0 +1,91 @@
+{
+  "title": "State of Play \u2014 Storage Architecture",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "State of Play \u2014 Storage Architecture"
+      }
+    },
+    {
+      "para": [
+        "Snapshot of the POP3 sync + storage model, with emphasis on UIDL vs Message-ID and why it matters for lookup. See ",
+        {
+          "link": {
+            "href": "popit3/database",
+            "text": "Database"
+          }
+        },
+        " for the general GDBM schema."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Topics"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "STATE_OF_PLAY/storage",
+            "text": "Current Storage"
+          }
+        },
+        " \u2014 What's in each GDBM file and how it's keyed"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "STATE_OF_PLAY/uidl-vs-msgid",
+            "text": "UIDL vs Message-ID"
+          }
+        },
+        " \u2014 What they are and why it matters"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "STATE_OF_PLAY/lookup-tension",
+            "text": "The Lookup Tension"
+          }
+        },
+        " \u2014 Why Message-ID lookup currently requires scanning"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "STATE_OF_PLAY/bom-issue",
+            "text": "BOM Issue"
+          }
+        },
+        " \u2014 BOM-prefixed stored messages breaking header parsing"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "STATE_OF_PLAY/planned-indexes",
+            "text": "Planned Indexes"
+          }
+        },
+        " \u2014 Proposed Message-ID index and other improvements"
+      ]
+    }
+  ],
+  "updated": "2026-04-08"
+}

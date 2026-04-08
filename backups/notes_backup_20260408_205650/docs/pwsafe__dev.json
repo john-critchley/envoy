@@ -1,0 +1,79 @@
+{
+  "title": "pwsafe \u2014 Development Process",
+  "version": 2,
+  "updated": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 Development Process"
+      }
+    },
+    {
+      "para": [
+        "Development-process documentation for the pwsafe transport work."
+      ]
+    },
+    {
+      "para": [
+        "This subtree is deliberately **separate from the application documentation** (under pwsafe/). The application notes describe what the code does; these notes describe how we are building and testing it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Contents"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/dev/status",
+            "text": "status"
+          }
+        },
+        " \u2014 implementation status: what is done, what is pending"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/dev/testing",
+            "text": "testing"
+          }
+        },
+        " \u2014 test strategy, four test suites, how to run them"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/dev/decisions",
+            "text": "decisions"
+          }
+        },
+        " \u2014 key design decisions made during development (rationale, not just outcome)"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/dev/lockd-sync",
+            "text": "lockd-sync"
+          }
+        },
+        " \u2014 parent/child state divergence analysis after fork"
+      ]
+    }
+  ],
+  "children": [
+    "pwsafe/dev/status",
+    "pwsafe/dev/testing",
+    "pwsafe/dev/decisions",
+    "pwsafe/dev/lockd-sync"
+  ]
+}

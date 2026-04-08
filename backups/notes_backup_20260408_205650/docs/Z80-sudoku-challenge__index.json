@@ -1,0 +1,299 @@
+{
+  "title": "Z80 Sudoku Challenge",
+  "version": 4,
+  "updated": "2026-02-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Z80 Sudoku Challenge"
+      }
+    },
+    {
+      "para": [
+        "Main project hub for the Z80 Sudoku solver implementation in Z80 assembly. ",
+        "\u2190 Back to ",
+        {
+          "link": {
+            "href": "CONTENTS",
+            "text": "CONTENTS"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Status & Overview"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/status",
+            "text": "Status"
+          }
+        },
+        " \u2014 Current progress and next steps"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/design-overview",
+            "text": "Design Overview"
+          }
+        },
+        " \u2014 High-level architecture and approach"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/design-doc",
+            "text": "Design Doc"
+          }
+        },
+        " \u2014 Primary design document for the Z80 Sudoku solver"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Algorithm"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/algorithm",
+            "text": "Algorithm"
+          }
+        },
+        " \u2014 Algorithm design and approach"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/design-candidate-mask",
+            "text": "Candidate Mask Design"
+          }
+        },
+        " \u2014 Bitfield representation of possible values per cell"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/design-row-col-box-scan",
+            "text": "Row/Column/Box Scan Design"
+          }
+        },
+        " \u2014 Constraint propagation scan algorithm"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/solver-control-structure",
+            "text": "Solver Control Structure"
+          }
+        },
+        " \u2014 Main loop and control flow design"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Memory & Registers"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/memory-map",
+            "text": "Memory Map"
+          }
+        },
+        " \u2014 Memory map overview"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/memory-layout-detail",
+            "text": "Detailed Memory Layout"
+          }
+        },
+        " \u2014 Full memory map with addresses and sizes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/register-conventions",
+            "text": "Register Conventions"
+          }
+        },
+        " \u2014 Detailed register usage conventions"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/code/register-conventions",
+            "text": "Register Conventions (code)"
+          }
+        },
+        " \u2014 Z80 register allocation plan (code-level)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Validation"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/row-validation",
+            "text": "Row Validation"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/column-validation",
+            "text": "Column Validation"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/box-validation",
+            "text": "Box Validation"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Code"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/solver-code",
+            "text": "Solver Code"
+          }
+        },
+        " \u2014 Main solver code"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/code/candidate-mask-builder",
+            "text": "Candidate Mask Builder"
+          }
+        },
+        " \u2014 Z80 assembly implementation of the candidate mask routine"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/code/deterministic-fill-loop",
+            "text": "Deterministic Fill Loop"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/code/single-candidate-from-mask",
+            "text": "Single Candidate from Mask"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/backtracking",
+            "text": "Backtracking"
+          }
+        },
+        " \u2014 Backtracking algorithm notes"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Reference"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "Z80/instruction-set",
+            "text": "Z80 Instruction Set"
+          }
+        },
+        " \u2014 Complete 491-instruction reference with opcodes, T-states, and flags.",
+        " Instructions marked [UND] are undocumented (present in real Z80 silicon but absent from the Zilog manual).",
+        " Instructions marked [Z80N] are ZX Spectrum Next hardware extensions \u2014 not part of the standard Z80 at all.",
+        " Only use [UND] or [Z80N] instructions if explicitly asked to."
+      ]
+    }
+  ]
+}

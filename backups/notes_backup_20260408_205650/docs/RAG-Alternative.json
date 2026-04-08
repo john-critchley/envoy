@@ -1,0 +1,14 @@
+{
+  "title": "RAG Alternative using Key-Value Store with Semantic Navigation",
+  "date": "2026-03-24",
+  "summary": "A hybrid approach to information retrieval that can serve as an alternative to traditional RAG (Retrieval Augmented Generation).",
+  "concept": "Instead of broad semantic search across a document corpus (as in RAG), use a key-value store with cross-linked notes as a navigation structure. The LLM identifies semantically relevant keys as entry points, then follows the cross-links to traverse and retrieve the needed information.",
+  "advantages": [
+    "More efficient when you have a clear starting point \u2014 no need for a big vector search",
+    "Structured navigation via links rather than fuzzy similarity matching",
+    "LLM provides semantic matching to find the right keys even without exact matches",
+    "Combines the best of structured navigation and semantic understanding"
+  ],
+  "when_RAG_is_still_better": "When you genuinely don't know where to look and have no entry point into the data structure.",
+  "hybrid_potential": "The two approaches can work together \u2014 use semantic search to find entry-point keys, then follow cross-links for deeper retrieval."
+}

@@ -1,0 +1,64 @@
+{
+  "title": "Z80 Sudoku \u2013 Code \u2013 SingleCandidateFromMask",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "SingleCandidateFromMask"
+      }
+    },
+    {
+      "para": [
+        "Detect whether a 9-bit candidate mask in BC contains exactly one bit set (a naked single)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Interface"
+      }
+    },
+    {
+      "para": [
+        "Input: BC = 9-bit mask (bits 0\u20138 used)."
+      ]
+    },
+    {
+      "para": [
+        "Output: A = digit 1\u20139 if exactly one candidate."
+      ]
+    },
+    {
+      "para": [
+        "Flags: Z reset if single candidate found; Z set if zero or multiple bits set."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Algorithm"
+      }
+    },
+    {
+      "para": [
+        "1. Check BC == 0 (contradiction)."
+      ]
+    },
+    {
+      "para": [
+        "2. Perform power-of-two test: x & (x-1) == 0."
+      ]
+    },
+    {
+      "para": [
+        "3. If single bit, scan to determine bit index and convert to digit."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "SingleCandidateFromMask:\n    ; Check for zero mask\n    LD      A,B\n    OR      C\n    RET     Z\n\n    ; HL = BC\n    LD      HL,0\n    ADD     HL,BC\n    DEC     HL              ; HL = BC - 1\n\n    ; (BC & (BC-1)) test\n    LD      A,B\n    AND     H\n    LD      D,A\n\n    LD      A,C\n    AND     L\n    OR      D\n    RET     NZ              ; multiple bits set\n\n    ; Determine bit index\n    LD      A,0              ; bit index\nScanLoop:\n    BIT     0,C\n    JR      NZ,FoundBit\n\n    SRL     B\n    RR      C\n    INC     A\n    CP      9\n    JR      NZ,ScanLoop\n\n    RET                     ; safety exit\n\nFoundBit:\n    INC     A               ; convert 0\u20138 \u2192 1\u20139\n    OR      1               ; ensure Z flag reset\n    RET"
+      }
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "title": "Ask - Integration with PopIt3",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Integration with PopIt3 Email System"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "System Overview"
+      }
+    },
+    {
+      "para": [
+        "PopIt3 (running on pomelo) processes incoming emails and manages job data.",
+        "Ask (this project) uses that job data to generate applications.",
+        "These are separate but complementary systems."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Data Flow"
+      }
+    },
+    {
+      "para": [
+        "1. Email arrives at john.js@critchley.biz from JobServe",
+        "2. PopIt3 processes via POP3/OAuth2, stores in GDBM database",
+        "3. PopIt3 generates report at home.critchley.biz/jobs (when pomelo at home)",
+        "4. You copy job description from report or PopIt3 saves file",
+        "5. Ask processes job description with your CV \u2192 JSON",
+        "6. Ask generates DOCX files for application"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Data Stored by PopIt3"
+      }
+    },
+    {
+      "para": [
+        "PopIt3 maintains:",
+        "\u2022 Jobs table/database (GDBM format)",
+        "\u2022 Job descriptions",
+        "\u2022 Analysis results",
+        "\u2022 Application tracking",
+        "",
+        "See popit3/job-analysis for storage details."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Getting Job Descriptions"
+      }
+    },
+    {
+      "para": [
+        "From PopIt3 report:",
+        "1. Visit home.critchley.biz/jobs (requires pomelo at home)",
+        "2. Click job posting",
+        "3. Copy full job description text",
+        "4. Save to file: jobs/JS-12345.txt",
+        "",
+        "Or PopIt3 auto-saves:",
+        "1. Check if PopIt3 job handler saves to directory (see popit3/job-analysis)",
+        "2. Extract from email: use jobs/extract_job.py on .eml file"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Accessing PopIt3 Data Programmatically"
+      }
+    },
+    {
+      "para": [
+        "If you need to query PopIt3 jobs from Ask:",
+        "1. PopIt3 GDBM database location: See popit3/database docs",
+        "2. PopIt3 API endpoint: home.critchley.biz/jobs (when pomelo at home)",
+        "3. Current workflow: Manual copy-paste (simpler, less coupling)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why Keep Separate?"
+      }
+    },
+    {
+      "para": [
+        "Benefits of current design:",
+        "\u2022 Ask tool remains general-purpose (not hardcoded to email workflow)",
+        "\u2022 Each system focuses on its domain (email processing vs document generation)",
+        "\u2022 Manual step allows review before generation (quality control)",
+        "\u2022 Can use Ask for other purposes (code review, document analysis, etc.)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Future Automation Opportunity"
+      }
+    },
+    {
+      "para": [
+        "Potential improvements (not currently implemented):",
+        "1. Read job descriptions directly from PopIt3 database",
+        "2. Automatically generate applications for new job posts",
+        "3. Track which jobs have been applied to (integration with PopIt3 tracking)",
+        "4. Auto-upload generated CVs/cover letters to JobServe API"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,285 @@
+{
+  "title": "04 \u2014 The lock daemon: the hardest problem",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "04 \u2014 The lock daemon: the hardest problem"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "pwsafe/story",
+            "text": "story index"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why a child process?"
+      }
+    },
+    {
+      "para": [
+        "WebDAV LOCK/UNLOCK requires live libcurl calls. libcurl is not async-signal-safe. ",
+        {
+          "code": "write(2)"
+        },
+        " is."
+      ]
+    },
+    {
+      "para": [
+        "pwsafe's ",
+        {
+          "code": "UnlockFile"
+        },
+        " is called from normal code paths, ",
+        {
+          "code": "atexit"
+        },
+        " handlers and C++ destructors (curl may already be torn down), and signal handlers. Any abnormal exit with the na\u00efve approach could leave the server lock held indefinitely \u2014 the next open of the same database by any client returns HTTP 423 Locked."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The fork + socketpair design"
+      }
+    },
+    {
+      "para": [
+        "On the first ",
+        {
+          "code": "pws_lockd_acquire()"
+        },
+        " call, the transport layer forks a child process ('lock daemon') connected to the parent via ",
+        {
+          "code": "socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, ...)"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "The child runs a simple command loop:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "for ever:\n    read opcode (1 byte)\n    if EOF:  unlock all held locks, _exit(0)   \u2190 parent crashed\n    if QUIT: unlock all, send OK, _exit(0)     \u2190 clean shutdown\n    read url (length-prefixed)\n    dispatch to t->lock / t->unlock / t->store\n    send response (status byte + errno uint32)"
+      }
+    },
+    {
+      "para": [
+        "The parent's ",
+        {
+          "code": "pws_lockd_acquire/release/store"
+        },
+        " functions only do ",
+        {
+          "code": "write(2)"
+        },
+        " and ",
+        {
+          "code": "read(2)"
+        },
+        " \u2014 both async-signal-safe per POSIX."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The binary IPC protocol"
+      }
+    },
+    {
+      "para": [
+        "The first implementation used a newline-delimited text protocol. The o3 security audit immediately flagged this as a critical injection vulnerability: a URL containing ",
+        {
+          "code": "\\n"
+        },
+        " could inject additional commands."
+      ]
+    },
+    {
+      "para": [
+        "The fix was length-prefixed binary frames:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "Parent \u2192 Child:\n  [uint8_t opcode]\n  [uint32_t url_len, little-endian]\n  [url_len bytes]\n  For STORE only: [uint32_t path_len LE] [path_len bytes]\n  QUIT: opcode byte only, no payload\n\nChild \u2192 Parent:\n  [uint8_t status: 0=OK 1=ERR]\n  [uint32_t errno, little-endian]"
+      }
+    },
+    {
+      "para": [
+        "A URL can now contain any byte value \u2014 including ",
+        {
+          "code": "\\n"
+        },
+        ", space, NUL \u2014 without affecting framing. ",
+        {
+          "code": "recv_string"
+        },
+        " rejects fields longer than ",
+        {
+          "code": "MAX_IPC_URL"
+        },
+        " (8 192 bytes) or ",
+        {
+          "code": "MAX_IPC_PATH"
+        },
+        " (4 096 bytes) before allocating."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The state-divergence problem"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "s_lock_tokens"
+        },
+        " (in the WebDAV plugin) is populated when the child calls ",
+        {
+          "code": "t->lock()"
+        },
+        ". The parent's copy of this map remains permanently empty. If the parent called ",
+        {
+          "code": "t->store()"
+        },
+        " directly, it checked its own empty map, omitted the ",
+        {
+          "code": "If: (<token>)"
+        },
+        " header, and got HTTP 423 back. The in-memory changes were silently lost."
+      ]
+    },
+    {
+      "para": [
+        "Fix: ",
+        {
+          "code": "FClose"
+        },
+        " tests ",
+        {
+          "code": "pws_has_lock(url)"
+        },
+        ". If true, it calls ",
+        {
+          "code": "pws_lockd_store(cache, url)"
+        },
+        " \u2014 which sends a CMD_STORE frame to the child. The child's ",
+        {
+          "code": "t->store()"
+        },
+        " sees the correct token and the PUT succeeds."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Shutdown paths"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Normal UnlockFile \u2014 parent sends CMD_UNLOCK; child calls ",
+        {
+          "code": "t->unlock()"
+        },
+        " immediately"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Clean exit \u2014 ",
+        {
+          "code": "LockdGuard"
+        },
+        " static destructor \u2192 ",
+        {
+          "code": "pws_lockd_shutdown()"
+        },
+        " \u2192 CMD_QUIT \u2192 child unlocks all and exits \u2192 parent ",
+        {
+          "code": "waitpid"
+        },
+        " reaps child"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 SIGKILL / crash \u2014 parent fd closed by kernel; child reads EOF \u2192 ",
+        {
+          "code": "child_unlock_all()"
+        },
+        " \u2192 ",
+        {
+          "code": "_exit(0)"
+        }
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Child killed \u2014 parent gets EIO on next read(); no recovery; user must reopen the app"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The SOCK_CLOEXEC lesson"
+      }
+    },
+    {
+      "para": [
+        "The initial socketpair call used ",
+        {
+          "code": "SOCK_STREAM"
+        },
+        " without ",
+        {
+          "code": "SOCK_CLOEXEC"
+        },
+        ". If pwsafe's GUI spawned any child process \u2014 a browser for help, a file manager \u2014 that child inherited the parent's socket end. The lock daemon then saw the socket stay open even after pwsafe exited, so it never got EOF and never released the server lock."
+      ]
+    },
+    {
+      "para": [
+        "Fix: ",
+        {
+          "code": "SOCK_STREAM | SOCK_CLOEXEC"
+        },
+        ". Found in the self-review after the external audits."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "fd cleanup in the child"
+      }
+    },
+    {
+      "para": [
+        "On fork, the child inherits all of the parent's open file descriptors \u2014 X11 sockets, wxWidgets pipes, GTK internals. The child enumerates ",
+        {
+          "code": "/proc/self/fd"
+        },
+        " and closes everything >= 3 except the socketpair fd. Signal disposition is also reset (SIGTERM, SIGINT, SIGHUP \u2192 SIG_DFL; SIGPIPE \u2192 SIG_IGN)."
+      ]
+    }
+  ]
+}

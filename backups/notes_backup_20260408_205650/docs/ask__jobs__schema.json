@@ -1,0 +1,113 @@
+{
+  "title": "Job Application JSON Schema",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "JSON Schema for CV and Cover Letter"
+      }
+    },
+    {
+      "para": [
+        "schema.json (in project root) defines the structured output format for AI-generated job applications. It is passed to OpenAI as response_format (strict mode). The JSON output is then fed to document_generator.py."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Schema Overview"
+      }
+    },
+    {
+      "para": [
+        "Root object properties:",
+        "\u2022 cv - Object containing CV structure",
+        "\u2022 cover_letter - Object containing cover letter structure"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CV Structure"
+      }
+    },
+    {
+      "para": [
+        "cv.filename: Output filename for DOCX (string, must end .docx)",
+        "cv.header: Object with name, title, email, mobile, linkedin_url, github_url",
+        "cv.summary: Object with title (e.g., 'Professional Summary') and content (string)",
+        "cv.sections: Array of typed section objects (see below)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CV Section Types"
+      }
+    },
+    {
+      "para": [
+        "Each section in cv.sections has title, type, and items:",
+        "",
+        "type='jobs' - Work experience entries:",
+        "  items[].role, items[].company, items[].dates, items[].bullets[]",
+        "",
+        "type='bullets' - Simple bullet lists (skills, projects, achievements):",
+        "  items[] - Array of strings",
+        "",
+        "type='education' - Education entries:",
+        "  items[].degree, items[].institution, items[].details[]",
+        "",
+        "Unknown section types cause ValueError in document_generator.py."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cover Letter Structure"
+      }
+    },
+    {
+      "para": [
+        "cover_letter.filename: Output filename for DOCX (string)",
+        "cover_letter.header: Object with title, subtitle, headline (all required)",
+        "cover_letter.salutation: Opening greeting (e.g., 'Dear Hiring Manager,')",
+        "cover_letter.opening: Array of opening paragraphs",
+        "cover_letter.sections: Array of content sections:",
+        "  Each section has title + either bullets[] or content[] (not both)",
+        "cover_letter.sign_off: Object with closing, name, contact (strings)",
+        "cover_letter.contact: Object with email, phone, github, linkedin"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Formatting"
+      }
+    },
+    {
+      "para": [
+        "**bold text** - Supported via Markdown-style parsing in document_generator.py",
+        "No other Markdown formatting - structure is defined by schema types",
+        "ASCII only - no emoji or special Unicode (enforced by system prompt, not schema)",
+        "Hyperlinks - GitHub and LinkedIn URLs rendered as clickable links in DOCX"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Contact Line Rendering"
+      }
+    },
+    {
+      "para": [
+        "document_generator.py has smart contact line rendering:",
+        "\u2022 Assembles email, mobile, LinkedIn, GitHub from header fields",
+        "\u2022 Estimates line width; if too long, splits across two lines balanced by width",
+        "\u2022 LinkedIn and GitHub rendered as clickable hyperlinks",
+        "\u2022 Pipe-separated: Email: x | Mobile: y | LinkedIn: url | GitHub: url"
+      ]
+    }
+  ]
+}

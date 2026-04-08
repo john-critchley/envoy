@@ -1,0 +1,78 @@
+{
+  "title": "API Call \u2014 LLM Flow",
+  "version": 1,
+  "created": "2026-03-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "API Call \u2014 LLM Flow"
+      }
+    },
+    {
+      "para": [
+        "Both Python and HTTP calls follow the same simple flow during normal use. The difference is the one-off import step required before an HTTP service can be used for the first time."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "HTTP Call \u2014 Import (one-off)"
+      }
+    },
+    {
+      "para": [
+        "Triggered once when a new service is registered. The user (or orchestrator) provides a service URL. The orchestrator fetches the OpenAPI spec and passes it to the LLM, which writes a curated service note containing: base URL, available endpoints, parameters, response shapes, auth method, and example calls. The note is human-readable and editable."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "HTTP Call \u2014 Normal Use"
+      }
+    },
+    {
+      "para": [
+        "One iteration, same as a Python call:"
+      ]
+    },
+    {
+      "para": [
+        "**Iteration N+2 \u2014 Use result:** LLM receives the HTTP response, interprets it using the response schema from the previous step. Proceeds with task."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "HTTP Call \u2014 Subsequent Use (schema cached and fresh)"
+      }
+    },
+    {
+      "para": [
+        "One effective LLM call (same as Python):"
+      ]
+    },
+    {
+      "para": [
+        "**Iteration N \u2014 Decide and call:** LLM reads the cached schema from the service note. Emits http_calls with full parameters. Orchestrator executes immediately. Result in context next iteration."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Error Handling"
+      }
+    },
+    {
+      "para": [
+        "Non-2xx responses are passed to the LLM with the error schema from the cached spec. The LLM can: retry with corrected arguments, escalate to the user, or note the failure."
+      ]
+    },
+    {
+      "para": [
+        "If the LLM determines the cached schema was wrong or stale, it flags this. The orchestrator invalidates the cache and re-runs schema generation."
+      ]
+    }
+  ],
+  "updated": "2026-03-28"
+}

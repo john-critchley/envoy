@@ -1,0 +1,104 @@
+{
+  "title": "Z80 Sudoku \u2014 Row Validation Routine",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Row Validation Routine"
+      }
+    },
+    {
+      "para": [
+        "Validates that a given row (0\u20138) contains no duplicate digits 1\u20139. Assumes board base at $A000. Low nibble (bits 0\u20133) holds value; 0 = empty. High nibble ignored."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Calling Convention"
+      }
+    },
+    {
+      "para": [
+        "Input:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A = row index (0\u20138)"
+      ]
+    },
+    {
+      "para": [
+        "Output:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Z flag set if valid (no duplicates)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Z flag reset if duplicate found"
+      ]
+    },
+    {
+      "para": [
+        "Registers used: A, B, C, D, E, HL"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Algorithm"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Compute row base: HL = $A000 + (row * 9)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Maintain 9-bit seen mask in DE (bits 0\u20138 used)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 For each of 9 cells:"
+      ]
+    },
+    {
+      "para": [
+        "  \u2013 Extract low nibble"
+      ]
+    },
+    {
+      "para": [
+        "  \u2013 Skip if zero"
+      ]
+    },
+    {
+      "para": [
+        "  \u2013 Test corresponding bit in mask"
+      ]
+    },
+    {
+      "para": [
+        "  \u2013 If already set \u2192 duplicate \u2192 return NZ"
+      ]
+    },
+    {
+      "para": [
+        "  \u2013 Else set bit and continue"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; ----------------------------------------\n; validate_row\n; A = row index (0-8)\n; Returns Z if valid, NZ if duplicate\n; ----------------------------------------\nvalidate_row:\n    push bc\n    push de\n    push hl\n\n    ; Compute HL = $A000 + row*9\n    ld hl, $A000\n    ld b, a            ; B = row\n    ld c, 9\n\nrow_mul_loop:\n    or a\n    jr z, row_base_ready\n    add hl, bc         ; add 9 each iteration\n    dec b\n    jr row_mul_loop\n\nrow_base_ready:\n    ld de, 0           ; seen mask = 0\n    ld b, 9            ; 9 columns\n\nrow_scan_loop:\n    ld a, (hl)\n    and $0F            ; isolate low nibble\n    jr z, row_next     ; skip empty cells\n\n    dec a              ; map 1\u20139 \u2192 0\u20138\n    ld c, a\n\n    ; Test bit C in DE\n    ld a, e\n    bit 0, c           ; (placeholder - dynamic test below)\n\n    ; Dynamic bit test\n    ld a, 1\n    ld b, c\nbit_shift_loop:\n    or a\n    jr z, bit_ready\n    sla a\n    dec b\n    jr bit_shift_loop\nbit_ready:\n\n    ld c, a            ; C = bit mask (low byte)\n    ld a, e\n    and c\n    jr nz, row_invalid ; duplicate found\n\n    ; set bit\n    ld a, e\n    or c\n    ld e, a\n\nrow_next:\n    inc hl\n    djnz row_scan_loop\n\n    ; valid row\n    xor a              ; set Z flag\n    pop hl\n    pop de\n    pop bc\n    ret\n\nrow_invalid:\n    ld a, 1            ; ensure NZ\n    or a\n    pop hl\n    pop de\n    pop bc\n    ret"
+      }
+    }
+  ]
+}

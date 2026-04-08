@@ -1,0 +1,156 @@
+{
+  "title": "Inbox Drain \u2014 Implementation Status",
+  "version": 1,
+  "created": "2026-04-08",
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Inbox Drain \u2014 Implementation Status"
+      }
+    },
+    {
+      "para": [
+        "Current implementation status for the inbox-drain architecture in Envoy."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implemented"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Inbox scan phase added as a first-class non-terminal phase (runtime starts new work in ",
+        {
+          "code": "inbox_scan"
+        },
+        "; schema defaults and state notes include it)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Header-level drain scan and grouping (grouped by normalized subject; deterministic ordering)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Drain session note creation under ",
+        {
+          "code": "envoy/drain/<timestamp>"
+        },
+        " with message/group metadata."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 IMAP custom keyword support in ",
+        {
+          "code": "imap_client.py"
+        },
+        " via ",
+        {
+          "code": "set_flags"
+        },
+        " and ",
+        {
+          "code": "clear_flags"
+        },
+        "; orchestrator marks scanned messages with ",
+        {
+          "code": "$EnvoyAnalysed"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Message processing uses scanned IMAP IDs to fetch full emails, avoiding post-flag search races."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Idempotency guard: if a reply already exists in Sent for the same In-Reply-To, the message is skipped and moved to Done."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Continuation payload rehydration and continuation-marker cleanup to Done."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Required runtime phase safety: ",
+        {
+          "code": "inbox_scan"
+        },
+        " is force-included if older phase registries are missing it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Recent Refactor"
+      }
+    },
+    {
+      "para": [
+        "Per-email setup/guard/cleanup logic was extracted into helper functions in ",
+        {
+          "code": "orchestrator.py"
+        },
+        ": ",
+        {
+          "code": "_skip_if_already_replied"
+        },
+        ", ",
+        {
+          "code": "_prepare_email_processing_state"
+        },
+        ", and ",
+        {
+          "code": "_cleanup_continuation_email"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Verification"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Syntax compile checks passed for orchestrator, IMAP client, and schema modules."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Targeted drain tests passed (",
+        {
+          "code": "test_inbox_drain.py"
+        },
+        ")."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Remaining Work"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Optional deeper extraction of the inner iteration/action execution body into a dedicated per-email executor."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Broader regression tests for continuation edge cases under mixed folder states."
+      ]
+    }
+  ]
+}

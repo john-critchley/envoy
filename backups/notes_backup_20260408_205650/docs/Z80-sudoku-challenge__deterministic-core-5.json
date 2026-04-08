@@ -1,0 +1,224 @@
+{
+  "title": "Deterministic Core 5 \u2014 WriteCellValue and SolveDeterministic",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "WriteCellValue and Deterministic Solver Loop"
+      }
+    },
+    {
+      "para": [
+        "This note implements the value-commit routine and the top-level deterministic solve loop. At this point we have:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 BuildCandidateMask (BC = 9-bit mask)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 SingleCandidateFromMask (detect power-of-two mask \u2192 digit)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Contradiction detection (BC == 0)"
+      ]
+    },
+    {
+      "para": [
+        "We now add:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 WriteCellValue \u2014 commit digit to board and trigger peer elimination"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 SolveDeterministic \u2014 repeat-until-stable scan loop"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Assumptions"
+      }
+    },
+    {
+      "para": [
+        "Board layout:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 81 bytes, row-major"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 0 = empty"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 1\u20139 = fixed digit"
+      ]
+    },
+    {
+      "para": [
+        "HL = pointer to current cell during scan"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Routine: WriteCellValue"
+      }
+    },
+    {
+      "para": [
+        "Input:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 HL = pointer to cell"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A  = digit 1\u20139"
+      ]
+    },
+    {
+      "para": [
+        "Output:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cell written"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Global progress flag set"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Carry set on contradiction (if overwriting non-zero)"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "WriteCellValue:\n    LD   B,A              ; preserve digit in B\n\n    LD   A,(HL)\n    OR   A\n    JR   Z,WriteOK        ; empty \u2192 safe to write\n\n    CP   B\n    RET  Z                ; already same value \u2192 no-op\n\n    SCF                   ; contradiction (different value)\n    RET\n\nWriteOK:\n    LD   A,B\n    LD   (HL),A           ; commit value\n\n    LD   A,1\n    LD   (ProgressFlag),A ; mark progress this pass\n\n    OR   A                ; ensure carry clear\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Global State"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "ProgressFlag:   DEFB 0\nBoardBase:      DEFW 0    ; pointer to 81-byte board"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Routine: SolveDeterministic"
+      }
+    },
+    {
+      "para": [
+        "Algorithm:"
+      ]
+    },
+    {
+      "para": [
+        "1. Clear progress flag"
+      ]
+    },
+    {
+      "para": [
+        "2. Scan all 81 cells"
+      ]
+    },
+    {
+      "para": [
+        "3. For each empty cell:"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 BuildCandidateMask"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 If mask == 0 \u2192 contradiction"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 If single candidate \u2192 WriteCellValue"
+      ]
+    },
+    {
+      "para": [
+        "4. If progress made \u2192 repeat"
+      ]
+    },
+    {
+      "para": [
+        "5. If no progress \u2192 return stable"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "SolveDeterministic:\nRepeatPass:\n    XOR  A\n    LD   (ProgressFlag),A\n\n    LD   HL,(BoardBase)\n    LD   DE,81\n\nScanLoop:\n    LD   A,(HL)\n    OR   A\n    JR   NZ,NextCell      ; skip filled cells\n\n    PUSH HL\n    CALL BuildCandidateMask   ; BC = mask\n\n    LD   A,B\n    OR   C\n    JR   Z,Contradiction  ; no candidates\n\n    CALL SingleCandidateFromMask\n    JR   Z,HaveSingle     ; Z=0 means single found\n\n    POP  HL\n    JR   NextCell\n\nHaveSingle:\n    ; A = digit\n    POP  HL\n    PUSH AF\n    CALL WriteCellValue\n    JR   C,Contradiction\n    POP  AF\n\nNextCell:\n    INC  HL\n    DEC  DE\n    LD   A,D\n    OR   E\n    JR   NZ,ScanLoop\n\n    LD   A,(ProgressFlag)\n    OR   A\n    JR   NZ,RepeatPass    ; continue until stable\n\n    OR   A                ; stable, clear carry\n    RET\n\nContradiction:\n    SCF\n    RET"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Properties"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Deterministic naked-single solver"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Repeat-until-stable loop"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Immediate contradiction propagation via carry"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 No recursion yet (pure propagation phase)"
+      ]
+    },
+    {
+      "para": [
+        "This completes the deterministic propagation engine. Next structural layer will be branching/backtracking built on top of this stable core."
+      ]
+    }
+  ]
+}

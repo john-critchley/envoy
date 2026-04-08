@@ -1,0 +1,264 @@
+{
+  "title": "Continuation Emails",
+  "version": 2,
+  "updated": "2026-02-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Continuation Emails"
+      }
+    },
+    {
+      "para": [
+        "When the orchestrator hits the per-run iteration limit (default 8, configurable via --max-iterations), or the LLM sets status='waiting', it sends a continuation email to envoy@critchley.biz. On the next cron run, the continuation email is detected and processing resumes with full state restored."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design"
+      }
+    },
+    {
+      "para": [
+        "Based on the self-email checkpoint design in ",
+        {
+          "link": {
+            "href": "envoy/design-supplement",
+            "text": "Design Decisions Supplement"
+          }
+        },
+        " (section 7). Continuation emails enable crash recovery, pause/resume, visible progress, manual abort, and natural rate limiting."
+      ]
+    },
+    {
+      "para": [
+        "The continuation email carries state in the same way data passes between iterations of the processing loop \u2014 the working_note, bundle_key, current_phase, gathered note keys, and gathered email references are all preserved."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email Format"
+      }
+    },
+    {
+      "para": [
+        "A MIME multipart email with two parts:"
+      ]
+    },
+    {
+      "para": [
+        "1. **text/plain body** \u2014 Human-readable summary containing:",
+        "   \u2022 Original email subject, sender, and Message-ID",
+        "   \u2022 Iteration count (per-run and total)",
+        "   \u2022 Full working_note contents",
+        "   \u2022 All notes in context (listed by key)",
+        "   \u2022 All emails in context (listed by Message-ID, folder, and subject)"
+      ]
+    },
+    {
+      "para": [
+        "2. **application/json attachment** (continuation.json) \u2014 Machine-readable state:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\n  \"type\": \"continuation\",\n  \"original_message_id\": \"<...>\",\n  \"original_subject\": \"...\",\n  \"original_from\": \"...\",\n  \"iteration\": 3,\n  \"total_iterations\": 3,\n  \"current_phase\": \"composing\",\n  \"working_note\": \"...\",\n  \"bundle_key\": \"scratch/task-bundle\",\n  \"gathered_note_keys\": [\"envoy/design-spec\", ...],\n  \"gathered_email_refs\": [\n    {\"message_id\": \"<...>\", \"folder\": \"INBOX\"}\n  ],\n  \"failed_fetches\": {\"missing-key\": 2}\n}"
+      }
+    },
+    {
+      "para": [
+        "The ",
+        {
+          "code": "type: \"continuation\""
+        },
+        " key is what identifies the attachment as continuation data."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Detection"
+      }
+    },
+    {
+      "para": [
+        "In ",
+        {
+          "code": "parse_email_message()"
+        },
+        ", all MIME parts are scanned. If an ",
+        {
+          "code": "application/json"
+        },
+        " attachment is found containing ",
+        {
+          "code": "\"type\": \"continuation\""
+        },
+        ", the parsed email dict gets a ",
+        {
+          "code": "continuation"
+        },
+        " field with the parsed JSON data."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Resumption"
+      }
+    },
+    {
+      "para": [
+        "When the main loop encounters an email with continuation data:"
+      ]
+    },
+    {
+      "para": [
+        "1. Restores ",
+        {
+          "code": "working_note"
+        },
+        " and ",
+        {
+          "code": "current_phase"
+        },
+        " from continuation data",
+        "2. Re-fetches gathered notes by key",
+        "3. Re-fetches gathered emails by Message-ID (with folder hints for faster lookup)",
+        "4. Restores ",
+        {
+          "code": "bundle_key"
+        },
+        " \u2014 auto-loading resumes from the first iteration",
+        "5. Restores ",
+        {
+          "code": "failed_fetches"
+        },
+        " \u2014 prevents re-requesting unavailable resources",
+        "6. Fetches the original email by Message-ID so the LLM sees the real email, not the continuation",
+        "7. Processing resumes as a normal iteration with all context restored"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Iteration Limits"
+      }
+    },
+    {
+      "para": [
+        "Two limits prevent runaway processing:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **Per-run limit** (default 8): configurable via ",
+        {
+          "code": "--max-iterations"
+        },
+        ". When hit, sends a continuation email and stops.",
+        "\u2022 **Total limit** (24): hard limit across all continuations for a single email. Continuation emails that have hit this limit are moved to Done and skipped."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cleanup"
+      }
+    },
+    {
+      "para": [
+        "After processing a continuation email (or skipping it due to the total limit), the continuation email itself is moved to Done. The orchestrator also expunges any ",
+        {
+          "code": "\\Deleted"
+        },
+        "-flagged messages at the start of each run."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Sending"
+      }
+    },
+    {
+      "para": [
+        "Continuation emails are sent via ",
+        {
+          "code": "smtplib"
+        },
+        " to localhost (not the ",
+        {
+          "code": "mail"
+        },
+        " command) because MIME multipart with attachments requires proper MIME construction. Uses ",
+        {
+          "code": "MIMEMultipart"
+        },
+        ", ",
+        {
+          "code": "MIMEText"
+        },
+        ", and ",
+        {
+          "code": "MIMEApplication"
+        },
+        " from the email stdlib."
+      ]
+    },
+    {
+      "para": [
+        "A best-effort copy is also appended to the Sent IMAP folder via ",
+        {
+          "code": "client.append()"
+        },
+        " immediately after sending. This enables the ",
+        {
+          "code": "--resume"
+        },
+        " flag in test_orchestrator.py to retrieve the latest continuation for testing without waiting for the external mail loop."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Testing"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/testing",
+            "text": "Testing Guide"
+          }
+        },
+        " for test harness details. Key workflow:"
+      ]
+    },
+    {
+      "para": [
+        "1. Inject email: ",
+        {
+          "code": "python3 test_orchestrator.py --inject 'Subject' --run --max-iter 3"
+        },
+        "2. Continuation is sent externally and stored in Sent IMAP folder",
+        "3. Resume: ",
+        {
+          "code": "python3 test_orchestrator.py --resume --run"
+        },
+        "   (fetches continuation from Sent, injects into INBOX as UNSEEN, runs orchestrator)"
+      ]
+    },
+    {
+      "para": [
+        "Confirmed working 2026-02-22: continuation correctly preserves bundle_key, current_phase, failed_fetches, and all gathered context."
+      ]
+    }
+  ]
+}

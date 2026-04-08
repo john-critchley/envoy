@@ -1,0 +1,75 @@
+{
+  "title": "HiddenSinglesColumnPass",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "HiddenSinglesColumnPass"
+      }
+    },
+    {
+      "para": [
+        "Purpose: Scan each column. For each digit 1\u20139, determine whether that digit can legally appear in exactly one unsolved cell within the column. If so, write the digit into that cell."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Interface"
+      }
+    },
+    {
+      "para": [
+        "Input:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Board base address known globally",
+        "\u2022 Uses BuildCandidateMask (returns BC mask)",
+        "\u2022 Uses SingleCandidateFromMask"
+      ]
+    },
+    {
+      "para": [
+        "Output:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Writes solved digits directly into board",
+        "\u2022 Sets ProgressFlag if at least one cell filled",
+        "\u2022 If contradiction detected (mask == 0 for unsolved cell), jumps to SolverContradiction"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Register Conventions"
+      }
+    },
+    {
+      "para": [
+        "\u2022 IX = column base pointer",
+        "\u2022 IY = cell pointer during scan",
+        "\u2022 D  = digit (1\u20139)",
+        "\u2022 E  = row counter",
+        "\u2022 BC = candidate mask",
+        "\u2022 HL = working pointer",
+        "\u2022 A  = scratch"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "HiddenSinglesColumnPass:\n\n    LD   IX,Board        ; IX = base of board\n    LD   C,9             ; column counter\n\nColumnLoop:\n\n    PUSH BC              ; preserve column counter\n\n    LD   D,1             ; digit = 1\n\nDigitLoop:\n\n    LD   E,9             ; 9 rows per column\n    LD   HL,0            ; HL = bitmask accumulator of candidate locations\n    LD   IY,IX           ; IY = first cell in column\n\nRowScanLoop:\n\n    LD   A,(IY)\n    OR   A\n    JR   NZ,NextRow      ; skip solved cells\n\n    PUSH DE\n    PUSH HL\n    PUSH IY\n\n    CALL BuildCandidateMask   ; BC = candidate mask\n\n    LD   A,B\n    OR   C\n    JP   Z,SolverContradiction\n\n    ; Test if digit D is allowed in this cell\n    LD   A,D\n    DEC  A               ; convert 1\u20139 to bit 0\u20138\n\n    LD   B,0\n    LD   C,1\nShiftLoop:\n    OR   A\n    JR   Z,ShiftDone\n    SLA  C\n    RL   B\n    DEC  A\n    JR   ShiftLoop\nShiftDone:\n\n    LD   A,B\n    AND  H\n    LD   A,C\n    AND  L\n    JR   NZ,NotCandidate\n\n    ; Add this row position to accumulator mask\n    LD   A,E\n    DEC  A               ; row index 0\u20138\n\n    PUSH BC\n    LD   B,0\n    LD   C,1\nPosShift:\n    OR   A\n    JR   Z,PosDone\n    SLA  C\n    RL   B\n    DEC  A\n    JR   PosShift\nPosDone:\n\n    LD   A,H\n    OR   B\n    LD   H,A\n    LD   A,L\n    OR   C\n    LD   L,A\n    POP  BC\n\nNotCandidate:\n\n    POP  IY\n    POP  HL\n    POP  DE\n\nNextRow:\n\n    LD   BC,9\n    ADD  IY,BC           ; move down one row (row stride = 9)\n\n    DEC  E\n    JR   NZ,RowScanLoop\n\n    ; Check accumulator HL for exactly one bit\n    LD   B,H\n    LD   C,L\n    CALL SingleCandidateFromMask\n    JR   Z,NoWrite\n\n    ; A = row index+1 of single position\n    DEC  A               ; convert to 0\u20138\n\n    LD   IY,IX           ; reset to top of column\n\nWriteSeek:\n    OR   A\n    JR   Z,WriteHere\n    LD   BC,9\n    ADD  IY,BC\n    DEC  A\n    JR   WriteSeek\n\nWriteHere:\n    LD   A,D\n    LD   (IY),A          ; write digit\n\n    LD   A,1\n    LD   (ProgressFlag),A\n\nNoWrite:\n\n    INC  D\n    LD   A,D\n    CP   10\n    JR   NZ,DigitLoop\n\n    POP  BC              ; restore column counter\n\n    INC  IX              ; move to next column base\n\n    DEC  C\n    JR   NZ,ColumnLoop\n\n    RET\n"
+      }
+    }
+  ]
+}

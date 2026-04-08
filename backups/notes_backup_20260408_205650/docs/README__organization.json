@@ -1,0 +1,297 @@
+{
+  "title": "README \u2014 Organizational Conventions",
+  "version": 3,
+  "updated": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Organizational Conventions"
+      }
+    },
+    {
+      "para": [
+        "This document describes how documentation is organized in this notes system."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Top-Level Structure"
+      }
+    },
+    {
+      "para": [
+        "The root node provides basic system information and links to ",
+        {
+          "link": {
+            "href": "CONTENTS",
+            "text": "CONTENTS"
+          }
+        },
+        " which lists all major projects."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Two-Level Linking Rule"
+      }
+    },
+    {
+      "para": [
+        "Links follow a strict two-level pattern:"
+      ]
+    },
+    {
+      "para": [
+        "1. ",
+        {
+          "code": "CONTENTS"
+        },
+        " \u2192 Links ONLY to main project pages (e.g., ",
+        {
+          "code": "popit3"
+        },
+        ", ",
+        {
+          "code": "gdata-server"
+        },
+        ", ",
+        {
+          "code": "ask"
+        },
+        ")"
+      ]
+    },
+    {
+      "para": [
+        "2. Main project pages \u2192 Links to their detailed sub-pages (e.g., ",
+        {
+          "code": "popit3/architecture"
+        },
+        ", ",
+        {
+          "code": "gdata-server/server"
+        },
+        ")"
+      ]
+    },
+    {
+      "para": [
+        "This keeps CONTENTS concise as a directory, while each main project page serves as a hub for its detailed documentation."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Hierarchical Keys"
+      }
+    },
+    {
+      "para": [
+        "Documents use hierarchical keys with ",
+        {
+          "code": "/"
+        },
+        " as a logical separator:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "project"
+        },
+        " \u2014 Top-level project overview with links to all detail pages"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "project/component"
+        },
+        " \u2014 Major components or subsystems"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "project/component/aspect"
+        },
+        " \u2014 Specific aspects like usage, design, implementation"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Navigation Flow"
+      }
+    },
+    {
+      "para": [
+        "The intended navigation flow is:"
+      ]
+    },
+    {
+      "para": [
+        "1. Root node \u2192 ",
+        {
+          "code": "CONTENTS"
+        },
+        " (major projects directory)"
+      ]
+    },
+    {
+      "para": [
+        "2. ",
+        {
+          "code": "CONTENTS"
+        },
+        " \u2192 ",
+        {
+          "code": "project"
+        },
+        " (project overview)"
+      ]
+    },
+    {
+      "para": [
+        "3. ",
+        {
+          "code": "project"
+        },
+        " \u2192 ",
+        {
+          "code": "project/component"
+        },
+        " (detailed documentation)"
+      ]
+    },
+    {
+      "para": [
+        "This creates clear separation of concerns and prevents CONTENTS from becoming cluttered with detail-level links."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Granular Documentation"
+      }
+    },
+    {
+      "para": [
+        "Prefer many focused notes over large monolithic ones:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Enables specific information retrieval without loading unnecessary context"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Supports fine-grained linking between related concepts"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Makes maintenance easier \u2014 update one aspect without affecting others"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Keeps individual notes small enough to edit safely"
+      ]
+    },
+    {
+      "para": [
+        "The last point matters particularly for LLM writers. The notes API currently requires a full rewrite to change anything in a note. A large note therefore carries high transcription risk \u2014 unchanged content must be reproduced verbatim alongside the intended change, and errors are hard to spot. Splitting a large note into focused sub-notes (each covering one topic) means most edits touch only one small document. A partial-edit API (PATCH) is planned; until then, note size discipline is the primary mitigation. See envoy/todo \u2014 'Partial note editing'."
+      ]
+    },
+    {
+      "para": [
+        "Rule of thumb: if a note takes more than one screenful to read, consider whether it has a natural split. A long todo list, for example, is better as a hub note linking to per-topic sub-lists."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Common Documentation Aspects"
+      }
+    },
+    {
+      "para": [
+        "Standard sub-page patterns for technical components:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "component/overview"
+        },
+        " \u2014 High-level purpose and architecture"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "component/usage"
+        },
+        " \u2014 How to use the component"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "component/design"
+        },
+        " \u2014 Design decisions and rationale"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "component/implementation"
+        },
+        " \u2014 Implementation details"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "component/configuration"
+        },
+        " \u2014 Configuration options"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "component/troubleshooting"
+        },
+        " \u2014 Common issues and solutions"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Example Structure"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "CONTENTS                  # Links to: popit3, gdata-server, ask, etc.\n\u251c\u2500\u2500 popit3                # Links to: popit3/architecture, popit3/database, etc.\n\u2502   \u251c\u2500\u2500 architecture\n\u2502   \u251c\u2500\u2500 database\n\u2502   \u2514\u2500\u2500 deployment\n\u251c\u2500\u2500 gdata-server          # Links to: gdata-server/server, gdata-server/notes, etc.\n\u2502   \u251c\u2500\u2500 server\n\u2502   \u2502   \u251c\u2500\u2500 api\n\u2502   \u2502   \u2514\u2500\u2500 design\n\u2502   \u2514\u2500\u2500 notes\n\u2514\u2500\u2500 ask                   # Links to: ask/architecture, ask/jobs, etc.\n    \u251c\u2500\u2500 architecture\n    \u2514\u2500\u2500 jobs\n        \u251c\u2500\u2500 workflow\n        \u2514\u2500\u2500 schema"
+      }
+    }
+  ]
+}

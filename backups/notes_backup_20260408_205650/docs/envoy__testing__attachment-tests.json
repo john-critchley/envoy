@@ -1,0 +1,57 @@
+{
+  "title": "Attachment Testing Checklist",
+  "version": 6,
+  "created": "2026-03-16",
+  "updated": "2026-03-16",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Attachment Testing Checklist"
+      }
+    },
+    {
+      "para": [
+        "Tests for the attachment handling work on the `thread-chain` branch. All 5 tests passed 2026-03-16."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Checklist"
+      }
+    },
+    {
+      "list": {
+        "ordered": true,
+        "items": [
+          {
+            "status": "passed",
+            "title": "parse_email_message() unit tests",
+            "detail": "envoy/testing/attachment-tests/1-parse-unit"
+          },
+          {
+            "status": "passed",
+            "title": "send_continuation_email() \u2192 parse round-trip",
+            "detail": "envoy/testing/attachment-tests/2-roundtrip"
+          },
+          {
+            "status": "passed",
+            "title": "filter_text() unit tests",
+            "detail": "envoy/testing/attachment-tests/3-filter-text"
+          },
+          {
+            "status": "passed",
+            "title": "scan_attachments.py smoke test",
+            "detail": "envoy/testing/attachment-tests/4-scan-smoke"
+          },
+          {
+            "status": "passed",
+            "title": "End-to-end continuation via inject_email",
+            "detail": "envoy/testing/attachment-tests/5-e2e"
+          }
+        ]
+      }
+    }
+  ]
+}

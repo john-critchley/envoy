@@ -1,0 +1,92 @@
+{
+  "title": "Why Full Stack Agentic Engineer is the Ideal Position",
+  "version": 2,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Why It Is the Ideal Position"
+      }
+    },
+    {
+      "para": [
+        "Parent: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer",
+            "text": "Full Stack Agentic Engineer"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Market Case"
+      }
+    },
+    {
+      "para": [
+        "\u2022 AI engineer job postings jumped 117% between 2024 and 2025."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Agentic AI-specific postings jumped 986% between 2023 and 2024."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The global agentic AI market is projected to grow from $5.2B (2024) to $196.6B by 2034 \u2014 43.8% CAGR."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 AI specialists at staff engineer level earn 18.7% more than non-AI peers (up from 15.8% the year before). Senior agentic specialists command an additional 15\u201325% premium."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 UK market: \u00a363k average AI engineer; London premium pushes AI/ML specialists to \u00a375k\u2013\u00a390k (Morgan McKinley 2026). Senior AI engineers with agentic experience will sit at the top of that band."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why the Existing Work Is a Strong Match"
+      }
+    },
+    {
+      "para": [
+        "Envoy is an agentic system in production. It has: multi-state orchestration, tool use (IMAP, SMTP, notes API), long-term structured memory (JSONHTL/gdata-server), multi-step reasoning, and a triage/working/waiting state machine. This is the exact pattern employers describe as the core of the role."
+      ]
+    },
+    {
+      "para": [
+        "The pwsafe work \u2014 hands-off AI-driven modification of a complex C++ codebase \u2014 demonstrates practical agentic coding: delegating to models, verifying results, maintaining correctness. This is what senior engineers do with coding agents."
+      ]
+    },
+    {
+      "para": [
+        "The JSONHTL memory system is a bespoke implementation of what the market calls 'long-term agent memory' \u2014 a skill that multiple sources identify as a 2026 differentiator."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why It Is the Right Role Type (Not Just a Job)"
+      }
+    },
+    {
+      "para": [
+        "The role is at the intersection of system design, LLM integration, and real engineering \u2014 not prompt-jockeying or ML research. It rewards people who can build reliable, production systems rather than demos. That is the existing working mode."
+      ]
+    },
+    {
+      "para": [
+        "It is also a role where depth of understanding of orchestration patterns, state management, and memory architecture matters more than framework familiarity alone. That depth exists already."
+      ]
+    }
+  ]
+}

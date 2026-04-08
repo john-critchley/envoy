@@ -1,0 +1,125 @@
+{
+  "title": "Envoy Architecture Review \u2014 Claude Code Leak Insights",
+  "version": 1,
+  "created": "2026-04-08",
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Architecture Review \u2014 Claude Code Leak Insights"
+      }
+    },
+    {
+      "para": [
+        "Source article: https://natural20.beehiiv.com/p/claude-code-got-cloned-in-2-hours (Wes Roth, Natural 20, April 3 2026)"
+      ]
+    },
+    {
+      "para": [
+        "Review prompted by the March 2026 Claude Code source leak, which revealed Anthropic's internal feature roadmap (KAIROS, ULTRAPLAN, COORDINATOR MODE). This note compares envoy's current design against those patterns."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "KAIROS / AutoDream \u2014 Closest Parallel"
+      }
+    },
+    {
+      "para": [
+        "The KAIROS system prompt ('have a complete picture of who the user is, how they'd like to collaborate with you, what behaviors to avoid or repeat, and the context behind the work the user gives you') is word-for-word what appears in MEMORY.md. That language leaked into Claude Code's production system prompt. Envoy's notes/memory setup is doing the same thing KAIROS was built to do."
+      ]
+    },
+    {
+      "para": [
+        "Gap: KAIROS runs AutoDream nightly \u2014 scans session transcripts, synthesises what's worth keeping, removes contradictions, prunes stale info, automatically. Envoy has no equivalent. The weekly maintenance task does rules-based housekeeping but not synthesis. Envoy writes notes during processing but never consolidates them. Over time this causes namespace drift and stale context."
+      ]
+    },
+    {
+      "para": [
+        "Action: After the working phase, or as a weekly step, have the LLM scan recent bundle notes and write a consolidated summary \u2014 flagging contradictions and dropping resolved items. See ",
+        {
+          "link": {
+            "href": "README/maintenance",
+            "text": "Notes Maintenance"
+          }
+        },
+        " for the maintenance discipline framework."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase Model vs ULTRAPLAN"
+      }
+    },
+    {
+      "para": [
+        "Envoy's triage \u2192 gathering \u2192 working is the same architectural instinct as ULTRAPLAN (deliberate planning before action). ULTRAPLAN goes further: remote Opus instance, up to 30 minutes of planning, human approval before execution."
+      ]
+    },
+    {
+      "para": [
+        "Envoy has no approval gate. For high-stakes actions (replying to external parties, complex note writes), a 'here is my plan, approve?' checkpoint before the working phase would reduce costly mistakes. Not urgent at current usage."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "COORDINATOR MODE \u2014 Parallelism via Email"
+      }
+    },
+    {
+      "para": [
+        "COORDINATOR MODE uses a mailbox system to manage parallel worker agents. Envoy currently processes email threads sequentially within a batch, partly forced by the one-IMAP-connection constraint (sequence numbers are session-specific)."
+      ]
+    },
+    {
+      "para": [
+        "John has been considering having envoy send emails to other addresses \u2014 some of which may themselves be agents \u2014 as a mechanism for achieving parallelism. This is the same mailbox/coordinator pattern. Not yet started, though the idea has been raised. If pursued, the natural implementation is: orchestrator sends a task email to a worker agent address; worker processes independently; results come back as a reply email. Each worker runs its own IMAP session with no shared connection conflict."
+      ]
+    },
+    {
+      "para": [
+        "This approach would also enable envoy to delegate subtasks to specialised agents (e.g. a coding agent, a research agent) without adding complexity to the orchestrator itself."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Proactive vs Reactive"
+      }
+    },
+    {
+      "para": [
+        "KAIROS is proactive \u2014 watches work, builds daily logs, pushes alerts. Envoy is purely reactive \u2014 wakes only on IMAP IDLE. Appropriate for an email agent. The weekly maintenance injection is a step toward proactive behaviour. Could extend to: daily digest, reminders about outstanding waiting-phase threads, etc."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Holds Up Well"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Daemon + hot-reload architecture is solid and comparable to KAIROS.",
+        "\u2022 bundle_key context-per-thread is a miniature version of KAIROS's per-user context loading.",
+        "\u2022 Notes system as persistent memory across runs is the right design.",
+        "\u2022 Phase model correctly separates cheap triage from expensive working \u2014 same instinct as ULTRAPLAN."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Main Actionable Gap"
+      }
+    },
+    {
+      "para": [
+        "AutoDream-style consolidation. Notes accumulate but don't self-prune intelligently. An end-of-week LLM pass over all bundle notes \u2014 'what's still live, what's resolved, what contradicts something newer' \u2014 would keep context sharp over time. This is the highest-value missing piece."
+      ]
+    }
+  ]
+}

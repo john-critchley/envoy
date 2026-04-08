@@ -1,0 +1,124 @@
+{
+  "title": "Z80 Sudoku \u2014 Design Overview",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Design Overview"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Memory Layout"
+      }
+    },
+    {
+      "para": [
+        "Board located at $A000 \u2013 $A050 (81 bytes)."
+      ]
+    },
+    {
+      "para": [
+        "Each byte structure:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "bits 0\u20133  = value (0\u20139)\nbits 4\u20137  = temporary workspace (candidate mask or flags)"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Sentinel Value"
+      }
+    },
+    {
+      "para": [
+        "UNKN EQU 0 \u2014 zero is unused by valid Sudoku digits (1\u20139)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Algorithm Strategy"
+      }
+    },
+    {
+      "para": [
+        "Phase 1: Deterministic constraint propagation."
+      ]
+    },
+    {
+      "para": [
+        "Phase 2: Depth-first backtracking using stack frames."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Stack Frame Concept"
+      }
+    },
+    {
+      "para": [
+        "Each guess frame stores:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cell index (0\u201380)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Remaining candidate mask"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Register Conventions (Draft)"
+      }
+    },
+    {
+      "para": [
+        "HL \u2192 board pointer"
+      ]
+    },
+    {
+      "para": [
+        "DE \u2192 secondary scan pointer"
+      ]
+    },
+    {
+      "para": [
+        "BC \u2192 loop counters / index math"
+      ]
+    },
+    {
+      "para": [
+        "A  \u2192 candidate mask / temporary arithmetic"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Navigation"
+      }
+    },
+    {
+      "para": [
+        "Back to ",
+        {
+          "link": {
+            "href": "Z80-sudoku-challenge/index",
+            "text": "Project Index"
+          }
+        }
+      ]
+    }
+  ]
+}

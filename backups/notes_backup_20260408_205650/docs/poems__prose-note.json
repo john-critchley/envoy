@@ -1,0 +1,15 @@
+{
+  "title": "Prose Note",
+  "version": 1,
+  "content": [
+    {
+      "para": [
+        "This note is created to hold prose content as requested by John Critchley."
+      ]
+    }
+  ],
+  "tags": [
+    "prose",
+    "poems"
+  ]
+}

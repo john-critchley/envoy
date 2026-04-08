@@ -1,0 +1,56 @@
+{
+  "title": "Main Function Pattern",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Main Function Pattern"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Principle"
+      }
+    },
+    {
+      "para": [
+        "Separate business logic from CLI handling to make code reusable as a library module."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "main() Function"
+      }
+    },
+    {
+      "para": [
+        "Accepts explicit parameters with defaults. Contains all business logic. Returns results, raises exceptions. Never calls `sys.exit()`. Can be imported and called from other modules."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "if __name__ == \"__main__\" Block"
+      }
+    },
+    {
+      "para": [
+        "Handles argument parsing only. Converts CLI strings to appropriate types. Calls `main()` with parsed arguments. Catches expected exceptions and converts to exit codes. All `sys.exit()` calls contained here. Provides user-friendly error messages to stderr."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Benefits"
+      }
+    },
+    {
+      "para": [
+        "Same code works as both script and library. Defaults defined once in `main()` signature. Easy to test (no `sys.exit()` to mock). Clear separation of concerns. Unexpected exceptions show full traceback automatically."
+      ]
+    }
+  ]
+}

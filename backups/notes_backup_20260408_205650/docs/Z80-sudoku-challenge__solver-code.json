@@ -1,0 +1,64 @@
+{
+  "title": "Z80 Sudoku Solver \u2014 Canonical Source",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Z80 Sudoku Solver \u2014 Canonical Source"
+      }
+    },
+    {
+      "para": [
+        "This is the single authoritative source node for the Sudoku solver. All executable code is consolidated here. No orphan code notes are permitted."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Memory Layout"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; Board base address\nBOARD       EQU $A000      ; 81 bytes\n\n; Temporary flag storage\nProgressFlag:  DEFB 0\n"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Propagate \u2014 Constraint Sweep"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; --------------------------------------------------\n; Propagate\n; Repeatedly sweeps board applying single-candidate fills\n; OUT: Z flag set   -> contradiction\n;      Z flag clear -> stable state reached\n; --------------------------------------------------\n\nPropagate:\nSweepAgain:\n    LD HL,BOARD\n    LD B,81\n    XOR A\n    LD (ProgressFlag),A\n\nCellLoop:\n    LD A,(HL)\n    OR A\n    JR NZ,NextCell\n\n    PUSH HL\n    CALL BuildMask        ; BC = candidate mask\n    JR Z,Contradiction\n\n    ; Test single-bit: (mask & (mask-1)) == 0\n    LD H,B\n    LD L,C\n    DEC HL\n    LD A,H\n    AND L\n    JR NZ,NotSingle\n\n    ; --- Bit scan placeholder (mask -> digit 1\u20139) ---\n    ; Returns digit in A\n    CALL MaskToDigit\n\n    POP HL\n    LD (HL),A\n\n    LD A,1\n    LD (ProgressFlag),A\n    JR NextCellCont\n\nNotSingle:\n    POP HL\n\nNextCellCont:\nNextCell:\n    INC HL\n    DJNZ CellLoop\n\n    LD A,(ProgressFlag)\n    OR A\n    JR NZ,SweepAgain\n\n    RET\n\nContradiction:\n    RET\n"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Solve \u2014 Depth-First Search"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; --------------------------------------------------\n; Solve\n; Full recursive solver\n; --------------------------------------------------\n\nSolve:\n    CALL Propagate\n    JR Z,Fail\n\n    CALL FindMinCell\n    JR Z,Solved          ; no unknown cells remain\n\n    ; HL = cell address\n    ; BC = candidate mask\n\nBranchLoop:\n    CALL NextCandidate   ; A = candidate digit, Z if none\n    JR Z,Fail\n\n    PUSH AF\n    CALL PushBoard\n\n    LD (HL),A\n    CALL Solve\n    JR NZ,Success\n\n    CALL PopBoard\n    POP AF\n    JR BranchLoop\n\nSuccess:\n    POP AF\n    RET\n\nFail:\n    RET\n\nSolved:\n    RET\n"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Planned Supporting Routines"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "asm",
+        "body": "; BuildMask     ; Compute 9-bit candidate mask in BC\n; MaskToDigit   ; Convert single-bit mask -> digit 1\u20139\n; FindMinCell   ; Locate unsolved cell with fewest candidates\n; NextCandidate ; Iterate bits in mask\n; PushBoard     ; Save 81-byte board frame\n; PopBoard      ; Restore previous board state\n"
+      }
+    }
+  ]
+}

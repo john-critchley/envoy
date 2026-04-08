@@ -1,0 +1,267 @@
+{
+  "title": "pwsafe",
+  "version": 7,
+  "updated": "2026-02-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe"
+      }
+    },
+    {
+      "para": [
+        "Password Safe is an open-source password manager originally designed by Bruce Schneier. Stores credentials in a strongly encrypted local database file. Source: ",
+        {
+          "link": {
+            "href": "https://github.com/pwsafe/pwsafe",
+            "text": "github.com/pwsafe/pwsafe"
+          }
+        },
+        ". Local repo: `/home/john/git/pwsafe`. Active branch: `webdav`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Architecture"
+      }
+    },
+    {
+      "para": [
+        "Three clean layers, strictly separated:"
+      ]
+    },
+    {
+      "para": [
+        "1. ",
+        {
+          "link": {
+            "href": "pwsafe/core",
+            "text": "core"
+          }
+        },
+        " \u2014 platform-independent C++ logic (`src/core/`): database model, file I/O, commands, preferences"
+      ]
+    },
+    {
+      "para": [
+        "2. ",
+        {
+          "link": {
+            "href": "pwsafe/ui",
+            "text": "ui"
+          }
+        },
+        " \u2014 UI frontends (`src/ui/`): Windows/MFC, wxWidgets (Linux+Mac), CLI; plus OS shims (`src/os/`)"
+      ]
+    },
+    {
+      "para": [
+        "3. ",
+        {
+          "link": {
+            "href": "pwsafe/crypto",
+            "text": "crypto"
+          }
+        },
+        " \u2014 cryptographic primitives (`src/core/crypto/`): TwoFish, AES, SHA-256, BlowFish, HMAC, PBKDF2, TOTP"
+      ]
+    },
+    {
+      "para": [
+        "The core\u2192UI boundary is the Observer interface (UIinterface.h). The UI\u2192core boundary is PWScore and the Command pattern."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Design Patterns"
+      }
+    },
+    {
+      "para": [
+        "**Command pattern** \u2014 every database mutation is a reversible Command; undo/redo is built-in"
+      ]
+    },
+    {
+      "para": [
+        "**Observer pattern** \u2014 core notifies UI of changes without depending on it"
+      ]
+    },
+    {
+      "para": [
+        "**In-memory encryption** \u2014 all fields in CItem/CItemData are BlowFish-encrypted at rest in RAM"
+      ]
+    },
+    {
+      "para": [
+        "**File format versioning** \u2014 PWSfile factory selects the right subclass (V1V2/V3/V4) from the file magic"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Application Documentation"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/core",
+            "text": "core"
+          }
+        },
+        " \u2014 PWScore, CItemData, PWSfile hierarchy, Command/Observer patterns"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/crypto",
+            "text": "crypto"
+          }
+        },
+        " \u2014 key stretching, TwoFish CBC, HMAC, in-memory BlowFish"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/fileformat",
+            "text": "fileformat"
+          }
+        },
+        " \u2014 V3/V4 on-disk structure, typed fields, entry types"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/ui",
+            "text": "ui"
+          }
+        },
+        " \u2014 Windows/MFC, wxWidgets, CLI, OS abstraction layer"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport"
+          }
+        },
+        " \u2014 loadable transport plugin architecture"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/webdav",
+            "text": "webdav"
+          }
+        },
+        " \u2014 WebDAV plugin design: local cache, locking, libcurl, offline mode"
+      ]
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/writing-a-plugin",
+            "text": "writing-a-plugin"
+          }
+        },
+        " \u2014 developer guide: how to write a new transport plugin"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Development Process"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/dev",
+            "text": "dev"
+          }
+        },
+        " \u2014 implementation status, design decisions, test documentation"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Story (narrative history)"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/story",
+            "text": "story"
+          }
+        },
+        " \u2014 how we extended pwsafe with native WebDAV transport: six phases, the lock daemon, three security audits, four test suites"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Security Audits"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/security_audits",
+            "text": "security_audits"
+          }
+        },
+        " \u2014 three external audits (o3, gpt-5.2, self-review); combined remediation table; all Critical+High fixed"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Articles / Writeup"
+      }
+    },
+    {
+      "para": [
+        {
+          "link": {
+            "href": "pwsafe/writeup/index",
+            "text": "pwsafe/writeup/index"
+          }
+        },
+        " \u2014 LinkedIn article draft(s): extending pwsafe with WebDAV using AI (Claude Code, ask)"
+      ]
+    }
+  ],
+  "children": [
+    "pwsafe/core",
+    "pwsafe/crypto",
+    "pwsafe/fileformat",
+    "pwsafe/ui",
+    "pwsafe/transport",
+    "pwsafe/webdav",
+    "pwsafe/writing-a-plugin",
+    "pwsafe/dev",
+    "pwsafe/story",
+    "pwsafe/security_audits",
+    "pwsafe/writeup/index"
+  ]
+}

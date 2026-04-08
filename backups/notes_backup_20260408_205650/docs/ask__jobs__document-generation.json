@@ -1,0 +1,106 @@
+{
+  "title": "Document Generator Implementation",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "DOCX Generation from JSON"
+      }
+    },
+    {
+      "para": [
+        "document_generator.py reads structured JSON output from ask and converts it to professionally formatted DOCX files for CV and cover letter."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation Details"
+      }
+    },
+    {
+      "para": [
+        "Language: Python 3 (442 lines)",
+        "Library: python-docx (for DOCX generation)",
+        "Input: JSON file (parsed as YAML due to compatibility)",
+        "Output: Two DOCX files (CV and cover letter)",
+        "Formatting: Narrow margins (0.5 inches), Calibri 10.5pt, tight spacing"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Functions"
+      }
+    },
+    {
+      "para": [
+        "load_data(filename) - Read JSON/YAML file",
+        "setup_document() - Create DOCX with standard formatting",
+        "add_markdown_paragraph() - Add text with **bold** support",
+        "add_hyperlink() - Add clickable links to paragraphs",
+        "generate_cv() - Generate CV from cv section of JSON",
+        "generate_cover_letter() - Generate cover letter from cover_letter section"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Document Structure (DOCX)"
+      }
+    },
+    {
+      "para": [
+        "Margins: 0.5 inches all sides (maximum content area)",
+        "Font: Calibri 10.5pt (default)",
+        "Spacing: Minimal (Pt(2) between paragraphs) to fit on page",
+        "Hyperlinks: Styled with underline",
+        "Lists: Bullet points supported via python-docx List Bullet style"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Markdown Support"
+      }
+    },
+    {
+      "para": [
+        "Very limited Markdown parsing: **bold text** only",
+        "Implementation: Text split on '**', alternating parts are bolded",
+        "Usage: In professional_summary, bullet points, paragraphs"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Error Handling"
+      }
+    },
+    {
+      "para": [
+        "Skips CV generation if no cv section in JSON",
+        "Skips cover letter generation if no cover_letter section",
+        "Gracefully handles missing optional fields (education, certifications, etc.)",
+        "File paths from JSON filename fields define output locations"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Usage"
+      }
+    },
+    {
+      "para": [
+        "python3 document_generator.py <json_file>",
+        "Example: python3 document_generator.py job_application.json",
+        "",
+        "Generates:",
+        "\u2022 File at path from cv.filename field",
+        "\u2022 File at path from cover_letter.filename field"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+{
+  "title": "pwsafe \u2014 Security Audits",
+  "version": 2,
+  "updated": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 Security Audits"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "External-model audits of the WebDAV transport plugin subsystem (",
+        {
+          "code": "webdav"
+        },
+        " branch). All Critical and High findings have been fixed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Audit log"
+      }
+    },
+    {
+      "para": [
+        "\u2022 2026-02-27 \u2014 ",
+        {
+          "link": {
+            "href": "pwsafe/security_audits/2026-02-27-o3",
+            "text": "OpenAI o3"
+          }
+        },
+        " \u2014 4C/4H/3M/4L/4I \u2014 all critical+high fixed"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 2026-02-27 \u2014 ",
+        {
+          "link": {
+            "href": "pwsafe/security_audits/2026-02-27-gpt52",
+            "text": "OpenAI gpt-5.2"
+          }
+        },
+        " \u2014 0C/4H/6M/4L/2I \u2014 all fixed"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 2026-02-27 \u2014 ",
+        {
+          "link": {
+            "href": "pwsafe/security_audits/2026-02-27-self-review",
+            "text": "Self-review (Claude)"
+          }
+        },
+        " \u2014 0C/0H/1M/2L \u2014 all fixed"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Source files in scope"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/unix/transport.cpp"
+        },
+        " \u2014 plugin loader, scheme extraction, cache dir"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/unix/transport_lockd.cpp"
+        },
+        " \u2014 lock daemon (fork/socketpair/IPC)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/plugins/webdav/transport-webdav.cpp"
+        },
+        " \u2014 libcurl WebDAV ops"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/plugins/file/transport-file.cpp"
+        },
+        " \u2014 local file plugin"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/core/file.cpp"
+        },
+        " \u2014 FOpen/FClose intercept"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "src/os/transport.h"
+        },
+        " \u2014 PWSTransport ABI"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Combined remediation table"
+      }
+    },
+    {
+      "para": [
+        "C1 \u2014 Newline injection / text IPC protocol \u2014 Fixed \u2014 binary length-prefix protocol"
+      ]
+    },
+    {
+      "para": [
+        "C2 \u2014 Cache dir 0755 \u2192 symlink/disclosure \u2014 Fixed \u2014 chmod 0700"
+      ]
+    },
+    {
+      "para": [
+        "C3 \u2014 TOCTOU plugin load \u2014 Fixed \u2014 single fd + /proc/self/fd/N"
+      ]
+    },
+    {
+      "para": [
+        "C4 \u2014 Cross-protocol curl redirect \u2014 Fixed \u2014 PROTOCOLS_STR, FOLLOWLOCATION=0"
+      ]
+    },
+    {
+      "para": [
+        "H5 \u2014 Scheme '/' traversal \u2014 Fixed \u2014 RFC 3986 validation"
+      ]
+    },
+    {
+      "para": [
+        "H7 \u2014 Missing explicit SSL verify \u2014 Fixed \u2014 VERIFYPEER=1, VERIFYHOST=2"
+      ]
+    },
+    {
+      "para": [
+        "H8 \u2014 Unbounded lock response buffer \u2014 Fixed \u2014 64 KB cap"
+      ]
+    },
+    {
+      "para": [
+        "H(g52) \u2014 recv_string unbounded len \u2192 child OOM \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "M(g52) \u2014 No EINTR in send_all/recv_all \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "M(g52) \u2014 OPTIONS probe missing curl hardening \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "M(g52) \u2014 Cache file not forced to 0600 \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "M(g52) \u2014 Plugin fd missing S_ISREG check \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "M(sr) \u2014 socketpair missing SOCK_CLOEXEC \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "L(g52) \u2014 ftell() unchecked; -1 to INFILESIZE \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "L(g52) \u2014 Lock-Token / DAV: header case-sensitive \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "L(sr) \u2014 header_cb DAV: check partially case-sensitive \u2014 Fixed"
+      ]
+    },
+    {
+      "para": [
+        "L(sr) \u2014 Parent URL guard inconsistent with child MAX_IPC_URL \u2014 Fixed"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Known remaining limitations"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Cache filename collision (truncation without hash) \u2014 known limitation, not a security issue for single-user use"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Daemon crash is unrecoverable (EIO; user must reopen)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 libcurl post-fork state technically undefined (safe in practice)"
+      ]
+    }
+  ],
+  "children": [
+    "pwsafe/security_audits/2026-02-27-o3",
+    "pwsafe/security_audits/2026-02-27-gpt52",
+    "pwsafe/security_audits/2026-02-27-self-review"
+  ]
+}

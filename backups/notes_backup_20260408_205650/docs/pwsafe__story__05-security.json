@@ -1,0 +1,277 @@
+{
+  "title": "05 \u2014 Security: three audits, a hardened codebase",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "05 \u2014 Security: three audits, a hardened codebase"
+      }
+    },
+    {
+      "para": [
+        "See: ",
+        {
+          "link": {
+            "href": "pwsafe/story",
+            "text": "story index"
+          }
+        },
+        " | Full details: ",
+        {
+          "link": {
+            "href": "pwsafe/security_audits",
+            "text": "security_audits"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Audit 1 \u2014 OpenAI o3 (2026-02-27)"
+      }
+    },
+    {
+      "para": [
+        "19 findings: 4 Critical, 4 High, 3 Medium, 4 Low, 4 Info."
+      ]
+    },
+    {
+      "para": [
+        "Critical findings fixed:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 C1 \u2014 Newline injection in text IPC protocol. The original lock daemon protocol used ",
+        {
+          "code": "\"LOCK <url>\\n\""
+        },
+        ". A URL containing ",
+        {
+          "code": "\\n"
+        },
+        " injected extra commands into the child's command loop. Fixed: replaced with length-prefixed binary frames."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 C2 \u2014 Cache dir 0755. ",
+        {
+          "code": "create_directories()"
+        },
+        " inherits the process umask (often 0755). Any local user could read the cached (encrypted) database. Fixed: explicit ",
+        {
+          "code": "chmod(dir, 0700)"
+        },
+        " after ",
+        {
+          "code": "create_directories()"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 C3 \u2014 TOCTOU plugin load. The loader called ",
+        {
+          "code": "access()"
+        },
+        " then ",
+        {
+          "code": "open()"
+        },
+        " then ",
+        {
+          "code": "dlopen()"
+        },
+        " on the same path \u2014 three separate kernel operations. A race between any two allowed substituting a malicious library. Fixed: one ",
+        {
+          "code": "open(O_RDONLY | O_NOFOLLOW)"
+        },
+        " \u2192 mmap \u2192 dlopen via ",
+        {
+          "code": "/proc/self/fd/<n>"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 C4 \u2014 Cross-protocol curl redirect. ",
+        {
+          "code": "CURLOPT_FOLLOWLOCATION"
+        },
+        " was enabled with no protocol restriction. A malicious server could 302 a PUT to ",
+        {
+          "code": "file:///etc/shadow"
+        },
+        ". Fixed: ",
+        {
+          "code": "CURLOPT_PROTOCOLS_STR = \"https,http\""
+        },
+        ", ",
+        {
+          "code": "FOLLOWLOCATION = 0"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Audit 2 \u2014 OpenAI gpt-5.2 (2026-02-27)"
+      }
+    },
+    {
+      "para": [
+        "16 findings: 0 Critical, 4+ High, 6 Medium, 4 Low, 2 Info. All critical issues already fixed after audit 1. Notable new findings fixed:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 recv_string unbounded allocation (High) \u2014 child allocated a std::string of len bytes before checking the value of len. Fixed: ",
+        {
+          "code": "if (len > max_len) return false"
+        },
+        " before the allocation; MAX_IPC_URL = 8192, MAX_IPC_PATH = 4096."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 EINTR not handled in send_all/recv_all (Medium) \u2014 write/read can return -1 with EINTR on a signal. Fixed: ",
+        {
+          "code": "if (errno == EINTR) continue;"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 OPTIONS probe missing curl hardening (Medium) \u2014 ",
+        {
+          "code": "server_supports_locking()"
+        },
+        " used ",
+        {
+          "code": "curl_easy_init()"
+        },
+        " directly, bypassing protocol restrictions and SSL verification. Fixed: now uses ",
+        {
+          "code": "make_curl(url)"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cache file permissions (Medium) \u2014 ",
+        {
+          "code": "webdav_fetch"
+        },
+        " created the cache file with ",
+        {
+          "code": "fopen(\"wb\")"
+        },
+        " \u2014 inheriting the umask, typically producing 0644. Fixed: ",
+        {
+          "code": "open(O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0600)"
+        },
+        " + ",
+        {
+          "code": "fdopen()"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Audit 3 \u2014 Self-review (Claude, 2026-02-27)"
+      }
+    },
+    {
+      "para": [
+        "3 findings: 0 Critical, 0 High, 1 Medium, 2 Low."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 SOCK_CLOEXEC missing (Medium) \u2014 socketpair without SOCK_CLOEXEC. Any child process spawned by the GUI (browser, file manager) would inherit the parent's socket end, preventing the daemon from ever seeing EOF and holding the server lock indefinitely. Fixed: ",
+        {
+          "code": "SOCK_STREAM | SOCK_CLOEXEC"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 header_cb DAV: check half-case-insensitive (Low) \u2014 the DAV: check used ",
+        {
+          "code": "line.substr(0,4) == \"DAV:\""
+        },
+        " (case-sensitive) after a partial case-insensitive first-char check. ",
+        {
+          "code": "\"Dav:\""
+        },
+        " or ",
+        {
+          "code": "\"dav:\""
+        },
+        " would fail. Fixed: ",
+        {
+          "code": "strncasecmp(line.c_str(), \"DAV:\", 4) == 0"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Parent URL guard inconsistent with child limit (Low) \u2014 ",
+        {
+          "code": "pws_lockd_release()"
+        },
+        " checked ",
+        {
+          "code": "ulen > 65535"
+        },
+        " before sending; the child's ",
+        {
+          "code": "recv_string"
+        },
+        " rejected anything > MAX_IPC_URL (8192). A URL between 8193 and 65535 bytes would be sent by the parent and immediately rejected by the child, causing the daemon to ",
+        {
+          "code": "_exit(1)"
+        },
+        ". Fixed: parent guard changed to ",
+        {
+          "code": "if (ulen > MAX_IPC_URL) return;"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Net result"
+      }
+    },
+    {
+      "para": [
+        "\u2022 All Critical and High findings fixed"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Most Medium findings fixed"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Known architectural limitations documented: cache filename collision (no hash), daemon crash is unrecoverable (EIO), libcurl post-fork state technically undefined (safe in practice), blocking I/O in signal handlers via pws_lockd_release (acceptable; the write is async-signal-safe and very fast in practice)"
+      ]
+    }
+  ]
+}

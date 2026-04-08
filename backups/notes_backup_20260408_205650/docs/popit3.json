@@ -1,0 +1,122 @@
+{
+  "title": "PopIt3 - Intelligent Email Processing Pipeline",
+  "version": 8,
+  "updated": "2026-03-15",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "PopIt3 - Intelligent Email Processing Pipeline"
+      }
+    },
+    {
+      "para": [
+        "A modular email processing system that routes incoming emails to specialized handlers based on recipient address. Supports job analysis, gym bookings, autonomous AI agent operations, and spam filtering."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email Routing"
+      }
+    },
+    {
+      "para": [
+        "john.js@critchley.biz \u2192 newparser_jobserve (job analysis)"
+      ]
+    },
+    {
+      "para": [
+        "john.dl@critchley.biz \u2192 MyDavidLloydSchedule (gym bookings)"
+      ]
+    },
+    {
+      "para": [
+        "envoy@critchley.biz \u2192 mailspool/WebDAV (AI agent)"
+      ]
+    },
+    {
+      "para": [
+        "See linked documentation for details."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Documentation"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "popit3/architecture",
+            "text": "Architecture"
+          }
+        },
+        " \u2014 System design"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "popit3/mail-filters",
+            "text": "Mail Filters"
+          }
+        },
+        " \u2014 Filter logic"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "popit3/email-routing",
+            "text": "Email Routing"
+          }
+        },
+        " \u2014 Dispatcher"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy",
+            "text": "Envoy Agent"
+          }
+        },
+        " \u2014 AI agent operations"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "popit3/msauth",
+            "text": "msauth"
+          }
+        },
+        " \u2014 OAuth2 WSGI script: acquires Outlook POP refresh token via browser auth flow"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "popit3/msauth-proxy",
+            "text": "msauth-proxy"
+          }
+        },
+        " \u2014 WSGI shim that loads and auto-reloads the msauth script"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "title": "Memory: SMTP / Email Delivery Infrastructure",
+  "version": 1,
+  "created": "2026-03-01",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "SMTP / Email Delivery Infrastructure"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Problem"
+      }
+    },
+    {
+      "para": [
+        "Envoy sends reply emails via postfix (sendmail) on noodle (home server). Home IP **84.67.141.88** (Vodafone residential) has no PTR record and is on the **Abusix blocklist**. As a result, outbound SMTP from noodle is rejected by virtually all destination MX servers with 450/550 'cannot find your reverse hostname'."
+      ]
+    },
+    {
+      "para": [
+        "EMAIL_REWRITE maps john.critchley@bluewin.ch \u2192 john@critchley.biz, so all envoy replies route through zoneedit MX (mx-caprica.zoneedit.com), which also rejects 84.67.141.88."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Was Tried"
+      }
+    },
+    {
+      "para": [
+        "\u2022 **Virgin Media SMTP relay** \u2014 ISP changed to Vodafone on 2026-03-01; Virgin credentials no longer available.",
+        "\u2022 **Vodafone SMTP** \u2014 DNS did not resolve; no free relay offered.",
+        "\u2022 **Direct to bluewin.ch MX** \u2014 IP 84.67.141.88 on Abusix blocklist; rejected.",
+        "\u2022 **SOCKS5 proxy** (localhost:1080 \u2192 stunnel \u2192 AWS noodle, exit IP 3.0.202.93) \u2014 AWS blocks outbound port 25 by default. Port 587 reachable but XOAUTH2 still failed.",
+        "\u2022 **Office365 XOAUTH2 SMTP** (smtp.office365.com / smtp-mail.outlook.com, port 587) \u2014 token acquired via MSAL device flow with SMTP.Send scope, but AUTH XOAUTH2 returns 535. Confirmed broken for personal Outlook.com/Hotmail accounts (MS known issue). See utils/get_smtp_token.py for the token acquisition script (kept for reference)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Current Solution: Brevo SMTP Relay"
+      }
+    },
+    {
+      "para": [
+        "Signed up for Brevo free tier (300 emails/day). Configured orchestrator to deliver via Brevo directly (bypassing local postfix entirely)."
+      ]
+    },
+    {
+      "codeblock": {
+        "language": "python",
+        "text": "SMTP_HOST = 'smtp-relay.brevo.com'\nSMTP_PORT = 587\nSMTP_NETRC_HOST = 'smtp-relay.brevo.com'\n# auth: plain LOGIN via netrc\n# login: a3b06e001@smtp-brevo.com\n# password: in ~/.netrc"
+      }
+    },
+    {
+      "para": [
+        "See deliver_via_mail() in orchestrator.py \u2014 rewrites to Brevo, does starttls + login."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "DNS Records Added to critchley.biz (March 2026)"
+      }
+    },
+    {
+      "codeblock": {
+        "text": "critchley.biz             TXT  \"brevo-code:4e2448eeb3944ac2e7ad307710f85eed\"\n_dmarc.critchley.biz      TXT  \"v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com\"\nbrevo1._domainkey         CNAME b1.critchley-biz.dkim.brevo.com.\nbrevo2._domainkey         CNAME b2.critchley-biz.dkim.brevo.com.\ncritchley.biz             TXT  \"v=spf1 include:spf.brevo.com a:www.critchley.biz -all\""
+      }
+    },
+    {
+      "para": [
+        "Note: brevo1._domainkey uses dot+underscore (as shown in Brevo dashboard). Verify via authoritative NS: dig @ns12.zoneedit.com brevo1._domainkey.critchley.biz CNAME"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Original DNS Records (before Brevo)"
+      }
+    },
+    {
+      "codeblock": {
+        "text": "critchley.biz  TXT  \"google-site-verification=aWpZCueYy_bLwVu_IazpGGZ6CZbfyf-ARLqjZkbbpTI\"\ncritchley.biz  TXT  \"v=spf1 include:spf.protection.outlook.com a:www.critchley.biz -all\""
+      }
+    },
+    {
+      "para": [
+        "The outlook.com SPF was replaced with brevo.com. The Google verification TXT was kept."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Current Problems / Open Issues"
+      }
+    },
+    {
+      "para": [
+        "\u2022 **Brevo domain not yet verified** \u2014 DKIM verification takes up to 48h from 2026-03-01. Until verified, DKIM will not be applied and mail may hit spam.",
+        "\u2022 **4 queue emails resent \u2014 delivery unconfirmed** \u2014 The 4 stuck postfix queue messages (Re: Second poem, Re: Ping, Re: test alpha, john.envoy) were resent via Brevo using postcat + direct SMTP. Brevo returned 250 OK but end-delivery not confirmed. Check Brevo dashboard (Transactional \u2192 Email \u2192 Logs).",
+        "\u2022 **Test email delivery unconfirmed** \u2014 Test email sent to envoy_test@critchley.biz via Brevo; did not appear in IMAP inbox or popit3 run. Unclear if envoy_test@ forwards to hotmail or to the local IMAP server.",
+        "\u2022 **Postfix still running locally** \u2014 Postfix on noodle will still try to deliver any mail generated by local sendmail (e.g. cron). Orchestrator now bypasses it for envoy replies, but other local mail is unaffected.",
+        "\u2022 **300 email/day Brevo limit** \u2014 Free tier cap. Envoy generates low volume so should be fine, but worth monitoring."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Possible Next Steps"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Wait 48h and re-check Brevo domain authentication status.",
+        "\u2022 Check Brevo dashboard logs to confirm the 4 resent emails were delivered.",
+        "\u2022 Consider getting a PTR record from Vodafone (unlikely for residential).",
+        "\u2022 Consider a VPS or fixed IP for outbound mail.",
+        "\u2022 Consider Mailgun, SendGrid, or Amazon SES as Brevo alternatives if needed.",
+        "\u2022 If XOAUTH2 is ever fixed by Microsoft for personal accounts, revert to that (token script is in utils/get_smtp_token.py)."
+      ]
+    }
+  ]
+}

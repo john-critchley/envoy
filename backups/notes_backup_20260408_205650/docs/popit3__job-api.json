@@ -1,0 +1,107 @@
+{
+  "title": "Job API",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Job API \u2014 REST Interface for Job Data"
+      }
+    },
+    {
+      "para": [
+        "job_api.py provides programmatic access to the scored jobs in ~/.jobserve.gdbm. It supports three deployment modes (CLI, WSGI, FastAPI) and four output formats (JSON, CSV, YAML, XML)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Current Deployment"
+      }
+    },
+    {
+      "para": [
+        "Running as a FastAPI server on the home machine, reverse-proxied from cv.critchley.biz/jobs. Not yet set up to start on boot \u2014 either needs a systemd unit or a rewrite as a pure WSGI script behind Apache httpd."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Deployment Modes"
+      }
+    },
+    {
+      "para": [
+        "CLI: python3 job_api.py --days 14 --min-score 6 --format csv",
+        "WSGI: application(environ, start_response) callable, config via env vars JOBSERVE_DBFILE, JOBSERVE_DAYS, JOBSERVE_MIN_SCORE, JOBSERVE_REFRESH_TIMEOUT",
+        "FastAPI: uvicorn job_api:app, endpoint GET /jobs with query params ?days=&min_score=, content negotiation via Accept header. Also has GET /health."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Content Negotiation"
+      }
+    },
+    {
+      "para": [
+        "Format is selected by Accept header (WSGI/FastAPI) or --format flag (CLI).",
+        "Accept: text/csv \u2192 CSV",
+        "Accept: application/yaml \u2192 YAML (requires PyYAML)",
+        "Accept: application/xml or text/xml \u2192 XML",
+        "Default: JSON",
+        "Implemented via FORMATTERS dict mapping content-type to (formatter_fn, mime_string) and ACCEPT_MATCHERS list for header parsing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Database Locking"
+      }
+    },
+    {
+      "para": [
+        "Opens database read-only. If gdata raises GDataLockedError (another process writing), returns 503 Service Unavailable with Retry-After and Refresh headers so the client (or browser) retries automatically. The locked response is formatted in whatever content type was negotiated."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Filtering Logic"
+      }
+    },
+    {
+      "para": [
+        "Includes: scored jobs (has scored_job field) with score >= min_score from last N days.",
+        "Excludes: unclassified emails, application confirmations, unscored records.",
+        "Output fields per job: message_id, score, reference, job_title, company, age (human-readable), location, salary, date, job_url, score_reason."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Module-Level Python API"
+      }
+    },
+    {
+      "para": [
+        "get_jobs_data(db_path, days, min_score) \u2192 dict with status/count/jobs \u2014 primary programmatic interface.",
+        "get_jobs_output(db_path, days, min_score, format) \u2192 formatted string.",
+        "build_success_payload(db_path, days, min_score, accept_header) \u2192 (body, content_type) \u2014 shared by WSGI and FastAPI paths."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "TODO"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Set up auto-start (systemd unit or rewrite as Apache WSGI script)",
+        "\u2022 Add applications endpoint (currently only scored jobs are exposed)",
+        "\u2022 Consider authentication (currently open on reverse proxy)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "title": "Envoy Inbox Drain Session",
+  "version": 1,
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Inbox Drain Session"
+      }
+    },
+    {
+      "para": [
+        "Generated: 20260408T192916Z"
+      ]
+    },
+    {
+      "para": [
+        "Groups: 2"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Group 1: [drain-e2e] alpha topic"
+      }
+    },
+    {
+      "para": [
+        "Message-ID: <177567648512.45386.6586336068549225877@critchley.biz> | ",
+        "From: envoy_test@critchley.biz | ",
+        "Subject: [DRAIN-E2E] Alpha topic | ",
+        "Date: Wed, 08 Apr 2026 20:28:05 +0100"
+      ]
+    },
+    {
+      "para": [
+        "Message-ID: <177567648811.45445.9776978055516546474@critchley.biz> | ",
+        "From: envoy_test@critchley.biz | ",
+        "Subject: Re: [DRAIN-E2E] Alpha topic | ",
+        "Date: Wed, 08 Apr 2026 20:28:08 +0100"
+      ]
+    },
+    {
+      "para": [
+        "Message-ID: <177567649799.45609.14701097928450447264@critchley.biz> | ",
+        "From: envoy_test@critchley.biz | ",
+        "Subject: [DRAIN-E2E] Alpha topic | ",
+        "Date: Wed, 08 Apr 2026 20:28:17 +0100"
+      ]
+    },
+    {
+      "para": [
+        "Message-ID: <177567650174.45658.2942260175992141035@critchley.biz> | ",
+        "From: envoy_test@critchley.biz | ",
+        "Subject: Re: [DRAIN-E2E] Alpha topic | ",
+        "Date: Wed, 08 Apr 2026 20:28:21 +0100"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Group 2: [drain-e2e] beta topic"
+      }
+    },
+    {
+      "para": [
+        "Message-ID: <177567650458.45738.13245233539714157033@critchley.biz> | ",
+        "From: envoy_test@critchley.biz | ",
+        "Subject: [DRAIN-E2E] Beta topic | ",
+        "Date: Wed, 08 Apr 2026 20:28:24 +0100"
+      ]
+    }
+  ]
+}

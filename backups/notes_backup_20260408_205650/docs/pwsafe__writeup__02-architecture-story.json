@@ -1,0 +1,123 @@
+{
+  "title": "LinkedIn Article Draft \u2014 Architecture Section",
+  "content": [
+    {
+      "heading": {
+        "level": 2,
+        "text": "Designing It So Almost Nothing Changed"
+      }
+    },
+    {
+      "para": [
+        "One of the first questions was architectural: how do you add network awareness to a 20+ year old C++ codebase without turning it inside out?"
+      ]
+    },
+    {
+      "para": [
+        "pwsafe has a very clean separation between its core logic, its UI, and the operating-system layer that actually opens and closes files. After reading through the code, one detail stood out: there were only two real entry points to the filesystem \u2014 functions called FOpen and FClose."
+      ]
+    },
+    {
+      "para": [
+        "That was the hinge. If I could intercept those two calls, I wouldn\u2019t need to rewrite the core, the crypto layer, or the UI. The rest of the application could stay blissfully unaware that anything had changed."
+      ]
+    },
+    {
+      "para": [
+        "So instead of \u2018adding WebDAV everywhere\u2019, we added a small transport layer that sits underneath those two functions. If the path looks like a normal local file, everything behaves exactly as before. If the path looks like a URL, it\u2019s handed off to a dynamically loaded plugin \u2014 a small .so file that knows how to fetch and store data over a particular protocol."
+      ]
+    },
+    {
+      "para": [
+        "The beauty of that approach is that it keeps the change set conceptually small. The core still thinks it\u2019s opening a local file. In reality, the plugin downloads the database to a secure local cache, lets pwsafe work on it as usual, and then pushes changes back to the server on save."
+      ]
+    },
+    {
+      "para": [
+        "Architecturally, that decision shaped everything that followed. Instead of a \u2018WebDAV feature\u2019, we built a transport plugin system. WebDAV was just the first implementation. In theory, the same mechanism could support S3, SFTP, or anything else in the future."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Why Minimal Change Mattered"
+      }
+    },
+    {
+      "para": [
+        "Working in a mature open-source project teaches you humility. The existing code works. It\u2019s been tested by thousands of users over many years. The fastest way to introduce subtle, security-sensitive bugs is to start modifying core logic you don\u2019t fully understand."
+      ]
+    },
+    {
+      "para": [
+        "By confining the new behaviour to the operating-system abstraction layer, we reduced the blast radius. The crypto layer remained untouched. The database format didn\u2019t change. The command pattern and undo/redo system were unaffected. From the perspective of the core, it was still just reading and writing bytes."
+      ]
+    },
+    {
+      "para": [
+        "That restraint wasn\u2019t accidental. It was a design principle we returned to repeatedly: if we can solve this at the edge, don\u2019t touch the heart."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Hardest Problem: Locking Across Crashes"
+      }
+    },
+    {
+      "para": [
+        "Fetching and storing files over HTTPS is straightforward with a library like libcurl. The real complexity was locking."
+      ]
+    },
+    {
+      "para": [
+        "WebDAV supports server-side locks. When you open a database for editing, you acquire a lock token. As long as you hold that token, other clients can\u2019t overwrite the file. When you\u2019re done, you release it."
+      ]
+    },
+    {
+      "para": [
+        "That sounds simple \u2014 until you think about crashes."
+      ]
+    },
+    {
+      "para": [
+        "What happens if the application is closed abruptly? What if it\u2019s killed by the operating system? What if a signal handler runs while parts of the runtime are already being torn down?"
+      ]
+    },
+    {
+      "para": [
+        "In the original design, pwsafe used a local sidecar file (.plk) to coordinate locking. That works fine on a local filesystem. It does not work reliably over WebDAV. We needed something stronger: a guarantee that the server-side lock would always be released \u2014 even on abnormal exit."
+      ]
+    },
+    {
+      "para": [
+        "The solution was unexpectedly old-school Unix: fork a child process."
+      ]
+    },
+    {
+      "para": [
+        "On the first lock acquisition, the application spawns a small \u2018lock daemon\u2019 process connected by a Unix socket. That child process owns the WebDAV lock token. The parent \u2014 the main GUI application \u2014 never talks to the server directly about locks. It sends tiny binary messages to the child, and the child performs the network operations."
+      ]
+    },
+    {
+      "para": [
+        "Why go to that trouble? Because certain system calls (like write) are safe to use inside signal handlers. Complex network libraries are not. By isolating the lock management in a separate process, we could guarantee that if the main application crashed or was killed, the operating system would close the socket. The child would detect EOF and immediately release any locks before exiting."
+      ]
+    },
+    {
+      "para": [
+        "In other words, the safety guarantee doesn\u2019t rely on the application behaving well. It relies on the kernel cleaning up file descriptors. That\u2019s a much stronger foundation."
+      ]
+    },
+    {
+      "para": [
+        "Ironically, this tiny background process \u2014 only a few hundred lines of code \u2014 became the hardest part of the entire project. Getting inter-process communication right. Avoiding injection vulnerabilities. Handling edge cases like file descriptor inheritance. Thinking through every shutdown path."
+      ]
+    },
+    {
+      "para": [
+        "It was a reminder that in systems programming, the hardest problems are rarely about the happy path. They\u2019re about what happens when everything goes wrong."
+      ]
+    }
+  ]
+}

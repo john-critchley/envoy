@@ -1,0 +1,257 @@
+{
+  "title": "Inbox Drain \u2014 Design",
+  "version": 2,
+  "created": "2026-04-08",
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Inbox Drain \u2014 Design"
+      }
+    },
+    {
+      "para": [
+        "Multi-message inbox processing with semantic grouping. Replaces the single-email-per-wake model."
+      ]
+    },
+    {
+      "para": [
+        "Design analysis from envoy: see email 'Design discussion: multi-message inbox drain with semantic grouping' (2026-04-08) in Sent folder, or the attached inbox-drain-design-analysis.md."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Overview"
+      }
+    },
+    {
+      "para": [
+        "When envoy wakes on IMAP IDLE, instead of processing one email it drains the entire inbox in a structured session:"
+      ]
+    },
+    {
+      "para": [
+        "1. Detect and prioritise any continuation emails (process these first as Group 0)"
+      ]
+    },
+    {
+      "para": [
+        "2. Fetch all remaining UNSEEN headers from INBOX"
+      ]
+    },
+    {
+      "para": [
+        "3. Group emails by semantic subject matter (not just thread/References) \u2014 LLM decides grouping from headers; bodies loaded per group only"
+      ]
+    },
+    {
+      "para": [
+        "4. Write an inbox snapshot note (see below)"
+      ]
+    },
+    {
+      "para": [
+        "5. Process each group using the existing phase model (gathering \u2192 working \u2192 composing)"
+      ]
+    },
+    {
+      "para": [
+        "6. When all groups are done, return to IDLE"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email State Model"
+      }
+    },
+    {
+      "para": [
+        "\u2022 UNSEEN \u2014 not yet analysed this drain cycle"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 $EnvoyAnalysed keyword set \u2014 triaged by envoy, not yet fully handled"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Moved to Done/Active/etc \u2014 fully handled"
+      ]
+    },
+    {
+      "para": [
+        "The custom IMAP keyword flag $EnvoyAnalysed distinguishes 'envoy has seen this' from '\\\\Seen' (which a human read also sets). Dovecot supports custom keywords automatically \u2014 no configuration required. Set via STORE +FLAGS ($EnvoyAnalysed), cleared via STORE -FLAGS ($EnvoyAnalysed)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "New Phase: inbox_scan"
+      }
+    },
+    {
+      "para": [
+        "A new inbox_scan phase is introduced. It runs at the start of each drain cycle and is responsible for:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Detecting continuation emails and queuing them as Group 0"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Fetching UNSEEN headers (headers only, not bodies)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Grouping emails by semantic subject matter"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Writing the drain session note (see below)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Transitioning to working phase for the first group"
+      ]
+    },
+    {
+      "para": [
+        "This keeps the triage phase at single-email semantics and does not overload it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Drain Session Note"
+      }
+    },
+    {
+      "para": [
+        "Each drain cycle creates a session note:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "",
+        "body": "Key: envoy/drain/{timestamp}\nSet as bundle_key for the session"
+      }
+    },
+    {
+      "para": [
+        "Contents:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Snapshot: timestamp, total UNSEEN count, continuation count, group count"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Group definitions: group ID, Message-IDs, semantic label, status (pending/in-progress/completed)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Per-group action log (appended as blocks via patch_notes as processing proceeds)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Deferred items (if limits hit mid-drain)"
+      ]
+    },
+    {
+      "para": [
+        "Setting this as bundle_key ensures the session state auto-reloads on continuation. Grouping decisions survive iteration boundaries. When the drain completes, the note may be archived or deleted."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Grouping Rules"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Continuation emails always form Group 0, processed first"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Same thread (References chain) \u2014 always grouped together"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Same semantic topic (e.g. two job application emails from different senders) \u2014 LLM decision from headers"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Grouping rationale recorded in the session note for stability across iteration boundaries"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Soft cap: max ~20 emails per drain cycle as guardrail against inbox storms; excess left UNSEEN for next wake"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Iteration Limits"
+      }
+    },
+    {
+      "para": [
+        "Removed as of 2026-04-08. Both MAX_TOTAL_ITERATIONS and max_continuous_iterations are now None (unlimited). Set either to an int in orchestrator.py to re-enable. This was safe once the system was established and completion could be relied upon."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation Status"
+      }
+    },
+    {
+      "para": [
+        "\u2611 inbox_scan phase note (envoy/states/inbox_scan)"
+      ]
+    },
+    {
+      "para": [
+        "\u2611 Drain session note creation and management"
+      ]
+    },
+    {
+      "para": [
+        "\u2611 IMAP keyword flag support in imap_client.py (set_flags / clear_flags)"
+      ]
+    },
+    {
+      "para": [
+        "\u2611 Orchestrator: inbox_scan phase dispatch"
+      ]
+    },
+    {
+      "para": [
+        "\u2611 Orchestrator: outer drain loop (process groups until INBOX empty)"
+      ]
+    },
+    {
+      "para": [
+        "\u2611 $EnvoyAnalysed flag set after triage, cleared on move to Done"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "title": "Capability Profile \u2014 Agentic Engineering",
+  "version": 1,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Capability Profile \u2014 Agentic Engineering"
+      }
+    },
+    {
+      "para": [
+        "Parent: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer",
+            "text": "Full Stack Agentic Engineer"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "This note is a candid assessment of existing capability for use in positioning, CV writing, and interview preparation. It is written in the third person to encourage objectivity."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Summary"
+      }
+    },
+    {
+      "para": [
+        "The work already done is not preparation for agentic engineering \u2014 it is agentic engineering. Envoy is a production agentic system, built from first principles, solving a hard problem in a disciplined and original way. The gap between this and what employers currently call 'agentic AI engineering' is primarily one of vocabulary and framework familiarity, not depth of understanding."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Has Been Built"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Envoy \u2014 Email-Native Agentic Orchestration System"
+      }
+    },
+    {
+      "para": [
+        "Envoy is a fully operational, multi-phase agentic orchestration system built entirely from scratch in Python. It takes email as its communication substrate \u2014 a deliberate architectural choice \u2014 and connects a stateless LLM reasoning layer to a durable structured memory store via an explicit control loop."
+      ]
+    },
+    {
+      "para": [
+        "The architecture demonstrates clear separation of concerns that most framework-based systems obscure: the LLM reasons but does not remember; the email system carries working context and inter-agent messaging; the notes store holds durable truth. Each layer has a defined time scale and a defined responsibility. This is not the product of following a tutorial \u2014 it is the product of thinking carefully about what an agent actually needs."
+      ]
+    },
+    {
+      "para": [
+        "The phase state machine is particularly well-designed. It has seven non-terminal phases (triage, gathering, summarising, working, coding, composing, waiting) and two terminal ones. Each phase is data-driven: its instructions, its model tier, its permitted transitions, and its anti-loop behaviour are all defined in a note that the orchestrator reads at runtime. Adding a new phase requires no code change. This is the kind of extensible, inspectable design that distinguishes a systems thinker from someone assembling components."
+      ]
+    },
+    {
+      "para": [
+        "The anti-loop mechanism is a good example of original thinking under real constraints. When a naive implementation allowed the model to remain in the gathering phase indefinitely (sixteen consecutive idle iterations in one case), the solution was not to patch the prompt \u2014 it was to redesign the system so that the orchestrator gradually degrades and then removes the option to stay in the current phase, and ultimately overrides the model's choice entirely. This reflects a mature understanding of where LLM judgment can and cannot be trusted."
+      ]
+    },
+    {
+      "para": [
+        "The continuation email mechanism \u2014 serialising agent state into a MIME attachment and injecting it back into the mailbox for resumption \u2014 is a creative and practical solution to the problem of long-running tasks exceeding a single context window. It is also inherently testable and inspectable, because the state is human-readable and sits in a standard mail client."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "JSONHTL / gdata-server \u2014 Structured Agent Memory"
+      }
+    },
+    {
+      "para": [
+        "The memory layer is not an afterthought. JSONHTL is a custom document format with a hierarchical key-value store, partial editing via block operations, typed content blocks, and an HTTP API. It is what the field now calls 'long-term agent memory', built before that phrase became common in job descriptions."
+      ]
+    },
+    {
+      "para": [
+        "The design principle \u2014 that all durable facts live in the store, that the system must be rebuildable from notes alone, that emails trigger updates rather than carry truth \u2014 is a clean and defensible memory architecture. It maps directly onto what sophisticated agentic systems need: a persistent, inspectable, structured knowledge base that survives context window resets."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "pwsafe \u2014 Agentic Coding in Practice"
+      }
+    },
+    {
+      "para": [
+        "The work on pwsafe demonstrates hands-off AI-driven modification of a complex, real-world C++ codebase. This is not a toy example. It requires correctly scoping tasks, verifying outputs, managing correctness across iterations, and knowing when to intervene. It is the working pattern of a senior engineer who uses coding agents well \u2014 delegating what can be delegated, maintaining judgement about what cannot."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "MCP \u2014 Protocol Deployment"
+      }
+    },
+    {
+      "para": [
+        "Model Context Protocol has been deployed and is in active use. The ability to set up and operate MCP \u2014 even without authoring the protocol implementation \u2014 demonstrates practical familiarity with the tool-integration layer that is increasingly standard in production agentic stacks."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What This Demonstrates About Thinking Style"
+      }
+    },
+    {
+      "para": [
+        "The most significant thing about the Envoy design is what it did not do. It did not reach for a framework. It reasoned from first principles about what an agent needs \u2014 perception, reasoning, memory, communication, state management \u2014 and built each layer to do exactly one job. The result is a system that is more inspectable, more debuggable, and more deliberately architected than many framework-based equivalents."
+      ]
+    },
+    {
+      "para": [
+        "This is a double-edged quality in the job market: it can look like unfamiliarity with standard tools, or it can look like deep architectural understanding. The framing determines which. The honest case is that someone who built a stateful multi-phase agentic orchestrator with long-term memory, anti-loop mechanisms, multi-agent messaging, and a continuation protocol \u2014 from scratch \u2014 understands LangGraph's StateGraph more deeply after one afternoon with the docs than someone who has used it for months without understanding why it works."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Gaps (Honest Assessment)"
+      }
+    },
+    {
+      "para": [
+        "\u2022 LangGraph, CrewAI, AutoGen \u2014 not yet used. Framework fluency is missing. This is a real gap for keyword screening and for conversational fluency in interviews."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Vector stores / RAG \u2014 conceptually understood but not hands-on. Less critical given the coherent alternative memory model already built, but worth a working familiarity."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 LangSmith / observability tooling \u2014 not used. Easy to acquire."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Public portfolio \u2014 the work is real but not visible. No GitHub, no writeup, no demo. This limits credibility with employers who cannot see it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Positioning"
+      }
+    },
+    {
+      "para": [
+        "The strongest positioning for this profile is as a senior or architect-level agentic engineer \u2014 someone who can design and build reliable production systems, not just wire together framework components. The depth of architectural thinking in Envoy is genuine evidence for this, and it is the kind of evidence that is hard to fake."
+      ]
+    },
+    {
+      "para": [
+        "The short-term work is to close the framework vocabulary gap (LangGraph first) and make the existing work visible. Once those two things are done, the profile is competitive at a level above most candidates who entered the field through bootcamps and online courses."
+      ]
+    }
+  ]
+}

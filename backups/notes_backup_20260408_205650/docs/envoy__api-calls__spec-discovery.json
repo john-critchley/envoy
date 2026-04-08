@@ -1,0 +1,137 @@
+{
+  "title": "OpenAPI Spec Discovery",
+  "version": 1,
+  "created": "2026-03-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "OpenAPI Spec Discovery"
+      }
+    },
+    {
+      "para": [
+        "When a service's stub note does not include a ",
+        {
+          "code": "spec_url"
+        },
+        ", the orchestrator discovers it using the following order:"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Discovery Order"
+      }
+    },
+    {
+      "para": [
+        "1. **Explicit** \u2014 use ",
+        {
+          "code": "spec_url"
+        },
+        " from the stub note if present. Done."
+      ]
+    },
+    {
+      "para": [
+        "2. **Infer from docs page** \u2014 fetch ",
+        {
+          "code": "service_url/docs"
+        },
+        " (Swagger UI). Extract the spec URL from the HTML \u2014 Swagger UI always references the JSON spec it renders."
+      ]
+    },
+    {
+      "para": [
+        "3. **Guess common paths** \u2014 try in order:"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 ",
+        {
+          "code": "/openapi.json"
+        },
+        " \u2014 FastAPI default"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 ",
+        {
+          "code": "/swagger.json"
+        },
+        " \u2014 older convention"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 ",
+        {
+          "code": "/spec.json"
+        },
+        " \u2014 used by httpbin"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 ",
+        {
+          "code": "/api-docs"
+        },
+        " \u2014 Spring / Node ecosystems"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 ",
+        {
+          "code": "/v1/openapi.json"
+        },
+        ", ",
+        {
+          "code": "/api/openapi.json"
+        },
+        " \u2014 versioned paths"
+      ]
+    },
+    {
+      "para": [
+        "4. **Fail informatively** \u2014 report that spec discovery failed. User should add ",
+        {
+          "code": "spec_url"
+        },
+        " explicitly to the stub note."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Rationale for Order"
+      }
+    },
+    {
+      "para": [
+        "Inferring from the docs page (step 2) is preferred over guessing (step 3) because the docs page is self-referential by design and more likely to be correct than any assumed convention."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Stub Note Minimum"
+      }
+    },
+    {
+      "para": [
+        "A service stub note must contain at least:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "yaml",
+        "body": "service_url: http://example.com\n# spec_url is optional \u2014 discovered automatically if absent"
+      }
+    }
+  ]
+}

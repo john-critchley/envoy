@@ -1,0 +1,26 @@
+{
+  "title": "Plan \u2014 Notes Audit 2026-03-23 (Full System)",
+  "created": "2026-03-23",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Notes Audit Plan \u2014 2026-03-23"
+      }
+    },
+    {
+      "list": {
+        "ordered": true,
+        "items": [
+          "Review changelog structure: inspect envoy main page, changelog notes, improvements notes; assess gaps and recommend updates.",
+          "Review tracking system: envoy/todo, envoy/task/*, envoy/improvements/*, envoy/issues/*; assess staleness and overlap.",
+          "Audit potentially orphaned namespaces listed in email; verify linkage and recommend keep/link/cleanup actions.",
+          "Sample parent/child link consistency for envoy, JSONHTL-HTML-converter, pwsafe, Z80-sudoku-challenge, poems; check for dead hrefs.",
+          "Assess overall cohesion: stale vs current design notes, fragmentation, memory/* consistency, structural quality issues.",
+          "Write consolidated findings to envoy/audit/2026-03-23 with 5 structured sections.",
+          "Delete or promote this plan note at task completion per scratch cleanup rule."
+        ]
+      }
+    }
+  ]
+}

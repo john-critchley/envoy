@@ -1,0 +1,103 @@
+{
+  "title": "HTML Report Generation & Deployment",
+  "version": 1,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Report Generation \u2014 job_analysis_report.py"
+      }
+    },
+    {
+      "para": [
+        "Generates the HTML report at https://www.critchley.biz/JobAnalysis, run every 5 minutes during working hours by cron. Reads from ~/.jobserve.gdbm and ~/.jobserve_applications.gdbm, produces a single HTML page with three sections, and deploys via WebDAV."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Report Sections"
+      }
+    },
+    {
+      "para": [
+        "1. Scored Jobs \u2014 main table of AI-scored opportunities, sorted by score then date. Only jobs with score >= min_score (default 5) are shown.",
+        "2. Job Applications \u2014 table of application confirmations, read from the separate applications database ~/.jobserve_applications.gdbm. Newest last.",
+        "3. Unclassified Emails \u2014 debug table showing emails that didn't match any classification. Newest last."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Score Colour Coding"
+      }
+    },
+    {
+      "para": [
+        "Each row's background colour reflects the score:",
+        "10 = #d1c4e9 (lilac/purple)",
+        "9 = #b3e5fc (light blue)",
+        "8 = #c8e6c9 (light green)",
+        "7 = #fff9c4 (light yellow)",
+        "6 = #ffecb3 (light orange)",
+        "5 = #ffcdd2 (light red)",
+        "Below 5 = not shown (filtered out)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Score Reason Overlay"
+      }
+    },
+    {
+      "para": [
+        "Clicking a score cell opens a floating overlay showing the AI's reasoning. Pure CSS positioning with minimal JS for show/hide \u2014 no framework needed. The overlay is a fixed-position div that appears when the URL hash targets the job row. Mobile-responsive with media queries for small screens."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "WebDAV Deployment Pipeline"
+      }
+    },
+    {
+      "para": [
+        "1. Upload HTML to staging/JobAnalysis/jobanalysis-YYYYMMDD_HHMMSS.html on webdav.critchley.biz",
+        "2. GET https://www.critchley.biz/deploy/JobAnalysis/jobanalysis-YYYYMMDD_HHMMSS.html \u2014 this is a WSGI script on the server that copies from staging to production",
+        "3. Cleanup: keep only the 5 most recent reports in staging/, delete older ones",
+        "",
+        "Known limitation: no mechanism to delete a file from production once it has been deployed. The staging cleanup only cleans staging."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Database Cleanup (Side Effect)"
+      }
+    },
+    {
+      "para": [
+        "process_job_analysis() also performs record expiry before generating the report:",
+        "\u2022 Scored jobs older than 14 days \u2192 deleted from DB, UID returned for email deletion",
+        "\u2022 Applications older than 28 days \u2192 deleted from applications DB",
+        "\u2022 Unclassified emails \u2192 never auto-deleted"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "CLI Usage"
+      }
+    },
+    {
+      "para": [
+        "python3 job_analysis_report.py",
+        "  --db-path PATH (default ~/.jobserve.gdbm)",
+        "  --days N (default 7)",
+        "  --min-score N (default 5)",
+        "  --no-deploy (save HTML locally as job_analysis_report_debug.html instead of uploading)"
+      ]
+    }
+  ]
+}

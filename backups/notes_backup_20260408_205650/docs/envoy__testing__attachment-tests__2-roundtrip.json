@@ -1,0 +1,87 @@
+{
+  "title": "Attachment Test 2: send_continuation_email() \u2192 parse Round-trip",
+  "version": 3,
+  "created": "2026-03-16",
+  "updated": "2026-03-16",
+  "status": "passed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test 2: send_continuation_email() \u2192 parse Round-trip"
+      }
+    },
+    {
+      "para": [
+        "**Status:** PASSED 2026-03-16"
+      ]
+    },
+    {
+      "para": [
+        "Highest-priority test. Verifies that the state serialised by `send_continuation_email()` (`orchestrator.py` line ~1399) is fully recoverable by `parse_email_message()`. Catches any field name mismatches or serialisation bugs before they hit production."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Result"
+      }
+    },
+    {
+      "para": [
+        "All 14 fields round-tripped correctly through MIME encode/decode, including unicode content in `working_note` and `original_subject`. Test script: `test_attachment_roundtrip.py`."
+      ]
+    },
+    {
+      "para": [
+        "Fields confirmed: `type`, `original_message_id`, `original_subject`, `original_from`, `iteration`, `total_iterations`, `working_note` (with unicode), `gathered_note_keys`, `gathered_email_refs`, `failed_fetches`, `attempted_searches`, `bundle_key`, `current_phase`, `idle_count`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "[2026-03-16 12:36:50] INFO Sent continuation email for <orig-1@critchley.biz> (total iterations: 7)\n[2026-03-16 12:36:51] INFO Parsed continuation email: Re: Test subject with unicode \u2014 em dash (iteration 3, total 7)\nPASS \u2014 all fields round-tripped correctly"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Approach"
+      }
+    },
+    {
+      "para": [
+        "Intercept SMTP rather than actually sending. Patch `smtplib.SMTP` with a mock that captures the MIME bytes. Feed those bytes to `parse_email_message()` and assert all fields round-trip."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How to Run"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "cd ~/py/envoy && python3 test_attachment_roundtrip.py"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Success Criteria"
+      }
+    },
+    {
+      "para": [
+        "All fields in `continuation_data` survive the MIME encode/decode cycle without loss or mutation."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,510 @@
+{
+  "title": "Envoy AI Email Agent",
+  "version": 8,
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy AI Email Agent"
+      }
+    },
+    {
+      "para": [
+        "A specialized email agent configured to receive emails at ",
+        {
+          "code": "envoy@critchley.biz"
+        },
+        " for intelligent autonomous operations and decision-making support."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design Documentation"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/design-spec",
+            "text": "Design Specification"
+          }
+        },
+        " \u2014 Architecture, mailbox design, memory model, and agent behaviour"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/design-supplement",
+            "text": "Design Decisions Supplement"
+          }
+        },
+        " \u2014 Finalised decisions on mail transport, control plane, iterative processing, and safety"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/folder-design",
+            "text": "Folder System Design"
+          }
+        },
+        " \u2014 IMAP folder organization architecture, automatic creation, bootstrap discovery"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/design-phases",
+            "text": "Phase-Aware Processing Design"
+          }
+        },
+        " \u2014 State machine, RAG principle, context bundles, summarisation, per-state instruction notes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/design/imap-search-escaping",
+            "text": "IMAP Search Escaping"
+          }
+        },
+        " \u2014 RFC 3501 quoted-string escaping for IMAP search criteria (implemented 2026-03-24)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/design/attachments",
+            "text": "Attachment Handling Design"
+          }
+        },
+        " \u2014 Lazy decoding + index-based keying (planned)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/design/inbox-drain",
+            "text": "Inbox Drain Design"
+          }
+        },
+        " \u2014 Multi-message inbox processing with semantic grouping and session state (implemented; see envoy/implementation/inbox-drain)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/design/outgoing-attachments",
+            "text": "Outgoing Attachments"
+          }
+        },
+        " \u2014 LLM-driven file attachments on outgoing emails (implemented 2026-03-24)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/architecture-review",
+            "text": "Architecture Review"
+          }
+        },
+        " \u2014 envoy vs Claude Code internals (KAIROS, ULTRAPLAN, COORDINATOR MODE); AutoDream gap; agent-email parallelism idea"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/orchestrator",
+            "text": "Orchestrator Implementation"
+          }
+        },
+        " \u2014 Processing loop, IMAP architecture, phase-aware FSM, continuation emails, command line options"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/imap-client",
+            "text": "IMAP Client Module"
+          }
+        },
+        " \u2014 Simple IMAP interface using imaplib and .netrc credentials"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/code-overview",
+            "text": "Code Overview"
+          }
+        },
+        " \u2014 File map, phase-aware schema, processing flow, action dispatch, context bundles"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/start",
+            "text": "Agent Bootstrap Instructions"
+          }
+        },
+        " \u2014 Core instructions loaded into LLM context on every run"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase Instructions"
+      }
+    },
+    {
+      "para": [
+        "Per-state instruction notes, auto-loaded by the orchestrator before each LLM call. Advisory \u2014 Envoy can update these."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/states/triage",
+            "text": "envoy/states/triage"
+          }
+        },
+        " \u2014 First pass: read email, understand sender and intent, decide approach"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/states/gathering",
+            "text": "envoy/states/gathering"
+          }
+        },
+        " \u2014 Load context: fetch notes, search emails, retrieve reference material"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/states/summarising",
+            "text": "envoy/states/summarising"
+          }
+        },
+        " \u2014 Condense large docs into scratch/ notes, drop originals from context"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/states/working",
+            "text": "envoy/states/working"
+          }
+        },
+        " \u2014 General processing: analysis, research, writing"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/states/coding",
+            "text": "envoy/states/coding"
+          }
+        },
+        " \u2014 Code-writing: load existing code first, one routine per iteration"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/states/composing",
+            "text": "envoy/states/composing"
+          }
+        },
+        " \u2014 Prepare outbound emails; primary email-sending phase"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/states/waiting",
+            "text": "envoy/states/waiting"
+          }
+        },
+        " \u2014 Park until reply: dispatches send_emails immediately, sends continuation, stops run"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Features & Operations"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/continuation-emails",
+            "text": "Continuation Emails"
+          }
+        },
+        " \u2014 Pause/resume across cron runs via MIME email with JSON state attachment (bundle_key, current_phase, failed_fetches)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/mail-delivery-loop",
+            "text": "Mail Delivery Loop"
+          }
+        },
+        " \u2014 End-to-end chain: external MX \u2192 Outlook \u2192 popit3 \u2192 WebDAV \u2192 noodle IMAP \u2192 orchestrator; cron schedule"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/testing",
+            "text": "Testing Guide"
+          }
+        },
+        " \u2014 Test harness (test_orchestrator.py), scenarios, bugs found and fixed, known limitations"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/email-rewriting",
+            "text": "Email Address Rewriting"
+          }
+        },
+        " \u2014 Outbound address cleaning and mapping (e.g. bluewin.ch \u2192 critchley.biz)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/email-access",
+            "text": "Email Access Guide"
+          }
+        },
+        " \u2014 Two-stage search/fetch pattern, search_flags, headers-only search, multiple searches per iteration"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/logging",
+            "text": "Logging System"
+          }
+        },
+        " \u2014 Enhanced action logging and debug commands"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/email-organization",
+            "text": "Email Organization Guide"
+          }
+        },
+        " \u2014 Folder structure, disposition guidelines, search strategies"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/usage-guide",
+            "text": "Usage Guide"
+          }
+        },
+        " \u2014 Best practices for asking Envoy questions"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Tracking"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/todo",
+            "text": "TODO List"
+          }
+        },
+        " \u2014 Planned features and improvements"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/issues",
+            "text": "Issues"
+          }
+        },
+        " \u2014 Known issues and their status"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/cases",
+            "text": "Case Studies"
+          }
+        },
+        " \u2014 real task failures analysed for root causes and recommendations"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/improvements",
+            "text": "Improvements"
+          }
+        },
+        " \u2014 concrete code and notes changes derived from case studies"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Configuration"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Email Address: envoy@critchley.biz",
+        "\u2022 IMAP Host: imap (credentials in ~/.netrc)",
+        "\u2022 Start Note: ",
+        {
+          "link": {
+            "href": "envoy/start",
+            "text": "envoy/start"
+          }
+        },
+        "\u2022 Model Tiers: gpt-4.1-nano / gpt-4.1-mini / gpt-5.2-chat-latest",
+        "\u2022 Repository: ~/py/envoy/ (git)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Integration"
+      }
+    },
+    {
+      "para": [
+        "Integrated into ",
+        {
+          "link": {
+            "href": "popit3",
+            "text": "PopIt3"
+          }
+        },
+        " email processing pipeline. See ",
+        {
+          "link": {
+            "href": "envoy/mail-delivery-loop",
+            "text": "Mail Delivery Loop"
+          }
+        },
+        " for the full chain."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Status"
+      }
+    },
+    {
+      "para": [
+        "Phase-aware processing fully operational. 9-state FSM: triage \u2192 gathering \u2192 summarising \u2192 working \u2192 coding \u2192 composing \u2192 waiting (non-terminal) + complete + escalate (terminal). Outgoing email attachments supported as of 2026-03-24 \u2014 LLM can attach text/csv/code/markdown files to any email it sends."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/implementation/inbox-drain",
+            "text": "Inbox Drain Implementation Status"
+          }
+        },
+        " \u2014 Current shipped behavior, verification, and remaining work (updated 2026-04-08)"
+      ]
+    }
+  ]
+}

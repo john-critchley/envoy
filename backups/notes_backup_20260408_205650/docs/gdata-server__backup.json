@@ -1,0 +1,117 @@
+{
+  "title": "Backup and Archive System",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Backup and Archive System"
+      }
+    },
+    {
+      "para": [
+        "Complete backup and restore system with directory structure preservation and multiple archive formats."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Tools"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "dump_notes"
+        },
+        " - Export notes to ZIP/TAR archives with hierarchical structure"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "load_notes"
+        },
+        " - Import JSON documents from ZIP archives"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "cron integration"
+        },
+        " - Daily automated backups at 2:30 AM"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Features"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Directory structure preservation (",
+        {
+          "code": "README/keys"
+        },
+        " \u2192 ",
+        {
+          "code": "README/keys.json"
+        },
+        ")"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Root node handling (",
+        {
+          "code": "_root.json"
+        },
+        " \u2194 empty key)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Multiple formats: ZIP (default), TAR"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Module-based implementation (no subprocess dependencies)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Automated Backups"
+      }
+    },
+    {
+      "para": [
+        "Daily cron job creates dated backups:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "30 2 * * * cd /home/john/py/gdata-server && ./dump_notes backup_$(date +\\%Y-\\%m-\\%d).zip >> backup.log 2>&1"
+      }
+    },
+    {
+      "para": [
+        "Backup files: ",
+        {
+          "code": "backup_2026-02-06.zip"
+        },
+        ", ",
+        {
+          "code": "backup_2026-02-07.zip"
+        },
+        ", etc."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "title": "Python Package Management",
+  "version": 1,
+  "created": "2026-02-27",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Python Package Management"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "john/system-config",
+            "text": "john/system-config"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "pipin alias"
+      }
+    },
+    {
+      "para": [
+        "Defined in ",
+        {
+          "code": "~/.bash_aliases"
+        },
+        ":"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "alias pipin='pip install --user --break-system-packages'"
+      }
+    },
+    {
+      "para": [
+        "Use: ",
+        {
+          "code": "pipin <package>"
+        },
+        " \u2014 installs to user site, bypasses system package protection on Ubuntu 23.10+."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Network / SOCKS5 proxy"
+      }
+    },
+    {
+      "para": [
+        "If ISP DNS is blocked or unreliable, route pip through the SOCKS5 proxy:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "ALL_PROXY=socks5h://127.0.0.1:1080 pip install --user --break-system-packages <pkg>"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "socks5h"
+        },
+        " = DNS resolved through the proxy (not locally). Port 1080."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Packages installed for pwsafe test infrastructure"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "wsgidav"
+        },
+        " 4.3.3 \u2014 local WebDAV test server (DAV class 2 locking)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "cheroot"
+        },
+        " 11.1.2 \u2014 WSGI server backend for wsgidav"
+      ]
+    },
+    {
+      "para": [
+        "Installed via: ",
+        {
+          "code": "ALL_PROXY=socks5h://127.0.0.1:1080 pip install --user --break-system-packages wsgidav cheroot"
+        }
+      ]
+    }
+  ]
+}

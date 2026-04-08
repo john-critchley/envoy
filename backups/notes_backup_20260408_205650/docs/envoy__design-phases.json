@@ -1,0 +1,340 @@
+{
+  "title": "Phase-Aware Processing: State Machine Design",
+  "version": 1,
+  "updated": "2026-02-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Phase-Aware Processing: State Machine Design"
+      }
+    },
+    {
+      "para": [
+        "This document describes a proposed expansion of the Envoy processing model from its current binary gathering/complete model into a richer, phase-aware finite state machine. The goals are:",
+        "",
+        "\u2022 Allow emails to be sent at any phase, not just at completion",
+        "\u2022 Match the context provided to the LLM to the type of cognitive work it is currently doing (RAG principle)",
+        "\u2022 Support summarisation and short-term memory for managing large context",
+        "\u2022 Make all behaviour advisory and notes-driven \u2014 Envoy can update its own instructions"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The RAG Principle"
+      }
+    },
+    {
+      "para": [
+        "Retrieval-Augmented Generation (RAG) is at its core about matching context to cognitive task. When you are orienting yourself, you want broad shallow context. When you are writing code, you want focused technical context. When you are composing a reply, you want communication preferences and prior correspondence.",
+        "",
+        "Loading everything all the time defeats this: it pollutes the context window with irrelevant material and gives the LLM no structural signal about what kind of thinking it should be doing right now.",
+        "",
+        "The state machine enables RAG naturally: each state signals the current cognitive task, and the orchestrator (and the LLM itself) can load state-appropriate notes. The LLM still requests specific notes explicitly via add_notes; the state provides the default context layer on top of that."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "State Machine"
+      }
+    },
+    {
+      "para": [
+        "All non-terminal states are fully connected \u2014 the LLM may transition to any other state on each iteration. There is no enforced sequence. Transitions are advisory, determined by the LLM's understanding of what it needs to do next."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Non-Terminal States"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "triage      Initial read. Categorise the email, understand the sender, decide what type of\n            task this is and what approach it needs. No emails sent from here.\n            Auto-loads: envoy/states/triage, user context notes, CONTENTS\n\ngathering   Load context. Fetch notes, search emails, retrieve reference material.\n            Emails advisory: may send to external agents or ask user clarifying questions,\n            but final replies belong in composing or complete.\n            Auto-loads: envoy/states/gathering, thread bundle (if exists)\n\nsummarising Condense loaded context. Read fetched material, extract relevant parts into\n            short-term scratch notes, drop originals from context.\n            Emails: No.\n            Auto-loads: envoy/states/summarising\n\nworking     General processing \u2014 analysis, research, writing, decision-making.\n            write_notes heavily. Progress-update emails are acceptable.\n            Auto-loads: envoy/states/working, thread bundle\n\ncoding      Code-writing. Load existing code, plan the change, implement incrementally.\n            One routine per iteration where possible. No emails unless a question is needed.\n            Auto-loads: envoy/states/coding, thread bundle\n\ncomposing   Prepare outbound communication. Draft emails, check tone and content against\n            user preferences. Emails: yes, this is the primary email-sending state.\n            Auto-loads: envoy/states/composing, user preferences notes\n\nwaiting     Voluntarily park and wait for external input. Dispatches send_emails immediately,\n            sends a continuation email to preserve state, then stops the run.\n            Used when: question sent to user, request sent to external agent, confirmation\n            needed before proceeding. Processing resumes when the reply arrives.\n            Auto-loads: nothing (job of this state is to STOP)\n"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Terminal States"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "complete    All work done. Dispatch all remaining actions (send_emails, move_emails,\n            delete_emails, write_notes, delete_notes). Stop.\n            Auto-loads: nothing\n\nescalate    Cannot handle this. Flag for human. Stop.\n            Auto-loads: nothing\n"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Typical Flows"
+      }
+    },
+    {
+      "para": [
+        "Simple question:",
+        "  triage \u2192 composing \u2192 complete",
+        "",
+        "Research task:",
+        "  triage \u2192 gathering \u2192 gathering \u2192 summarising \u2192 working \u2192 composing \u2192 complete",
+        "",
+        "Coding task with question:",
+        "  triage \u2192 gathering \u2192 coding \u2192 coding \u2192 coding \u2192 waiting",
+        "  (reply arrives) \u2192 coding \u2192 coding \u2192 composing \u2192 complete",
+        "",
+        "External agent call (websearch@):",
+        "  triage \u2192 gathering \u2192 composing [sends search request] \u2192 waiting",
+        "  (agent replies) \u2192 gathering [loads result] \u2192 working \u2192 composing \u2192 complete"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Per-State Instruction Notes"
+      }
+    },
+    {
+      "para": [
+        "Each state name maps to a note at envoy/states/{name}. When the LLM sets a status, the orchestrator auto-loads the corresponding state note for the NEXT iteration. These notes contain the specific instructions, mindset, and guidance for that phase.",
+        "",
+        "Example envoy/states/triage might say:",
+        "  'You are a secretary deciding how an incoming request should be handled. Read the email carefully.",
+        "   Ask: who is this person, what are they asking, is this a simple question or a multi-step task,",
+        "   is there an ongoing project this relates to, does it need specialist treatment (coding, research,",
+        "   scheduling)? Set your next status to signal what kind of work is needed.'",
+        "",
+        "Example envoy/states/coding might say:",
+        "  'You are writing code. Load the existing code for this project before changing anything.",
+        "   Implement one routine per iteration, writing it to the appropriate note key.",
+        "   Before writing, state your plan in working_note. After writing, verify the logic is sound.",
+        "   Aim for working, testable code \u2014 not stubs or outlines.'",
+        "",
+        "State notes are just notes. Envoy can update them. They are not hardcoded anywhere in the orchestrator."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Context Bundles (Thread-Scoped RAG)"
+      }
+    },
+    {
+      "para": [
+        "A context bundle is a note that lists other notes to auto-load whenever this thread is active. Each ongoing task or project creates and maintains its own bundle. The bundle is the LLM's way of saying 'these are the notes that are always relevant to this subject'.",
+        "",
+        "Bundle note key pattern: bundles/{topic-slug}",
+        "",
+        "Example bundles/z80-sudoku might contain:",
+        "  notes: [projects/Z80-sudoku-challenge/index, Z80/instruction-set, projects/Z80-sudoku-challenge/plan]",
+        "",
+        "When the LLM identifies that an incoming email relates to an existing bundle (by checking CONTENTS or searching for prior threads), it loads the bundle note and the orchestrator auto-loads all listed notes at the start of each gathering iteration.",
+        "",
+        "The LLM creates the bundle note during the first triage iteration for a new topic, and adds to it during gathering as new relevant notes are discovered."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Bundle Cleanup \u2014 Open Question"
+      }
+    },
+    {
+      "para": [
+        "When should a bundle be deleted?",
+        "",
+        "Bundles must survive beyond status=complete because the thread may resume \u2014 a user may come back with follow-up requests on the same topic. Deleting on complete would destroy useful context.",
+        "",
+        "Options under consideration:",
+        "\u2022 Explicit closure: Envoy deletes the bundle only when it detects the thread is truly closed",
+        "  (email moved to Done or Archive, and the user said something like 'thanks, all done').",
+        "\u2022 Bundle flagging: Bundles carry a 'last_active' date. A periodic housekeeping run could list",
+        "  old bundles and prompt for deletion.",
+        "\u2022 Manual: Bundles persist until explicitly deleted by the user or by Envoy on instruction.",
+        "",
+        "For now: bundles persist until Envoy explicitly deletes them. The LLM should include bundle",
+        "cleanup in its completion checklist when a topic is definitively closed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Summarisation and Short-Term Memory"
+      }
+    },
+    {
+      "para": [
+        "Some loaded documents (notes, emails) contain relevant information mixed with irrelevant content. Loading the full document wastes context. Two approaches:"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Short-Term Summary Notes (Immediate)"
+      }
+    },
+    {
+      "para": [
+        "Pattern: read a large document \u2192 extract relevant parts \u2192 write to a scratch note \u2192 drop the original from context.",
+        "",
+        "The 'summarising' state is designed for this. The LLM:",
+        "1. Has fetched one or more large documents",
+        "2. Transitions to status='summarising'",
+        "3. Writes concise summaries to scratch/{topic}-{aspect} notes",
+        "4. Uses the 'drop' field to remove the originals from the active document set",
+        "5. On subsequent iterations, only the compact scratch notes are in context",
+        "6. At completion (or when the scratch material is no longer needed), deletes the scratch notes",
+        "",
+        "Scratch notes use the scratch/ key prefix by convention, making them easy to identify and clean up.",
+        "",
+        "Note: the 'drop' field already exists in the EnvoyResponse schema. Short-term summarisation",
+        "is largely implementable with current tools \u2014 it is a workflow convention, not a new feature."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Chunked Note Retrieval (Future)"
+      }
+    },
+    {
+      "para": [
+        "A future enhancement to the notes system would allow retrieving specific sections of a note by heading anchor, rather than loading the full document. This is analogous to chunk-based retrieval in traditional RAG pipelines.",
+        "",
+        "Example: instead of loading the full Z80/instruction-set note (thousands of lines), retrieve only",
+        "the section under the heading 'Bit Manipulation Instructions'.",
+        "",
+        "This would require:",
+        "\u2022 Notes system support for sub-document addressing (e.g. key#heading-slug)",
+        "\u2022 The LLM knowing what headings exist (possibly from a note's table of contents)",
+        "\u2022 Orchestrator support for partial note fetch",
+        "",
+        "Until this is built, the workaround is the summarisation pattern above: load the full note,",
+        "extract what is needed into a scratch note, drop the original."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Keeping Keys in Context Without Summarising"
+      }
+    },
+    {
+      "para": [
+        "Not every loaded document needs summarisation. Some gathering steps simply accumulate note keys in context \u2014 these notes remain available throughout the run and are pulled back into focus naturally when the LLM needs them for working or composing.",
+        "",
+        "The LLM does not need to re-fetch a note that is already in context. The document set persists across iterations within a run. The key discipline: know what is already in context (listed at the top of each iteration prompt) and do not re-request it.",
+        "",
+        "This is already supported: the iteration prompt shows the full current document set. The LLM can read this list and request only new documents."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Everything Is Notes-Driven"
+      }
+    },
+    {
+      "para": [
+        "No behaviour described in this document should be hardcoded in the orchestrator beyond the minimal mechanics (detect state, dispatch actions, send continuation for waiting). All guidance, instructions, context bundles, and conventions live in notes.",
+        "",
+        "This means:",
+        "\u2022 Envoy can update its own state instructions (envoy/states/*) if it discovers a better approach",
+        "\u2022 State instructions can differ per mailbox or per deployment",
+        "\u2022 New states can be introduced by creating a new envoy/states/{name} note \u2014 no code change required",
+        "\u2022 Context bundles are self-managing: the LLM creates, updates, and eventually deletes them",
+        "",
+        "The orchestrator's job is mechanics. The notes system's job is intelligence."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation Notes"
+      }
+    },
+    {
+      "para": [
+        "The schema change required is minimal:",
+        "\u2022 Expand the 'status' field to accept the new state names",
+        "\u2022 Allow send_emails to dispatch on any non-terminal state (remove the complete-only restriction)",
+        "\u2022 For 'waiting': dispatch send_emails immediately, then trigger auto-continuation and stop the run",
+        "\u2022 Auto-load envoy/states/{status} note at the start of each iteration",
+        "\u2022 Auto-load bundle notes when a bundle key is known (carried in continuation attachment or working_note)",
+        "",
+        "The existing model tier (next_model) hint mechanism applies naturally: state notes can recommend",
+        "a model tier. E.g. envoy/states/triage might advise 'mini' (orientation is cheap),",
+        "envoy/states/coding might advise 'full' (code quality needs the best model).",
+        "",
+        "All current behaviour for complete and escalate remains unchanged."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Open Questions"
+      }
+    },
+    {
+      "para": [
+        "1. Should 'triage' be a mandatory first iteration, or optional \u2014 only used when the LLM judges it necessary?",
+        "   Current lean: optional. Simple emails can skip straight to composing \u2192 complete.",
+        "",
+        "2. Do we need distinct 'coding' and 'working' states, or can coding be handled by working with a",
+        "   specialised state note? Current lean: keep 'coding' as a distinct state since it benefits from",
+        "   notably different auto-loaded context (existing code, test notes, reference docs).",
+        "",
+        "3. Should there be a 'planning' state before 'coding' for non-trivial changes?",
+        "   Current lean: document this in envoy/states/coding rather than add a state \u2014 keeps FSM lean.",
+        "",
+        "4. Bundle cleanup: see Bundle Cleanup section above. Decision deferred.",
+        "",
+        "5. Should the orchestrator validate state names against a known list, or accept any string and",
+        "   look for a matching envoy/states/{name} note? Current lean: accept any string \u2014 enables",
+        "   new states without code changes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Navigation"
+      }
+    },
+    {
+      "para": [
+        "Related notes: ",
+        {
+          "link": {
+            "href": "envoy/start",
+            "text": "Agent Instructions"
+          }
+        },
+        ", ",
+        {
+          "link": {
+            "href": "envoy/todo",
+            "text": "TODO"
+          }
+        },
+        ", ",
+        {
+          "link": {
+            "href": "envoy/design-spec",
+            "text": "Design Specification"
+          }
+        },
+        ", ",
+        {
+          "link": {
+            "href": "envoy/design-supplement",
+            "text": "Design Supplement"
+          }
+        }
+      ]
+    }
+  ]
+}

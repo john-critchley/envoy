@@ -1,0 +1,372 @@
+{
+  "title": "gdata-browser \u2014 Hypertext Notes Viewer",
+  "version": 5,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "gdata-browser \u2014 Hypertext Notes Viewer"
+      }
+    },
+    {
+      "para": [
+        "A wxPython-based graphical interface for browsing the JSONHTL notes system. Provides hypertext navigation, heading rendering, and metadata display in a read-only interface."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Quick Start"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "# Install dependencies\npip install wxPython requests\n\n# Run from HTTP server\npython notes_browser.py --url http://localhost:8021\n\n# Run from local GDBM file\npython notes_browser.py --gdbm-file /path/to/notes.gdbm"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Overview"
+      }
+    },
+    {
+      "para": [
+        "gdata-browser makes the notes system accessible via a graphical interface similar to a web browser. It can connect to either a running gdata HTTP server or a local GDBM database file."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Usage"
+      }
+    },
+    {
+      "para": [
+        "Command-line options:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "--url URL"
+        },
+        " \u2014 Connect to gdata HTTP server at URL"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "--gdbm-file PATH"
+        },
+        " \u2014 Open local GDBM database file"
+      ]
+    },
+    {
+      "para": [
+        "Environment variables (used if no arguments provided):"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "NOTES_URL"
+        },
+        " \u2014 HTTP server URL"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "GDBM_FILE"
+        },
+        " \u2014 Path to GDBM file"
+      ]
+    },
+    {
+      "para": [
+        "Default behaviour: Looks for ",
+        {
+          "code": ".agent_notes.gdbm"
+        },
+        " in current directory, then falls back to ",
+        {
+          "code": "http://127.0.0.1:8021"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Features"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Hypertext Navigation: Links are styled distinctly and navigate to target pages when clicked"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Heading Rendering: JSON fields named title, heading, h1 render as formatted headings; Markdown-style headings also supported"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Inline Markup: Markdown-style ",
+        {
+          "code": "**bold**"
+        },
+        ", ",
+        {
+          "code": "`code`"
+        },
+        ", and ",
+        {
+          "code": "*italic*"
+        },
+        " in text strings are rendered with appropriate formatting"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Metadata Display: System fields (created, modified, type, version) shown in separate metadata table"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Navigation History: Back/Forward buttons maintain browsing history like a web browser"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 File Menu: Open any page by name using Ctrl+O or File > Open Page"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Read-Only Interface: Safe browsing without risk of accidental modifications"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Performance and Best Practices"
+      }
+    },
+    {
+      "para": [
+        "As of version 5, the browser no longer fetches the full list of document keys (\"Total pages\") on every page navigation. This operation is expensive, especially for large note collections, and can cause unnecessary load on the server. Avoid triggering a scan of all keys unless it is critical to the coding request or user action. If you need a list of all notes, use the dedicated list function or menu item, not on every page view."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Keyboard Shortcuts"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Ctrl+O"
+        },
+        " \u2014 Open a page by name"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Ctrl+H"
+        },
+        " \u2014 Go home (root page)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Alt+Left"
+        },
+        " \u2014 Back"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Alt+Right"
+        },
+        " \u2014 Forward"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "F5"
+        },
+        " \u2014 Refresh current page"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "Ctrl+Q"
+        },
+        " \u2014 Exit application"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Architecture"
+      }
+    },
+    {
+      "para": [
+        "The browser consists of three main components:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "NotesDataSource"
+        },
+        " \u2014 Abstract data access layer supporting both GDBM and HTTP backends"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "NotesHTMLRenderer"
+        },
+        " \u2014 Converts JSON documents to displayable HTML with proper heading, link, and metadata rendering"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "NotesBrowser"
+        },
+        " \u2014 Main wxPython UI class managing navigation, menu bar, history, and HTML display"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Design Decisions"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Read-Only First: Version 1.0 focuses on safe browsing. Edit functionality can be added in future versions with appropriate safeguards."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Dual Backend Support: Supporting both HTTP and GDBM enables use cases including offline browsing and direct server integration."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Custom Navigation Protocol: Links use ",
+        {
+          "code": "navigate://"
+        },
+        " protocol to distinguish internal note navigation from external URLs."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 HTML Rendering via ",
+        {
+          "code": "wx.html.HtmlWindow"
+        },
+        ": Provides rich formatted content display with custom link handling."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Stack-Based History: Simple history stack matches familiar web browser navigation patterns."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation Status"
+      }
+    },
+    {
+      "para": [
+        "\u2713 Hypertext navigation with styled links"
+      ]
+    },
+    {
+      "para": [
+        "\u2713 Heading rendering (JSON fields and Markdown syntax)"
+      ]
+    },
+    {
+      "para": [
+        "\u2713 Metadata display in separate table"
+      ]
+    },
+    {
+      "para": [
+        "\u2713 Navigation history (back/forward)"
+      ]
+    },
+    {
+      "para": [
+        "\u2713 File > Open menu item"
+      ]
+    },
+    {
+      "para": [
+        "\u2713 Read-only browsing interface"
+      ]
+    },
+    {
+      "para": [
+        "\u2713 Refresh button and F5 shortcut"
+      ]
+    },
+    {
+      "para": [
+        "\u2713 Inline markup rendering (bold, code, italic)"
+      ]
+    },
+    {
+      "para": [
+        "\u25cb Search functionality (planned)"
+      ]
+    },
+    {
+      "para": [
+        "\u25cb Edit mode (planned)"
+      ]
+    },
+    {
+      "para": [
+        "\u25cb Backlinks/reverse references (planned)"
+      ]
+    },
+    {
+      "para": [
+        "\u25cb Note templates (planned)"
+      ]
+    }
+  ]
+}

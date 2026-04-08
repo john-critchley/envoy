@@ -1,0 +1,123 @@
+{
+  "title": "pwsafe \u2014 Cryptography",
+  "version": 1,
+  "created": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 Cryptography"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Derivation (Key Stretching)"
+      }
+    },
+    {
+      "para": [
+        "The master passphrase is never used directly. It is stretched using SHA-256 iterated hashing (a simple PBKDF-like scheme). The number of iterations (ITER) is stored in the file and has a minimum of 262,144 (raised from 2,048 in older formats). The stretched key P' is used only to protect the actual encryption keys K and L."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "File-Level Encryption (V3)"
+      }
+    },
+    {
+      "para": [
+        "Records are encrypted with ",
+        {
+          "code": "TwoFish"
+        },
+        " in CBC mode using a 256-bit random session key K. The key K itself is stored in the file encrypted under P' using TwoFish in ECB mode (blocks B1/B2). A separate 256-bit key L is used for the HMAC integrity check (blocks B3/B4)."
+      ]
+    },
+    {
+      "para": [
+        "Relevant source: ",
+        {
+          "code": "src/core/crypto/TwoFish.cpp"
+        },
+        ", ",
+        {
+          "code": "src/core/PWSfileV3.cpp"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Integrity (HMAC)"
+      }
+    },
+    {
+      "para": [
+        "The entire encrypted payload (all records and the header) is covered by an HMAC-SHA-256 keyed with L. This is checked on open, detecting truncation or tampering."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "In-Memory Field Encryption"
+      }
+    },
+    {
+      "para": [
+        "All item fields (passwords, usernames, notes, etc.) are kept encrypted in RAM at all times. Each field is encrypted with BlowFish using a per-session random key. Decryption happens only in the ",
+        {
+          "code": "Get*()"
+        },
+        " accessors and the result is never cached. This protects against memory-scraping attacks."
+      ]
+    },
+    {
+      "para": [
+        "Relevant source: ",
+        {
+          "code": "src/core/ItemField.cpp"
+        },
+        ", ",
+        {
+          "code": "src/core/Item.cpp"
+        },
+        ", ",
+        {
+          "code": "src/core/crypto/BlowFish.cpp"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Other Primitives"
+      }
+    },
+    {
+      "para": [
+        "The crypto directory also contains: AES, SHA-1, SHA-256, PBKDF2, HMAC, HOTP/TOTP (for two-factor auth), and RFC4648 Base32 decoding (for TOTP secrets)."
+      ]
+    },
+    {
+      "para": [
+        "Source: ",
+        {
+          "code": "src/core/crypto/"
+        }
+      ]
+    }
+  ]
+}

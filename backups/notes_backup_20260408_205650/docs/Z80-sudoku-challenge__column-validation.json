@@ -1,0 +1,99 @@
+{
+  "title": "Z80 Sudoku \u2014 Column Validation Routine",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Column Validation"
+      }
+    },
+    {
+      "para": [
+        "Validates a single column of the Sudoku board at $A000."
+      ]
+    },
+    {
+      "para": [
+        "Assumptions:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 HL = address of first cell in column (row 0, chosen column)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Board stored row-major, 9 bytes per row."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Low nibble (bits 0\u20133) = value (0\u20139). 0 means empty and is ignored."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Returns Z flag set if valid, NZ if duplicate found."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Algorithm"
+      }
+    },
+    {
+      "para": [
+        "Uses an 8-bit mask in register B. Bit (n-1) corresponds to digit n."
+      ]
+    },
+    {
+      "para": [
+        "For each of 9 rows:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Read cell value"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Mask low nibble"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If zero, skip"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Compute bit mask"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If already set \u2192 invalid"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Else set bit and continue"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "z80",
+        "body": "; ---------------------------------------\n; validate_column\n; HL = address of top cell of column\n; Returns Z if valid, NZ if invalid\n; Destroys: A, B, C, DE\n; ---------------------------------------\nvalidate_column:\n    ld      b,0            ; digit mask\n    ld      c,9            ; 9 rows\n\ncol_loop:\n    ld      a,(hl)         ; read cell\n    and     0x0F           ; isolate value\n    jr      z,col_next     ; skip empty\n\n    dec     a              ; convert 1-9 -> 0-8\n    ld      e,a\n    ld      a,1\n    ld      d,0\ncol_shift:\n    or      d              ; ensure flags predictable\n    jr      z,col_set      ; first iteration\ncol_set:\n    ld      a,1\n    ld      d,0\n    ld      a,1\n    ld      d,0\n    ld      a,1            ; reset A=1 before shift loop\n    ld      d,0\n    ld      a,1\n    ; compute 1 << e\n    ld      a,1\nshift_loop:\n    dec     e\n    jr      m,shift_done\n    add     a,a\n    jr      shift_loop\nshift_done:\n\n    bit     0,b            ; dummy to affect flags consistently\n    ld      d,a            ; D = bit mask\n    ld      a,b\n    and     d\n    jr      nz,col_invalid ; duplicate\n\n    ld      a,b\n    or      d\n    ld      b,a            ; update mask\n\ncol_next:\n    ld      de,9           ; move to next row (same column)\n    add     hl,de\n    dec     c\n    jr      nz,col_loop\n\n    xor     a              ; set Z flag (valid)\n    ret\n\ncol_invalid:\n    ld      a,1            ; NZ\n    ret"
+      }
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "title": "Database Layer",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Database Layer"
+      }
+    },
+    {
+      "para": [
+        "GDBM-based storage abstraction with JSON document handling and extent attribute compatibility fixes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Classes"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "gdata_local_raw"
+        },
+        " - Base GDBM wrapper with context manager support"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "gdata_local_simple"
+        },
+        " - JSON-aware document storage with automatic serialization"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Features"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Dictionary-like interface for document access"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Automatic JSON serialization/deserialization"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Context manager support for resource cleanup"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Extent attribute handling for filesystem compatibility"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "GDBM Compatibility"
+      }
+    },
+    {
+      "para": [
+        "Handles extent filesystem attributes that can cause locking issues:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Use ",
+        {
+          "code": "chattr -e file.gdbm"
+        },
+        " to remove extent attributes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Lazy database initialization prevents import-time locks"
+      ]
+    }
+  ]
+}

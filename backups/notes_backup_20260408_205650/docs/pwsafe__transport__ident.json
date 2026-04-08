@@ -1,0 +1,238 @@
+{
+  "title": "pwsafe/transport \u2014 Plugin Identity & Scheme Dispatch",
+  "version": 2,
+  "created": "2026-02-24",
+  "updated": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Plugin Identity & Scheme Dispatch"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Filename Convention (primary lookup)"
+      }
+    },
+    {
+      "para": [
+        "Plugin files are named ",
+        {
+          "code": "pwsafe-<scheme>.so"
+        },
+        " (e.g. ",
+        {
+          "code": "pwsafe-webdav.so"
+        },
+        ", ",
+        {
+          "code": "pwsafe-file.so"
+        },
+        ", ",
+        {
+          "code": "pwsafe-s3.so"
+        },
+        "). When a scheme is needed, the loader constructs the filename directly \u2014 no directory scan required."
+      ]
+    },
+    {
+      "para": [
+        "Search path (in order):\n",
+        "1. Directory containing the application binary (via ",
+        {
+          "code": "/proc/self/exe"
+        },
+        " on Linux)\n",
+        "2. Current working directory \u2014 ",
+        {
+          "code": "#ifdef DEVELOPMENT"
+        },
+        " builds only (security: avoid loading arbitrary plugins from cwd in production)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Embedded Identity String (verification)"
+      }
+    },
+    {
+      "para": [
+        "Every plugin embeds a static string. After finding the file by name, the loader verifies it before ",
+        {
+          "code": "dlopen"
+        },
+        " as a sanity check against renamed files:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "c",
+        "body": "static const char pws_transport_info[] =\n    \"PWS_TRANSPORT_INFO:1:http,https:WebDAV store via libcurl\";\n//                     ^ ^-scheme(s)-^ ^----description----^\n//                     ABI version"
+      }
+    },
+    {
+      "para": [
+        "Format: ",
+        {
+          "code": "PWS_TRANSPORT_INFO:<abi>:<scheme>[,scheme,...]:<description>"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Examples:\n",
+        {
+          "code": "PWS_TRANSPORT_INFO:1:file:Local file transport (testing)"
+        },
+        "\n",
+        {
+          "code": "PWS_TRANSPORT_INFO:1:http,https:WebDAV transport via libcurl"
+        },
+        "\n",
+        {
+          "code": "PWS_TRANSPORT_INFO:1:s3:Amazon S3 transport"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Verification is a raw-bytes scan (",
+        {
+          "code": "fopen"
+        },
+        " + ",
+        {
+          "code": "memmem"
+        },
+        ") \u2014 no ",
+        {
+          "code": "dlopen"
+        },
+        " needed. If the identity string is absent or the scheme doesn't match the filename, the file is rejected with a clear error. Readable externally with ",
+        {
+          "code": "strings pwsafe-webdav.so | grep PWS_TRANSPORT_INFO"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Load Sequence"
+      }
+    },
+    {
+      "para": [
+        "1. User enters a URL \u2014 scheme extracted (e.g. ",
+        {
+          "code": "webdav"
+        },
+        ")\n",
+        "2. Construct filename: ",
+        {
+          "code": "pwsafe-webdav.so"
+        },
+        "\n",
+        "3. Search for it in path order (app dir, then cwd if DEVELOPMENT)\n",
+        "4. If not found \u2192 popup error, offer retry; stop\n",
+        "5. Pre-scan raw bytes: verify ",
+        {
+          "code": "PWS_TRANSPORT_INFO:"
+        },
+        " string matches scheme and ABI\n",
+        "6. If mismatch \u2192 error (\"file may have been renamed\"); stop\n",
+        "7. ",
+        {
+          "code": "dlopen"
+        },
+        " the file\n",
+        "8. Call ",
+        {
+          "code": "pws_plugin_init(register_fn)"
+        },
+        "\n",
+        "9. If init fails \u2192 ",
+        {
+          "code": "dlclose"
+        },
+        ", error; stop\n",
+        "10. Plugin is live \u2014 use it for this database session"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Plugin Lifetime"
+      }
+    },
+    {
+      "para": [
+        "A plugin is loaded when its scheme is first needed and unloaded when the database using it is closed (or when the user switches to a plain file path). Only one plugin is live at a time. If the same scheme is needed again in the same session, it is reloaded."
+      ]
+    },
+    {
+      "para": [
+        "First match wins: the assumption is at most one ",
+        {
+          "code": "pwsafe-<scheme>.so"
+        },
+        " per scheme on the search path. If duplicates exist, the one in the app binary directory takes precedence."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Scheme Dispatch Rules"
+      }
+    },
+    {
+      "para": [
+        "\u2022 No prefix, or plain OS path \u2192 no plugin \u2192 existing local file code, unchanged\n",
+        "\u2022 ",
+        {
+          "code": "file:///path"
+        },
+        " \u2192 ",
+        {
+          "code": "pwsafe-file.so"
+        },
+        " (reference/test plugin)\n",
+        "\u2022 ",
+        {
+          "code": "webdav:https://host/path"
+        },
+        " \u2192 ",
+        {
+          "code": "pwsafe-webdav.so"
+        },
+        " (strips own prefix, passes ",
+        {
+          "code": "https://..."
+        },
+        " to libcurl)\n",
+        "\u2022 ",
+        {
+          "code": "s3://bucket/key"
+        },
+        " \u2192 ",
+        {
+          "code": "pwsafe-s3.so"
+        }
+      ]
+    }
+  ]
+}

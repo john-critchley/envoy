@@ -1,0 +1,451 @@
+{
+  "title": "Concrete Improvements: Code Retrieval Case (2026-02-22)",
+  "version": 2,
+  "created": "2026-02-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Concrete Improvements (2026-02-22)"
+      }
+    },
+    {
+      "para": [
+        "Derived from ",
+        {
+          "link": {
+            "href": "envoy/cases/code-delivery-failure",
+            "text": "Code Delivery and Retrieval Failure"
+          }
+        },
+        ". Two categories: code changes to orchestrator/schema, and notes changes to state instruction notes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Code Changes"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "1. Attachment Parsing (Input)"
+      }
+    },
+    {
+      "para": [
+        "Files: ",
+        {
+          "code": "orchestrator.py"
+        },
+        " (parse_email_message), ",
+        {
+          "code": "envoy_schema.py"
+        },
+        " (EnvoyResponse)"
+      ]
+    },
+    {
+      "para": [
+        "In ",
+        {
+          "code": "parse_email_message()"
+        },
+        ": scan all MIME parts. For non-text/plain, non-text/html parts, extract metadata and optionally content. Build an ",
+        {
+          "code": "available_attachments"
+        },
+        " list in the parsed email dict:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "# In parsed email dict:\n\"available_attachments\": [\n    {\n        \"filename\": \"jsonhtl_to_html.py\",\n        \"content_type\": \"text/x-python\",\n        \"size_bytes\": 5798,\n        \"readable\": True   # text type, can be loaded on request\n    },\n    {\n        \"filename\": \"diagram.png\",\n        \"content_type\": \"image/png\",\n        \"size_bytes\": 42000,\n        \"readable\": False  # binary, not yet supported\n    }\n]"
+      }
+    },
+    {
+      "para": [
+        "Text-readable types: ",
+        {
+          "code": ".py .txt .js .ts .json .yaml .yml .md .html .css .sh .rb .go .rs .java .c .h .cpp"
+        },
+        ". Store attachment bytes in a temp dict keyed by (message_id, filename) so they can be retrieved on request."
+      ]
+    },
+    {
+      "para": [
+        "Add to ",
+        {
+          "code": "EnvoyResponse"
+        },
+        " schema:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "class AttachmentFetch(BaseModel):\n    message_id: str   # Message-ID of the email\n    filename: str     # Attachment filename to load\n\nclass EnvoyResponse(BaseModel):\n    # ... existing fields ...\n    read_attachments: List[AttachmentFetch]  # Request attachment content"
+      }
+    },
+    {
+      "para": [
+        "In the gathering loop: if ",
+        {
+          "code": "read_attachments"
+        },
+        " is non-empty, load each readable attachment and add to context as:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "=== ATTACHMENT: jsonhtl_to_html.py (from <msg-id>) ===\n#!/usr/bin/env python3\n... content ..."
+      }
+    },
+    {
+      "para": [
+        "Non-readable types: log a warning, add \"ATTACHMENT filename (binary, not readable)\" to context, add to gather_results as UNSUPPORTED."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "2. Attachment Sending (Output)"
+      }
+    },
+    {
+      "para": [
+        "Files: ",
+        {
+          "code": "orchestrator.py"
+        },
+        " (send_email / deliver_via_mail), ",
+        {
+          "code": "envoy_schema.py"
+        },
+        " (EmailOut)"
+      ]
+    },
+    {
+      "para": [
+        "Add to ",
+        {
+          "code": "EmailOut"
+        },
+        ":"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "class EmailAttachment(BaseModel):\n    note_key: str    # Load content from this note\n    filename: str    # Attachment filename in the email\n\nclass EmailOut(BaseModel):\n    # ... existing fields ...\n    attachments: List[EmailAttachment]  # Files to attach"
+      }
+    },
+    {
+      "para": [
+        "In ",
+        {
+          "code": "send_email()"
+        },
+        ": if attachments are present, build a ",
+        {
+          "code": "MIMEMultipart"
+        },
+        " email, fetch each note's content, and attach as ",
+        {
+          "code": "text/plain"
+        },
+        " (or appropriate MIME type based on filename extension). The email body goes in the first ",
+        {
+          "code": "text/plain"
+        },
+        " part as usual."
+      ]
+    },
+    {
+      "para": [
+        "This enables the correct code-delivery pattern: body = \"Code is in notes at X. See attached.\", attachment = file from note."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "3. Outbound Email Length Guard"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "orchestrator.py"
+        },
+        " (dispatch_immediate_actions or send_email)"
+      ]
+    },
+    {
+      "para": [
+        "Before sending any email, check the body length. If body > 4000 chars (configurable constant ",
+        {
+          "code": "EMAIL_BODY_WARN_CHARS"
+        },
+        "):"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "EMAIL_BODY_WARN_CHARS = 4000\n\nif len(email_out.body) > EMAIL_BODY_WARN_CHARS:\n    logger.warning(\n        f\"Email to {email_out.to!r} body is {len(email_out.body)} chars \"\n        f\"(>{EMAIL_BODY_WARN_CHARS}). Consider using an attachment instead.\"\n    )"
+      }
+    },
+    {
+      "para": [
+        "Log only for now \u2014 do not silently truncate. The LLM needs to learn to use attachments instead. In future this could auto-convert the body tail to an attachment."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "4. Approach Tracking to Prevent Loops"
+      }
+    },
+    {
+      "para": [
+        "File: ",
+        {
+          "code": "orchestrator.py"
+        },
+        " (main loop)"
+      ]
+    },
+    {
+      "para": [
+        "Track which note keys and search queries have been attempted this run. Surface them in the LLM context alongside the UNAVAILABLE list from failed_fetches:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "# In main loop, alongside failed_fetches:\nattempted_searches: list[str] = []  # search queries tried this run\n\n# When building LLM context, add:\nif attempted_searches:\n    context += \"\\n=== SEARCHES TRIED THIS RUN ===\\n\"\n    for s in attempted_searches:\n        context += f\"  {s}\\n\"\n    context += \"Try a different approach if these have already failed.\\n\""
+      }
+    },
+    {
+      "para": [
+        "The existing ",
+        {
+          "code": "failed_fetches"
+        },
+        " dict already tracks note fetch failures (after 2 attempts, marks as UNAVAILABLE). Extend it to also track search query failures, and surface both to the LLM explicitly."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Notes Changes (State Instruction Updates)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "5. envoy/states/triage \u2014 Add: self-retrieval and work index"
+      }
+    },
+    {
+      "para": [
+        "Add two rules to the triage instructions:"
+      ]
+    },
+    {
+      "para": [
+        "**Self-retrieval rule**: If the user is asking about something you previously wrote, stored, or created \u2014 a note, code, a document \u2014 your first gathering action is to load that note by key. Do not search emails. Check CONTENTS or the email thread for the note key you used."
+      ]
+    },
+    {
+      "para": [
+        "**Work index rule**: For any task that will take more than one iteration, create a work index note immediately (e.g. ",
+        {
+          "code": "scratch/{topic}-index"
+        },
+        ") and set bundle_key to it. The index should list: the task description, all note keys you will use, current status. This ensures context is available on resumption without re-discovering it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "6. envoy/states/gathering \u2014 Add: notes-first, vary approach"
+      }
+    },
+    {
+      "para": [
+        "Add two rules:"
+      ]
+    },
+    {
+      "para": [
+        "**Notes-first**: If you are looking for something you created (code, a document, data), check notes before searching emails. The note key is usually visible in the email thread or in CONTENTS. If not, search CONTENTS before searching emails."
+      ]
+    },
+    {
+      "para": [
+        "**Vary approach**: Track what you have tried in working_note. If the same fetch or search has failed twice, you must try a different approach: different note key, different search terms, different folder, or escalate to ask the user. Do not repeat a failed strategy a third time."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "7. envoy/states/composing \u2014 Add: no inline code, use note references and attachments"
+      }
+    },
+    {
+      "para": [
+        "Add a rule:"
+      ]
+    },
+    {
+      "para": [
+        "**Code and documents**: Never copy code or a large document verbatim into an email body. Instead:",
+        "\u2022 Reference the note key: \"The code is stored in notes at ",
+        {
+          "code": "projects/X/code"
+        },
+        "\"",
+        "\u2022 Attach the file using the attachments field: set note_key to the note containing the code, filename to the intended filename",
+        "\u2022 Summarise what changed, but do not forward the full content",
+        "",
+        "When reporting an update to existing code: say what changed, reference the note key, attach if the user needs the file. Do not resend the entire code block in the email body."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "8. envoy/start \u2014 Add: notes are the file system"
+      }
+    },
+    {
+      "para": [
+        "Add a section to the start instructions:"
+      ]
+    },
+    {
+      "para": [
+        "**Notes are your file system. Email is the channel.**",
+        "\u2022 Code, documents, and data belong in notes \u2014 not in email bodies",
+        "\u2022 To send a file: reference its note key in the email body and attach it using the attachments field",
+        "\u2022 If something was stored in notes, you can always retrieve it \u2014 search notes before searching emails",
+        "\u2022 For multi-step tasks: create a work index note (scratch/{topic}-index) and set bundle_key to it immediately in triage. List all your working note keys in the index.",
+        "\u2022 The note is the source of truth. The email is a notification."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation Priority"
+      }
+    },
+    {
+      "table": {
+        "columns": [
+          "Item",
+          "Impact",
+          "Effort",
+          "Do first?"
+        ],
+        "rows": [
+          [
+            "Notes changes (5-8)",
+            "High \u2014 prevents the loop from recurring",
+            "Low \u2014 edit 4 notes",
+            "Yes"
+          ],
+          [
+            "Email length guard (3)",
+            "Medium \u2014 visible warning without breaking anything",
+            "Low \u2014 ~10 lines",
+            "Yes"
+          ],
+          [
+            "Approach tracking (4)",
+            "High \u2014 breaks the repetition loop",
+            "Low \u2014 ~20 lines + context string",
+            "Yes"
+          ],
+          [
+            "Attachment output (2)",
+            "High \u2014 correct code delivery pattern",
+            "Medium \u2014 MIME multipart + schema",
+            "Next"
+          ],
+          [
+            "Attachment input (1)",
+            "High \u2014 enables source file workflow",
+            "Medium \u2014 MIME parsing + schema",
+            "Next"
+          ]
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Implementation Status (updated 2026-02-22)"
+      }
+    },
+    {
+      "para": [
+        "All 8 items above are now complete. Additional improvements implemented in the same session:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **Email length guard** (",
+        {
+          "code": "EMAIL_BODY_WARN_CHARS = 4000"
+        },
+        "): implemented in dispatch_immediate_actions(). Logs WARNING before sending oversized body."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **Approach tracking** (",
+        {
+          "code": "attempted_searches"
+        },
+        "): implemented. Persisted in continuation.json. Surfaced to LLM as '=== SEARCHES TRIED THIS RUN ==='."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **Note-write repair** (",
+        {
+          "code": "_parse_note_value()"
+        },
+        "): implemented. Fixes LLM codeblock encoding bug. notes_client.write_doc() silent fallback removed. See ",
+        {
+          "link": {
+            "href": "envoy/issues/note-encoding",
+            "text": "note-encoding issue"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **Dead link recovery**: documented in ",
+        {
+          "link": {
+            "href": "README/links",
+            "text": "README/links"
+          }
+        },
+        " with two-approach procedure."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **CONTENTS stale link**: root cause of 2026-02-22 JSONHTL run failure. Rule: always update CONTENTS when renaming or deleting any note that appears there."
+      ]
+    }
+  ]
+}

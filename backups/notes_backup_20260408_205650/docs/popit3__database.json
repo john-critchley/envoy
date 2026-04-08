@@ -1,0 +1,224 @@
+{
+  "title": "Database Schema & Storage",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Database Design"
+      }
+    },
+    {
+      "para": [
+        "PopIt3 uses GNU Database Manager (GDBM) for all persistent storage. Each database is a key-value store where values are JSON documents."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Databases"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "~/.email3.mail.gdbm"
+      }
+    },
+    {
+      "para": [
+        "Raw email storage from POP3 sync",
+        "",
+        "Key: UIDL (POP3 unique ID per email)",
+        "Value: {size: bytes, mail: str} where mail is raw email decoded latin-1",
+        "",
+        "Purpose: Source of truth for all emails; enables reprocessing"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "~/.jobserve.gdbm"
+      }
+    },
+    {
+      "para": [
+        "Analyzed job opportunities and related emails",
+        "",
+        "Key: Message-ID (email header)",
+        "Value: JSON document with classification",
+        "",
+        "Contains: scored alerts, scored suggestions, unclassified emails"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "~/.jobserve_applications.gdbm"
+      }
+    },
+    {
+      "para": [
+        "Application confirmation records \u2014 INTENTIONALLY SEPARATE from the main jobs database.",
+        "",
+        "Key: Message-ID (email header)",
+        "Value: JSON document with parsed application details",
+        "",
+        "Rationale: Applications are displayed in a separate table at the bottom of the web report and have a different retention period (28 days vs 14 days for scored jobs). Keeping them in a separate DB simplifies iteration and avoids mixing concerns.",
+        "",
+        "Used by: newparser_jobserve.py (writes), job_analysis_report.py (reads for report), job_api.py (reads for API output)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "GDBM Wrapper: gdata.py"
+      }
+    },
+    {
+      "para": [
+        "Three-class hierarchy:",
+        "\u2022 gdata_raw \u2014 raw bytes access to GDBM",
+        "\u2022 gdata_simple(gdata_raw) \u2014 adds UTF-8 encoding/decoding",
+        "\u2022 gdata(gdata_simple) \u2014 adds JSON serialization/deserialization",
+        "",
+        "Typical usage: gdata(filename, mode) \u2014 values are Python dicts, automatically JSON-encoded on write and decoded on read.",
+        "",
+        "GDataLockedError: wraps EAGAIN when another process holds the lock. job_api.py catches this and returns 503 Retry-After.",
+        "",
+        "Context manager: with gdata(file) as db:"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Job Records Structure"
+      }
+    },
+    {
+      "para": [
+        "All scored jobs in ~/.jobserve.gdbm with JSON structure"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Scored Job Alert/Suggestion"
+      }
+    },
+    {
+      "para": [
+        "{",
+        "  'subject': 'Senior Python Engineer (London)',",
+        "  'date': '2026-01-22T12:30:00+00:00',",
+        "  'job_type': 'alert',  // or 'suggestion'",
+        "  'parsed_job': {",
+        "    'job_title': 'Senior Python Engineer',",
+        "    'company': 'TechCorp Inc',",
+        "    'location': 'London, UK',",
+        "    'salary': '\u00a3100-130k + benefits',",
+        "    'work_type': 'permanent',",
+        "    'description': '<html>...full job details...</html>',",
+        "    'job_url': 'https://...',",
+        "    'ref': 'TC-12345',",
+        "    'posted': '22/01/2026 18:24:45'",
+        "  },",
+        "  'scored_job': '{\"score\": 8, \"reason\": \"Strong technical match...\"}'  // string, parseable JSON",
+        "  'score': 8,  // integer 0-10",
+        "  'score_reason': 'Strong technical match with Python, good location...'",
+        "}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Job Application Record (in applications DB)"
+      }
+    },
+    {
+      "para": [
+        "{",
+        "  'subject': 'JobServe Job Application Confirmation',",
+        "  'date': '2026-01-22T14:00:00+00:00',",
+        "  'job_type': 'application',",
+        "  'parsed_application': {",
+        "    'application_id': 'APP-98765',",
+        "    'job_title': 'Senior Engineer',",
+        "    'company': 'TechCorp'",
+        "  }",
+        "}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Unclassified Email Record"
+      }
+    },
+    {
+      "para": [
+        "{",
+        "  'subject': 'Random email from JobServe',",
+        "  'date': '2026-01-20T10:00:00+00:00',",
+        "  'unclassified': {}",
+        "  // NOTE: unclassified:{} marker distinguishes from other record types",
+        "}"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Indexing Strategy"
+      }
+    },
+    {
+      "para": [
+        "Primary key: Message-ID (email header)",
+        "Allows: ",
+        "\u2022 Deduplication (same email not processed twice)",
+        "\u2022 Efficient lookup of specific job",
+        "\u2022 Email-to-record tracing",
+        "",
+        "Note: No secondary indices; linear scan for filtering by date/score"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cleanup Process"
+      }
+    },
+    {
+      "para": [
+        "Triggered by job_analysis_report.py::process_job_analysis():",
+        "",
+        "Scored jobs >14 days old:",
+        "\u2022 Deleted from ~/.jobserve.gdbm",
+        "\u2022 UIDL returned for email deletion from POP3 mailbox",
+        "",
+        "Applications >28 days old:",
+        "\u2022 Deleted from ~/.jobserve_applications.gdbm (the separate applications DB)",
+        "\u2022 UIDL returned for email deletion from POP3 mailbox",
+        "",
+        "Unclassified emails:",
+        "\u2022 Never auto-deleted (kept for debugging)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Backup & Recovery"
+      }
+    },
+    {
+      "para": [
+        "GDBM files are flat files in ~/.  Backup by copying:",
+        "cp ~/.jobserve.gdbm ~/.jobserve.gdbm.backup",
+        "cp ~/.jobserve_applications.gdbm ~/.jobserve_applications.gdbm.backup",
+        "",
+        "Recovery from raw emails:",
+        "If .jobserve.gdbm corrupted, can reprocess from ~/.email3.mail.gdbm using reprocess_output.txt or analyze_all.json"
+      ]
+    }
+  ]
+}

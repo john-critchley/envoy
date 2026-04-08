@@ -1,0 +1,113 @@
+{
+  "title": "What is a Full Stack Agentic Engineer?",
+  "version": 2,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "What is a Full Stack Agentic Engineer?"
+      }
+    },
+    {
+      "para": [
+        "Parent: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer",
+            "text": "Full Stack Agentic Engineer"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Role in Plain Terms"
+      }
+    },
+    {
+      "para": [
+        "An agentic engineer builds systems where AI models don't just answer questions \u2014 they plan, reason, use tools, and execute multi-step tasks with minimal human oversight. The 'full stack' aspect means owning the whole chain: LLM integration, orchestration layer, memory, tool wiring, APIs, and often the front-end surface too."
+      ]
+    },
+    {
+      "para": [
+        "It is distinct from: (a) ML engineers who train models, (b) traditional automation engineers who write scripts, (c) classic full-stack web engineers. It sits at the intersection of all three."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Employers Mean by the Title (2026)"
+      }
+    },
+    {
+      "para": [
+        "Job postings use several overlapping titles: Agentic AI Engineer, AI Automation Engineer, AI Agent Developer, LLM Engineer, Full Stack AI Engineer. The core job is the same: build agentic pipelines that connect LLMs to real business workflows \u2014 reading emails, updating CRMs, generating reports, taking decisions without human input."
+      ]
+    },
+    {
+      "para": [
+        "Key skills appearing consistently in JDs: Python, LangChain/LangGraph, CrewAI or AutoGen, MCP (Model Context Protocol), multi-agent orchestration, memory systems, RAG, tool-use/function calling, observability, cloud deployment."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Is the Term Stabilising?"
+      }
+    },
+    {
+      "para": [
+        "Yes. LangChain's State of Agent Engineering survey (1300+ professionals, late 2025) found 57% already have agents in production. Organisations are no longer asking whether to build agents \u2014 the question is how to deploy them reliably and at scale. Gartner predicts 40% of enterprise applications will include task-specific agents by end of 2026, up from under 5% in 2025."
+      ]
+    },
+    {
+      "para": [
+        "LangGraph has emerged as the dominant framework for stateful/multi-step agents. LangChain, CrewAI, AutoGen, and Semantic Kernel fill different niches. The ecosystem is considered mature enough that engineers are expected to know the trade-offs, not just one tool."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Stack (Typical 2026 JD)"
+      }
+    },
+    {
+      "para": [
+        "\u2022 LLM APIs: OpenAI, Anthropic (Claude), Gemini, open-source (Ollama, vLLM)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Orchestration: LangGraph (primary), LangChain, CrewAI, AutoGen"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Memory: short-term (state/checkpointing), long-term (vector stores, key-value)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Tool use / MCP: connecting agents to external APIs, databases, email, CRMs"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Observability: LangSmith or equivalent \u2014 production monitoring of agent runs"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Deployment: Docker, cloud (AWS/GCP/Azure), async Python (asyncio)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Front-end: varies \u2014 React/Next.js for user-facing; often not required for infra-side roles"
+      ]
+    }
+  ]
+}

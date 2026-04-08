@@ -1,0 +1,408 @@
+{
+  "title": "Workflow - Creating and Updating Notes",
+  "version": 5,
+  "created": "2026-02-12",
+  "updated": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Workflow - Creating and Updating Notes"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Knowledge Capture: Updating Notes When Something Is Learned"
+      }
+    },
+    {
+      "para": [
+        "This applies to all agents \u2014 Envoy, Claude, or any other LLM with write access. The bias should be forward-looking: not 'what happened?' but 'what would be useful to know next time?' Knowledge that is not persisted is lost. Knowledge that is persisted but not forward-useful is noise."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "When to capture"
+      }
+    },
+    {
+      "para": [
+        "A useful test: would answering this question again from scratch in a future session take meaningful effort? If yes, write it down. Examples of things worth capturing:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A bug was found and understood \u2014 root cause, symptoms, affected code"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A design decision was made, even informally \u2014 what was decided and why"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A limitation or constraint was discovered \u2014 e.g. an API does not support X, a library has a quirk"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A task was completed \u2014 mark it done in the relevant todo or changelog"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A preference or rule was stated by the user \u2014 e.g. 'don\u2019t strip characters, return an error instead'"
+      ]
+    },
+    {
+      "para": [
+        "Do not capture: ephemeral context (today's date, what was just said), conversational back-and-forth, or anything that will be immediately stale."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Where to put it"
+      }
+    },
+    {
+      "para": [
+        "Prefer updating an existing note over creating a new one. A bug finding goes in the relevant todo or issues note. A design decision goes in the design note for that project. A completed task gets marked done in the changelog or todo. Only create a new note if no suitable home exists \u2014 and if you do, link it from its parent."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "How to write it"
+      }
+    },
+    {
+      "para": [
+        "Be brief and factual. Write what was learned, not a transcript of how it was discovered. Use patch (append_block or replace_block) rather than rewriting the whole note. Date significant additions. If the learning contradicts something already written, update or remove the stale content \u2014 do not leave conflicting notes."
+      ]
+    },
+    {
+      "para": [
+        "This document describes the correct workflow for creating and updating notes to avoid incomplete documents and broken links."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Golden Rule: Always Re-Read Before Writing"
+      }
+    },
+    {
+      "para": [
+        "**Never write a note from memory or from an earlier read in the same session.** Always call get() immediately before put() on the same key. Notes may have been updated by another agent, by the user via CLI, or by Claude Code in the interim."
+      ]
+    },
+    {
+      "para": [
+        "This applies even if you read the note moments ago. The correct pattern is:"
+      ]
+    },
+    {
+      "para": [
+        "1. get(key) \u2014 fetch the current version"
+      ]
+    },
+    {
+      "para": [
+        "2. Make your changes to what you just received"
+      ]
+    },
+    {
+      "para": [
+        "3. put(key, updated_content) \u2014 write it back"
+      ]
+    },
+    {
+      "para": [
+        "4. get(key) again \u2014 verify the write succeeded and content is correct"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Reviewing Notes"
+      }
+    },
+    {
+      "para": [
+        "If asked to 'review', 'check', 'audit', or 'look at' a note \u2014 always call get() first, even if the note appears in your context. The user may have updated it since it was last loaded, or another agent may have changed it. Working from a stale version risks overwriting changes with old content."
+      ]
+    },
+    {
+      "para": [
+        "This is especially important when the instruction is broad, e.g. 'check everything is consistent' or 'review and update'. The natural temptation is to work from what you remember \u2014 this is exactly the pattern that causes data loss."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Patch vs Full PUT"
+      }
+    },
+    {
+      "para": [
+        "When only a small part of a note needs to change, prefer notes:patch (or the REST POST /{key} endpoint) over a full PUT rewrite. Full rewrites of large notes carry transcription risk \u2014 unchanged content can be silently corrupted or truncated."
+      ]
+    },
+    {
+      "para": [
+        "Use patch when:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Marking a single item complete (replace_block on that para)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Appending a new item or log entry (append_block)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Correcting one block without touching the rest"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Updating metadata only (patch_meta for version, updated, tags)"
+      ]
+    },
+    {
+      "para": [
+        "Use full PUT when:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Creating a new note from scratch"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Restructuring a document \u2014 reordering sections, renaming headings throughout"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The change affects more than roughly a third of the blocks"
+      ]
+    },
+    {
+      "para": [
+        "After any patch operation, call get() to verify the result, just as you would after a PUT."
+      ]
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "gdata-server/partial-editing",
+            "text": "Partial Note Editing \u2014 Design"
+          }
+        },
+        " for the full patch API specification."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Interrupted Writes and Silent Data Loss"
+      }
+    },
+    {
+      "para": [
+        "The gdata server accepts any JSON-serialisable value in a put() call, including plain strings. If a write is interrupted mid-output (e.g. the user stops the agent to prevent a bad write), the server may store a partial string rather than a complete object. The put() call may return success regardless."
+      ]
+    },
+    {
+      "para": [
+        "On the next get(), the value comes back as a string rather than an object. The note appears to exist but is broken. The key lesson: **the user having to stop an agent mid-write is itself a symptom** \u2014 it means the agent was about to write stale or wrong content. The correct prevention is re-reading before writing, so that intervention is never necessary."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "How to detect a broken write"
+      }
+    },
+    {
+      "para": [
+        "Step 4 of the write workflow (re-read to verify) is your guard. After put(), call get() and confirm:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The returned value is an object, not a string"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The title and version fields are correct"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The content array is present and complete"
+      ]
+    },
+    {
+      "para": [
+        "If the returned value is a string, the write failed or was interrupted. Rewrite with the correct content."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Creating Child Notes with Links"
+      }
+    },
+    {
+      "para": [
+        "**CORRECT ORDER: Create children first, then update parent**"
+      ]
+    },
+    {
+      "para": [
+        "When you need to create multiple related notes:"
+      ]
+    },
+    {
+      "para": [
+        "1. Create all child notes first with complete content"
+      ]
+    },
+    {
+      "para": [
+        "2. THEN update the parent page to add links to the children"
+      ]
+    },
+    {
+      "para": [
+        "3. Verify all links resolve correctly"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Updating Existing Notes"
+      }
+    },
+    {
+      "para": [
+        "When modifying an existing note:"
+      ]
+    },
+    {
+      "para": [
+        "1. get(key) \u2014 fetch the current version immediately before writing"
+      ]
+    },
+    {
+      "para": [
+        "2. Make your changes, preserving:"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 All existing links to children"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 Metadata: title, version (increment it), created, tags"
+      ]
+    },
+    {
+      "para": [
+        "   \u2022 Add updated: YYYY-MM-DD field"
+      ]
+    },
+    {
+      "para": [
+        "3. put(key, updated) \u2014 write it back"
+      ]
+    },
+    {
+      "para": [
+        "4. get(key) \u2014 verify the value came back as an object with correct content"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Quick Reference"
+      }
+    },
+    {
+      "para": [
+        "**Updating existing note:**"
+      ]
+    },
+    {
+      "para": [
+        "1. Re-read current version (immediately before writing, not from memory)"
+      ]
+    },
+    {
+      "para": [
+        "2. Preserve metadata and links"
+      ]
+    },
+    {
+      "para": [
+        "3. Increment version, add updated date"
+      ]
+    },
+    {
+      "para": [
+        "4. Upload new version"
+      ]
+    },
+    {
+      "para": [
+        "5. Re-read and verify structure (object, not string; content intact)"
+      ]
+    },
+    {
+      "para": [
+        "See also: ",
+        {
+          "link": {
+            "href": "README/orphaning",
+            "text": "Avoiding Orphaned Notes"
+          }
+        },
+        " | ",
+        {
+          "link": {
+            "href": "README/organization",
+            "text": "Organizational Conventions"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "See also: ",
+        {
+          "link": {
+            "href": "README/maintenance",
+            "text": "Notes Maintenance \u2014 keeping notes current, periodic review, spotting stale notes"
+          }
+        },
+        " for the ongoing discipline that makes this workflow useful long-term."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "title": "03 \u2014 Building with Claude Code inside a 20-year-old C++ codebase",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "03 \u2014 Building with Claude Code inside a 20-year-old C++ codebase"
+      }
+    },
+    {
+      "para": [
+        "If the WebDAV plugin were a greenfield side project, the AI collaboration story would be simple. But it wasn\u2019t. It had to fit inside pwsafe \u2014 a mature, security-sensitive C++ codebase with a long history, multiple UI front-ends, and very clear architectural boundaries between core, UI, and OS layers."
+      ]
+    },
+    {
+      "para": [
+        "That constraint changed everything. This wasn\u2019t \u2018generate me a microservice\u2019. It was \u2018help me modify a living system without breaking its design philosophy\u2019."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Understanding before generating"
+      }
+    },
+    {
+      "para": [
+        "One of the first surprises working with Claude Code was how effective it was when treated as a reader first and a writer second. Before writing any transport code, we spent time mapping the architecture: where file I/O actually enters the system, how the UI talks to the core, how commands are structured, and how locking was historically implemented."
+      ]
+    },
+    {
+      "para": [
+        "The breakthrough insight \u2014 intercepting only pws_os::FOpen and FClose \u2014 came out of that architectural reading phase. Those two functions are the only file entry points in the Unix build. If you can intercept them safely, you don\u2019t need to modify the core, the encryption layer, or the UI logic at all. Everything else remains blissfully unaware that the \u2018file\u2019 might actually be a URL."
+      ]
+    },
+    {
+      "para": [
+        "Claude was particularly strong at tracing call paths across files and summarising them back in plain English. In a large C++ codebase, that kind of orientation normally takes hours of manual grepping and note-taking. Here, it became an interactive conversation: \u2018If we change this, what else does it affect?\u2019"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Designing the plugin ABI"
+      }
+    },
+    {
+      "para": [
+        "The plugin ABI was small by design: a struct of function pointers for fetch, store, exists, lock and unlock. We iterated repeatedly on what belonged in that interface and what didn\u2019t. The rule became: keep it minimal, keep it stable, and keep error handling boring (POSIX errno values only)."
+      ]
+    },
+    {
+      "para": [
+        "What surprised me was how useful Claude was at arguing against complexity. Several early designs were more ambitious \u2014 more callbacks, more abstraction \u2014 and the model consistently pushed toward a smaller, more testable surface area. In hindsight, that constraint probably prevented a lot of future pain."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The hardest problem: the lock daemon"
+      }
+    },
+    {
+      "para": [
+        "The real stress test for AI collaboration was the lock daemon. WebDAV locking requires live network calls. But pwsafe\u2019s UnlockFile can run from signal handlers and destructors \u2014 places where most libraries (including libcurl) are unsafe. The naive design would eventually leave server locks hanging after a crash."
+      ]
+    },
+    {
+      "para": [
+        "The solution \u2014 fork a child process that owns the lock token and communicates over a Unix socket \u2014 emerged through iterative reasoning. We explored thread-based designs, in-process registries, and various shutdown hooks before converging on a separate process as the only design that satisfied async-signal-safety constraints."
+      ]
+    },
+    {
+      "para": [
+        "This was not a one-shot \u2018AI writes perfect code\u2019 moment. It was a back-and-forth: propose, critique, refine. Claude was particularly strong at enumerating edge cases: what happens on SIGKILL? What if the parent crashes? What if the child inherits file descriptors? Each question forced the design to become more robust."
+      ]
+    },
+    {
+      "para": [
+        "At the same time, it wasn\u2019t infallible. The missing SOCK_CLOEXEC flag \u2014 which would have allowed unrelated child processes to inherit the daemon socket and keep locks alive indefinitely \u2014 was only caught in a later manual self-review. That was a humbling reminder: AI reasoning is broad, but not omniscient."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Working in phases"
+      }
+    },
+    {
+      "para": [
+        "The development unfolded in six phases: infrastructure, a file:// reference plugin, UI updates, the WebDAV implementation, the lock daemon, and finally the \u2018Open URL\u2026\u2019 menu integration. Treating the work as explicit phases turned out to be critical."
+      ]
+    },
+    {
+      "para": [
+        "With Claude, each phase became a bounded problem. First make the intercept machinery work locally. Then prove the plugin ABI with a trivial file transport. Only then add real networking. This incremental approach reduced risk and made failures diagnosable."
+      ]
+    },
+    {
+      "para": [
+        "One pattern that worked well was asking the model to explain the code we had just written \u2014 sometimes line by line. If the explanation sounded confused or hand-wavy, that was often a sign the design itself was unclear."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What surprised me"
+      }
+    },
+    {
+      "para": [
+        "Three things stood out."
+      ]
+    },
+    {
+      "para": [
+        "First, speed of exploration. I could sketch three different architectural options in an afternoon and pressure-test each one conversationally. That dramatically lowered the cost of considering better designs."
+      ]
+    },
+    {
+      "para": [
+        "Second, the model\u2019s ability to hold a large mental map of the system. When we discussed the interaction between FClose, the in-memory lock registry, and the daemon\u2019s copy of the token map, it could reason across files in a way that felt closer to pair programming than autocomplete."
+      ]
+    },
+    {
+      "para": [
+        "Third, the need for discipline. It\u2019s easy to let an AI generate large swathes of code quickly. In a security-sensitive project, that\u2019s dangerous. Every non-trivial block still required human review, test coverage, and explicit reasoning about failure modes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "AI as collaborator, not replacement"
+      }
+    },
+    {
+      "para": [
+        "By the end of the project, it felt less like \u2018Claude wrote this\u2019 and more like we co-designed it. The model accelerated the mechanics \u2014 drafting code, checking invariants, suggesting edge cases \u2014 but the responsibility for architecture, threat modelling, and final judgement remained human."
+      ]
+    },
+    {
+      "para": [
+        "The most productive mental model was not \u2018AI as junior developer\u2019 or \u2018AI as magic generator\u2019, but \u2018AI as tireless design partner\u2019. It never got bored of refactoring an interface. It never complained about re-running the reasoning from first principles. But it also needed direction, constraints, and occasionally correction."
+      ]
+    },
+    {
+      "para": [
+        "In a legacy C++ codebase where small mistakes can have subtle consequences, that balance turned out to be powerful \u2014 and occasionally nerve-wracking."
+      ]
+    }
+  ]
+}

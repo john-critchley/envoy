@@ -1,0 +1,367 @@
+{
+  "title": "pwsafe \u2014 WebDAV Design",
+  "version": 2,
+  "created": "2026-02-24",
+  "updated": "2026-02-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "pwsafe \u2014 WebDAV Design"
+      }
+    },
+    {
+      "para": [
+        "See parent: ",
+        {
+          "link": {
+            "href": "pwsafe",
+            "text": "pwsafe"
+          }
+        },
+        " | See also: ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport plugin architecture"
+          }
+        },
+        " | Branch: ",
+        {
+          "code": "webdav"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Design for WebDAV read/write support. The user passes a WebDAV URL instead of a local file path. Credentials are read from ",
+        {
+          "code": "~/.netrc"
+        },
+        " (libcurl native support via ",
+        {
+          "code": "CURLOPT_NETRC"
+        },
+        "). **No changes are needed to the crypto, record-parsing, or UI layers.**"
+      ]
+    },
+    {
+      "para": [
+        "**Note on scope:** This note describes the WebDAV-specific concerns (Part 2 \u2014 the plugin). The dispatch layer, plugin interface, cache management, and offline fallback that sit beneath it (Part 1) are described in ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport plugin architecture"
+          }
+        },
+        ". The \"Layer Intercept Point\" section below predates that design and is retained for context, but the transport note is now authoritative for Part 1."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Strategy: Local Cache as Working File"
+      }
+    },
+    {
+      "para": [
+        "The fundamental design decision: **the local cache copy is the working file**. The WebDAV store is treated as the authoritative remote, but the application operates entirely against a local cached copy."
+      ]
+    },
+    {
+      "para": [
+        "Cache location: ",
+        {
+          "code": "~/.pwsafe/cache/<sha256_of_url>.psafe3"
+        },
+        " (deterministic path derived from the URL, so the same URL always maps to the same cache file). Managed by the transport dispatch layer, not the plugin."
+      ]
+    },
+    {
+      "para": [
+        "**On open:**"
+      ]
+    },
+    {
+      "para": [
+        "1. GET the file from WebDAV into the local cache path (overwriting any previous cache).\n",
+        "2. If the GET fails (server unreachable, network down): warn the user and offer to open the local cache if it exists \u2014 the session continues in **offline mode**.\n",
+        "3. Open the cache file as a normal local file. Everything above this layer is unchanged."
+      ]
+    },
+    {
+      "para": [
+        "**On save:**"
+      ]
+    },
+    {
+      "para": [
+        "1. Write to the local cache file (normal pwsafe save path, unchanged).\n",
+        "2. PUT the cache file to the WebDAV URL.\n",
+        "3. If the PUT fails: warn the user. The local cache is still saved and consistent. The user can retry or copy manually later."
+      ]
+    },
+    {
+      "para": [
+        "**Backups** (incremental ",
+        {
+          "code": ".ibak"
+        },
+        " files) are taken against the local cache path, exactly as for a local database. No changes needed to ",
+        {
+          "code": "BackupCurFile()"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "**Offline-only use:** If WebDAV is never available, the user can work entirely from the local cache, then copy it to the WebDAV store by other means (e.g., a WebDAV client, rclone) at any time."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Layer Intercept Point"
+      }
+    },
+    {
+      "para": [
+        "*(Predates the transport plugin design \u2014 see ",
+        {
+          "link": {
+            "href": "pwsafe/transport",
+            "text": "transport"
+          }
+        },
+        " for the current authoritative design of this layer.)*"
+      ]
+    },
+    {
+      "para": [
+        "All file I/O funnels through ",
+        {
+          "code": "pws_os::FOpen"
+        },
+        " / ",
+        {
+          "code": "pws_os::FClose"
+        },
+        " / ",
+        {
+          "code": "pws_os::FileExists"
+        },
+        " / ",
+        {
+          "code": "pws_os::LockFile"
+        },
+        ". These are intercepted by the transport dispatch layer; the WebDAV plugin never sees a ",
+        {
+          "code": "FILE*"
+        },
+        " directly \u2014 it only handles URLs and local paths. Everything else \u2014 ",
+        {
+          "code": "PWSfileV3"
+        },
+        ", ",
+        {
+          "code": "PWSfileV4"
+        },
+        ", ",
+        {
+          "code": "PWScore"
+        },
+        ", all crypto \u2014 is unchanged."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "WebDAV Locking"
+      }
+    },
+    {
+      "para": [
+        "On open, send an HTTP ",
+        {
+          "code": "OPTIONS"
+        },
+        " request and inspect the response:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "DAV: 2"
+        },
+        " in response headers \u2014 server supports WebDAV Class 2 (RFC 4918), which mandates ",
+        {
+          "code": "LOCK"
+        },
+        "/",
+        {
+          "code": "UNLOCK"
+        },
+        ". Use it.\n",
+        "\u2022 ",
+        {
+          "code": "Allow: LOCK"
+        },
+        " also works as a fallback indicator.\n",
+        "\u2022 If neither present: warn the user once (\"WebDAV server does not support locking; concurrent access is not protected\") and continue without locking. Result cached per-host for the session."
+      ]
+    },
+    {
+      "para": [
+        "When locking is available: send ",
+        {
+          "code": "LOCK"
+        },
+        " (exclusive, write) before GET; send ",
+        {
+          "code": "UNLOCK"
+        },
+        " after PUT or on close without save. Store the lock token from the server's ",
+        {
+          "code": "Lock-Token"
+        },
+        " response header. Honour the lock timeout \u2014 refresh if the session is long."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "URL Detection"
+      }
+    },
+    {
+      "para": [
+        "The WebDAV plugin registers for schemes ",
+        {
+          "code": "http"
+        },
+        " and ",
+        {
+          "code": "https"
+        },
+        ". URL detection (\"does this path start with a known scheme?\") is handled by the transport dispatch layer. The rest of the codebase passes ",
+        {
+          "code": "m_currfile"
+        },
+        " through unchanged \u2014 no structural changes to ",
+        {
+          "code": "PWScore"
+        },
+        " or the UI are needed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Credentials"
+      }
+    },
+    {
+      "para": [
+        "libcurl reads ",
+        {
+          "code": "~/.netrc"
+        },
+        " automatically when ",
+        {
+          "code": "CURLOPT_NETRC"
+        },
+        " is set to ",
+        {
+          "code": "CURL_NETRC_OPTIONAL"
+        },
+        ". No credential management code is needed in pwsafe itself. The user populates ",
+        {
+          "code": "~/.netrc"
+        },
+        " with the WebDAV server hostname, login, and password in the standard format."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Error Handling Summary"
+      }
+    },
+    {
+      "para": [
+        "\u2022 GET fails, no cache: fatal error \u2014 cannot open database\n",
+        "\u2022 GET fails, cache exists: warn + offer offline mode\n",
+        "\u2022 PUT fails after save: warn user; local cache is consistent; no data loss\n",
+        "\u2022 LOCK fails (network): treat as if server doesn't support locking \u2014 warn, continue\n",
+        "\u2022 UNLOCK fails: log, do not block close"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Plugin Scope (Part 2 only)"
+      }
+    },
+    {
+      "para": [
+        "With the transport architecture, the WebDAV plugin is a standalone ",
+        {
+          "code": "pwsafe-transport-webdav.so"
+        },
+        " (~300 lines) implementing the ",
+        {
+          "code": "PWSTransport"
+        },
+        " interface:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "code": "fetch"
+        },
+        " \u2014 libcurl GET to local path\n",
+        "\u2022 ",
+        {
+          "code": "store"
+        },
+        " \u2014 libcurl PUT from local path\n",
+        "\u2022 ",
+        {
+          "code": "exists"
+        },
+        " \u2014 libcurl HEAD\n",
+        "\u2022 ",
+        {
+          "code": "lock"
+        },
+        " / ",
+        {
+          "code": "unlock"
+        },
+        " \u2014 libcurl LOCK/UNLOCK (after OPTIONS probe)\n",
+        "\u2022 ",
+        {
+          "code": "pws_plugin_init"
+        },
+        " \u2014 registers for ",
+        {
+          "code": "http"
+        },
+        " and ",
+        {
+          "code": "https"
+        },
+        " schemes"
+      ]
+    },
+    {
+      "para": [
+        "The plugin links libcurl. The main pwsafe binary has no libcurl dependency."
+      ]
+    }
+  ]
+}

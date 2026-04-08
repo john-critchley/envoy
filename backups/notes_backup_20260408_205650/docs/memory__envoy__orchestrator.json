@@ -1,0 +1,349 @@
+{
+  "title": "Memory: Orchestrator",
+  "version": 5,
+  "created": "2026-02-28",
+  "updated": "2026-03-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Orchestrator"
+      }
+    },
+    {
+      "para": [
+        "Phase registry note (loaded at startup by ",
+        {
+          "code": "load_phase_registry()"
+        },
+        "): ",
+        {
+          "link": {
+            "href": "envoy/states/index",
+            "text": "envoy/states/index"
+          }
+        },
+        ". Add phases there without code changes. ",
+        {
+          "code": "TERMINAL_PHASES"
+        },
+        " stays hardcoded in ",
+        {
+          "code": "envoy_schema.py"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Thread Chain Design"
+      }
+    },
+    {
+      "para": [
+        "Full design for email thread chain feature: ",
+        {
+          "link": {
+            "href": "envoy/thread-chain-design",
+            "text": "envoy/thread-chain-design"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Phase Model"
+      }
+    },
+    {
+      "para": [
+        "triage (mini) \u2192 gathering (mini) \u2192 working (full). The phase owns the model \u2014 no per-iteration model selection.",
+        "\u2022 ",
+        {
+          "code": "triage"
+        },
+        ": read email, classify, decide approach, set bundle_key",
+        "\u2022 ",
+        {
+          "code": "gathering"
+        },
+        ": load notes, fetch emails by ID, search IMAP \u2014 notes-first rule",
+        "\u2022 ",
+        {
+          "code": "working"
+        },
+        ": analysis, writing, coding \u2014 full model (gpt-5.2-chat-latest)",
+        "Other phases: summarising, coding, composing, waiting (non-terminal); complete, escalate (terminal)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "IMAP Architecture"
+      }
+    },
+    {
+      "para": [
+        "ONE IMAP connection opened in ",
+        {
+          "code": "main()"
+        },
+        " and passed to all functions. Never open additional connections \u2014 IMAP sequence numbers are session-specific.",
+        "Functions taking client: ",
+        {
+          "code": "fetch_unread_emails"
+        },
+        ", ",
+        {
+          "code": "fetch_emails_by_id"
+        },
+        ", ",
+        {
+          "code": "search_emails_imap"
+        },
+        ", ",
+        {
+          "code": "execute_actions"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "SMTP Routing (local vs Brevo)"
+      }
+    },
+    {
+      "para": [
+        "Routing table loaded from ",
+        {
+          "code": "mail_routing.json"
+        },
+        " in the project root at startup.",
+        "Two delivery functions:",
+        "\u2022 ",
+        {
+          "code": "deliver_via_local_smtp"
+        },
+        " \u2014 localhost:25 (pomelo Postfix), no auth/TLS. Used for all internal/critchley.biz addresses.",
+        "\u2022 ",
+        {
+          "code": "deliver_via_brevo"
+        },
+        " \u2014 smtp-relay.brevo.com:587 with STARTTLS. Used for all external addresses.",
+        {
+          "code": "resolve_delivery(raw)"
+        },
+        " checks ",
+        {
+          "code": "LOCAL_SMTP_ADDRESSES"
+        },
+        " dict; if matched, returns local fn + mapped target; otherwise Brevo."
+      ]
+    },
+    {
+      "para": [
+        "ZoneEdit is the MX for critchley.biz. Routing rules:",
+        "\u2022 ",
+        {
+          "code": "john@critchley.biz"
+        },
+        " \u2014 specific ZoneEdit alias \u2192 Bluewin (Swisscom)",
+        "\u2022 ",
+        {
+          "code": "*@critchley.biz"
+        },
+        " \u2014 wildcard \u2192 Hotmail/Live.com (no individual aliases needed)",
+        "\u2022 ",
+        {
+          "code": "envoy@critchley.biz"
+        },
+        " \u2014 wildcard \u2192 Live.com \u2192 PopIt3 \u2192 Dovecot IMAP \u2192 Orchestrator",
+        "\u2022 ",
+        {
+          "code": "envoy_test@critchley.biz"
+        },
+        " \u2014 wildcard \u2192 Live.com \u2192 PopIt3 \u2192 responses/new/ (maildir)",
+        "Local SMTP only works reliably from Virgin Media home network (ISP port 25 not blocked). External addresses should stay on Brevo."
+      ]
+    },
+    {
+      "para": [
+        "To add a new internal address: edit ",
+        {
+          "code": "mail_routing.json"
+        },
+        " \u2014 no code change needed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Action Dispatch"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "dispatch_immediate_actions()"
+        },
+        " runs on every iteration: write_notes, delete_notes, send_emails.",
+        "Terminal actions (move_emails) run only on complete/escalate.",
+        "CRITICAL: if write_notes fails, send_email still fires \u2014 the model doesn't know the write failed. No action success gate yet."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Context Bundles"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "bundle_key"
+        },
+        ": per-task note key set at triage; the orchestrator auto-loads this note at the start of every iteration in the same thread.",
+        "Gathered notes and emails accumulate across iterations within a run.",
+        "Continuation emails carry bundle_key + phase + failed_fetches as a JSON attachment for cross-cron-run persistence."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Message-ID Convention"
+      }
+    },
+    {
+      "para": [
+        "Always normalise before comparing: ",
+        {
+          "code": "def _mid(s): return s.strip().strip('<>')"
+        },
+        "Email parser includes ",
+        {
+          "code": "<>"
+        },
+        "; LLM output omits them. Without normalisation every fetch appears to fail."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Daemon Mode (IMAP IDLE)"
+      }
+    },
+    {
+      "para": [
+        "Run with ",
+        {
+          "code": "--daemon"
+        },
+        " flag. Two separate IMAP connections:",
+        "\u2022 ",
+        {
+          "code": "idle_conn"
+        },
+        ": persistent, dedicated to IMAP IDLE \u2014 never used for search/fetch.",
+        "\u2022 work connection: opened fresh by ",
+        {
+          "code": "main()"
+        },
+        " for each processing batch.",
+        "Key functions: ",
+        {
+          "code": "run_daemon()"
+        },
+        " (main loop), ",
+        {
+          "code": "_daemon_process_pending()"
+        },
+        " (calls main() per batch).",
+        "IDLE timeout: 1680 s (28 min, safely under 30-min server cutoff). After timeout, reconnects and sends IDLE again.",
+        "reconnect_delay default: 5 s.",
+        "Daemon startup also calls ",
+        {
+          "code": "_daemon_process_pending()"
+        },
+        " immediately to drain any mail that arrived while it was down."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Hot-Reload"
+      }
+    },
+    {
+      "para": [
+        "On every IDLE wake (after ",
+        {
+          "code": "idle_done()"
+        },
+        "), daemon compares module mtimes to a baseline snapshot taken at startup.",
+        "If any .py in the script directory changed: log the change, close idle_conn, call ",
+        {
+          "code": "os.execv(sys.executable, sys.argv)"
+        },
+        ".",
+        {
+          "code": "os.execv"
+        },
+        " replaces the process image in-place \u2014 same PID, pidfile stays valid.",
+        "Unread mail is left for the new process to pick up immediately on its startup drain.",
+        "Order matters: check modules BEFORE calling ",
+        {
+          "code": "_daemon_process_pending"
+        },
+        " \u2014 guarantees mail is always processed with latest code.",
+        "Helper: ",
+        {
+          "code": "_module_mtimes()"
+        },
+        " returns ",
+        {
+          "code": "{filepath: mtime}"
+        },
+        " for all .py in script dir."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Log file"
+      }
+    },
+    {
+      "para": [
+        "Log is written to ",
+        {
+          "code": "envoy.log"
+        },
+        " in the script directory (previously cron.log). Set by ",
+        {
+          "code": "envoy-start.sh"
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "inject_email.py"
+      }
+    },
+    {
+      "para": [
+        "General-purpose test tool: injects RFC 2822 messages directly into Dovecot IMAP via APPEND.",
+        "Usage: ",
+        {
+          "code": "inject_email.py [subject [body]] [--from ADDR] [--to ADDR] [--folder NAME]"
+        },
+        "Default: envoy_test@ \u2192 envoy@, INBOX. No subject = uses built-in default. No body with subject = reads stdin.",
+        "Triggers IMAP IDLE notification instantly \u2014 daemon responds in under a second."
+      ]
+    }
+  ]
+}

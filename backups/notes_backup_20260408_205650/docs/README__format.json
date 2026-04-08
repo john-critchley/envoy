@@ -1,0 +1,328 @@
+{
+  "title": "Format Details",
+  "version": 4,
+  "updated": "2026-03-06",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Format Details"
+      }
+    },
+    {
+      "para": [
+        "This document covers formatting rules that extend the base JSONHTL specification."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Markdown in Strings"
+      }
+    },
+    {
+      "para": [
+        "String values within JSONHTL may contain markdown inline formatting. For example, a paragraph string may include `backtick code`, **bold**, or *emphasis* using standard markdown syntax."
+      ]
+    },
+    {
+      "para": [
+        "Where markdown and JSONHTL objects express the same thing, both are valid. For example, these are equivalent:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"para\": [\"See \", {\"code\": \"config.yaml\"}, \" for details.\"]}"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"para\": [\"See `config.yaml` for details.\"]}"
+      }
+    },
+    {
+      "para": [
+        "Similarly, a heading can be expressed as a JSONHTL block or as a markdown-formatted string within a ",
+        {
+          "code": "para"
+        },
+        " element, though the structured form is preferred for machine processing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Lists and Line Breaks"
+      }
+    },
+    {
+      "para": [
+        "Items in a ",
+        {
+          "code": "para"
+        },
+        " array are rendered inline (concatenated). To display items on separate lines, use separate ",
+        {
+          "code": "para"
+        },
+        " blocks."
+      ]
+    },
+    {
+      "para": [
+        "WRONG \u2014 items run together:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"para\": [\"1. First item\", \"2. Second item\", \"3. Third item\"]}"
+      }
+    },
+    {
+      "para": [
+        "Renders as: \"1. First item2. Second item3. Third item\""
+      ]
+    },
+    {
+      "para": [
+        "CORRECT \u2014 each item on its own line:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"para\": [\"1. First item\"]},\n{\"para\": [\"2. Second item\"]},\n{\"para\": [\"3. Third item\"]}"
+      }
+    },
+    {
+      "para": [
+        "This applies to both numbered lists and bullet lists. Each list item should be a separate ",
+        {
+          "code": "para"
+        },
+        " block."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Normalisation"
+      }
+    },
+    {
+      "para": [
+        "Systems may normalise all content to one form (structured JSONHTL objects or markdown strings). During the current phase, both coexist. A normaliser tool is planned \u2014 see ",
+        {
+          "link": {
+            "href": "Future",
+            "text": "Future"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Content Shorthand"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "content"
+        },
+        " may be a plain string instead of a list. The string ",
+        {
+          "code": "\"Just some text.\""
+        },
+        " is equivalent to ",
+        {
+          "code": "[{\"para\": [\"Just some text.\"]}]"
+        },
+        ". Parsers should normalise to list form internally."
+      ]
+    },
+    {
+      "para": [
+        "Likewise, where any value is specified as a list, a bare scalar is shorthand for a single-element list."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Tables"
+      }
+    },
+    {
+      "para": [
+        "Tabular data uses the ",
+        {
+          "code": "table"
+        },
+        " block type. A table contains ",
+        {
+          "code": "columns"
+        },
+        " (list of column header strings) and ",
+        {
+          "code": "rows"
+        },
+        " (list of rows, where each row is a list of cell values in column order)."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\n  \"table\": {\n    \"columns\": [\n      \"Layer\",\n      \"Role\"\n    ],\n    \"rows\": [\n      [\n        \"GPT\",\n        \"thinking\"\n      ],\n      [\n        \"Email\",\n        \"communication\"\n      ],\n      [\n        \"Notes DB\",\n        \"memory\"\n      ]\n    ]\n  }\n}"
+      }
+    },
+    {
+      "para": [
+        "Cell values are strings. Inline markup (bold, code, etc.) within cell strings is permitted as with ",
+        {
+          "code": "para"
+        },
+        " text."
+      ]
+    },
+    {
+      "para": [
+        "This structure maps directly to a Pandas DataFrame:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "import pandas as pd\ntable = block[\"table\"]\ndf = pd.DataFrame(table[\"rows\"], columns=table[\"columns\"])"
+      }
+    },
+    {
+      "para": [
+        "And back again:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "table_block = {\"table\": {\"columns\": list(df.columns), \"rows\": df.values.tolist()}}"
+      }
+    },
+    {
+      "para": [
+        "Tables should be used for genuinely tabular data. For simple key\u2011value pairs where only two columns exist, a series of ",
+        {
+          "code": "para"
+        },
+        " blocks may be clearer. Use judgement."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Lists"
+      }
+    },
+    {
+      "para": [
+        "Structured lists use the ",
+        {
+          "code": "list"
+        },
+        " block type. A list has an optional ",
+        {
+          "code": "label"
+        },
+        " (string), an optional ",
+        {
+          "code": "ordered"
+        },
+        " flag (boolean, default false), and an ",
+        {
+          "code": "items"
+        },
+        " array."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\n  \"list\": {\n    \"label\": \"issues\",\n    \"ordered\": false,\n    \"items\": [\n      \"A plain string item\",\n      [\"An item with \", {\"code\": \"inline elements\"}],\n      {\"id\": \"foo\", \"title\": \"An object item\", \"status\": \"open\"}\n    ]\n  }\n}"
+      }
+    },
+    {
+      "para": [
+        "Each item may be:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A **string** \u2014 plain text, markdown inline formatting permitted."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A **list of inline elements** \u2014 same content model as ",
+        {
+          "code": "para"
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 An **object** \u2014 arbitrary key-value pairs. Renderers display each pair as ",
+        {
+          "code": "key: value"
+        },
+        " within the list item. Values that look like internal note paths (containing ",
+        {
+          "code": "/"
+        },
+        ", no spaces, not http) should be rendered as navigate links."
+      ]
+    },
+    {
+      "para": [
+        "The ",
+        {
+          "code": "label"
+        },
+        ", if present, is rendered as a visible bold prefix immediately before the list. Renderers use ",
+        {
+          "code": "<ul>"
+        },
+        " for unordered and ",
+        {
+          "code": "<ol>"
+        },
+        " for ordered lists."
+      ]
+    },
+    {
+      "para": [
+        "**Human view**: the label appears as bold text, items appear as a bullet or numbered list; object items show their properties inline."
+      ]
+    },
+    {
+      "para": [
+        "**Machine view**: a dict with keys ",
+        {
+          "code": "label"
+        },
+        ", ",
+        {
+          "code": "ordered"
+        },
+        ", ",
+        {
+          "code": "items"
+        },
+        "; items are strings, inline arrays, or dicts and can be iterated and filtered directly."
+      ]
+    }
+  ]
+}

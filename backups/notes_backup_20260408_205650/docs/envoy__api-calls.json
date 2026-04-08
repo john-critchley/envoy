@@ -1,0 +1,97 @@
+{
+  "title": "API Calls \u2014 Design",
+  "version": 1,
+  "created": "2026-03-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "API Calls \u2014 Design"
+      }
+    },
+    {
+      "para": [
+        "Design for allowing the LLM to make external API calls as part of task execution. Not yet implemented."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Two Call Types"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/api-calls/types",
+            "text": "Types"
+          }
+        },
+        " \u2014 Python (registered callable) and HTTP/REST (imported service note)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "HTTP/REST Detail"
+      }
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/api-calls/flow",
+            "text": "LLM Flow"
+          }
+        },
+        " \u2014 import once; single iteration on subsequent use"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "envoy/api-calls/registration",
+            "text": "Registration"
+          }
+        },
+        " \u2014 import step: LLM reads OpenAPI spec and writes a curated service note"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Decisions"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Credentials via ~/.netrc by hostname \u2014 no credentials in schema or LLM context"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Credentials via ~/.netrc by hostname \u2014 no credentials in service note or LLM context"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Schema stored as YAML for human readability"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Service note is human-readable and editable \u2014 fix issues by tweaking the note directly"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Re-import available if the service API changes significantly"
+      ]
+    }
+  ]
+}

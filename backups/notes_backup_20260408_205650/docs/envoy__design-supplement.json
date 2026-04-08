@@ -1,0 +1,305 @@
+{
+  "title": "Envoy \u2014 Design Decisions Supplement",
+  "version": 1,
+  "created": "2026-02-09",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy \u2013 Design Decisions Supplement"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Finalised Decisions from Discussion Round 2"
+      }
+    },
+    {
+      "para": [
+        "This document supplements the original Envoy design specification. It captures decisions that are now considered settled direction."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "1. Mail Transport & Integration"
+      }
+    },
+    {
+      "para": [
+        "Envoy and PopIt3 are independent systems."
+      ]
+    },
+    {
+      "para": [
+        "Mail flow:"
+      ]
+    },
+    {
+      "para": [
+        "External \u2192 Hotmail \u2192 PopIt3 (POP3) \u2192 Dovecot (IMAP) \u2192 Envoy"
+      ]
+    },
+    {
+      "para": [
+        "Envoy only depends on IMAP and notes. How mail arrives (WebDAV/SMTP/etc.) is irrelevant."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "2. Email as Control Plane"
+      }
+    },
+    {
+      "para": [
+        "Email is both interface and audit trail."
+      ]
+    },
+    {
+      "para": [
+        "Envoy should:"
+      ]
+    },
+    {
+      "para": [
+        "- send completion/summary replies"
+      ]
+    },
+    {
+      "para": [
+        "- include what it did and why"
+      ]
+    },
+    {
+      "para": [
+        "- optionally include cost"
+      ]
+    },
+    {
+      "para": [
+        "- allow users to override by replying"
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "3. Iterative Processing Loop"
+      }
+    },
+    {
+      "para": [
+        "Processing is iterative, not single-pass."
+      ]
+    },
+    {
+      "para": [
+        "gather \u2192 gather \u2192 gather \u2192 process \u2192 act"
+      ]
+    },
+    {
+      "para": [
+        "Each step may request more documents or finish."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "4. Document Strategy"
+      }
+    },
+    {
+      "para": [
+        "Never pass full documents between steps."
+      ]
+    },
+    {
+      "para": [
+        "Pass only:"
+      ]
+    },
+    {
+      "para": [
+        "- note keys"
+      ]
+    },
+    {
+      "para": [
+        "- Message-IDs"
+      ]
+    },
+    {
+      "para": [
+        "Load content only when needed."
+      ]
+    },
+    {
+      "para": [
+        "Temporary orientation notes may be stored at:"
+      ]
+    },
+    {
+      "para": [
+        "mail/<Message-ID>/working"
+      ]
+    },
+    {
+      "para": [
+        "Deleted after completion."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "5. Structured Output Required"
+      }
+    },
+    {
+      "para": [
+        "All LLM responses must be structured JSON."
+      ]
+    },
+    {
+      "para": [
+        "No plain-text-only replies."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "6. Response Contract (conceptual)"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\n  \"status\": \"gathering | complete | escalate\",\n  \"add_notes\": [],\n  \"add_emails\": [],\n  \"drop\": [],\n  \"write_notes\": [],\n  \"move_emails\": [],\n  \"delete_emails\": [],\n  \"send_emails\": [],\n  \"working_note\": \"...\",\n  \"next_model\": \"cheap | full\",\n  \"reasoning\": \"...\"\n}"
+      }
+    },
+    {
+      "para": [
+        "Writes occur only on completion."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "7. Self\u2011Email Checkpoints"
+      }
+    },
+    {
+      "para": [
+        "After N iterations:"
+      ]
+    },
+    {
+      "para": [
+        "Envoy sends itself a continuation email containing JSON state."
+      ]
+    },
+    {
+      "para": [
+        "This enables:"
+      ]
+    },
+    {
+      "para": [
+        "- crash recovery"
+      ]
+    },
+    {
+      "para": [
+        "- pause/resume"
+      ]
+    },
+    {
+      "para": [
+        "- visible progress"
+      ]
+    },
+    {
+      "para": [
+        "- manual abort"
+      ]
+    },
+    {
+      "para": [
+        "- natural rate limiting"
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "8. Model Tiering"
+      }
+    },
+    {
+      "para": [
+        "Cheap model for gathering. Full model for reasoning."
+      ]
+    },
+    {
+      "para": [
+        "LLM selects next tier."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "9. Multi\u2011Email Handling"
+      }
+    },
+    {
+      "para": [
+        "Batch only within same thread. Otherwise process sequentially."
+      ]
+    },
+    {
+      "heading": {
+        "level": 1,
+        "text": "10. Safety Principles"
+      }
+    },
+    {
+      "para": [
+        "Design must support:"
+      ]
+    },
+    {
+      "para": [
+        "- iteration limits"
+      ]
+    },
+    {
+      "para": [
+        "- cost tracking"
+      ]
+    },
+    {
+      "para": [
+        "- idempotency"
+      ]
+    },
+    {
+      "para": [
+        "- explicit recipients"
+      ]
+    },
+    {
+      "para": [
+        "- escalation"
+      ]
+    },
+    {
+      "para": [
+        "- confirmation emails"
+      ]
+    },
+    {
+      "para": [
+        "End of supplement."
+      ]
+    }
+  ]
+}

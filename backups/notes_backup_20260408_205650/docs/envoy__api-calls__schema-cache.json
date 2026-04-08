@@ -1,0 +1,98 @@
+{
+  "title": "API Schema Caching",
+  "version": 1,
+  "created": "2026-03-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "API Schema Caching"
+      }
+    },
+    {
+      "para": [
+        "Converting an OpenAPI spec to a call/response schema requires an LLM call. The result is cached in the service's note to avoid repeating this on every use."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cache Freshness \u2014 HEAD Check"
+      }
+    },
+    {
+      "para": [
+        "Before using a cached schema, the orchestrator does a HEAD request to the spec URL and checks ",
+        {
+          "code": "ETag"
+        },
+        " or ",
+        {
+          "code": "Last-Modified"
+        },
+        " against the value stored in the cache. If unchanged, the cached schema is used directly. If changed, the spec is re-fetched and schema generation is re-run."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cache Format"
+      }
+    },
+    {
+      "para": [
+        "Stored as YAML in the service's note (human-readable for inspection). Example:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "yaml",
+        "body": "service_url: http://httpbin.org\nspec_url: http://httpbin.org/spec.json\ncached: 2026-03-22\nspec_etag: \"abc123\"\nspec_last_modified: \"Sat, 21 Mar 2026 10:00:00 GMT\"\ncall_schema:\n  # compact representation of available endpoints,\n  # parameters, and expected response shapes\nresponse_schema:\n  # error response shapes by status code"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cache Invalidation"
+      }
+    },
+    {
+      "para": [
+        "Invalidation occurs when:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 HEAD check shows ETag or Last-Modified has changed"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 LLM flags the cached schema as incorrect after receiving an unexpected response"
+      ]
+    },
+    {
+      "para": [
+        "In both cases, orchestrator re-fetches the spec and re-runs schema generation (LLM call 2 in the ",
+        {
+          "link": {
+            "href": "envoy/api-calls/flow",
+            "text": "flow"
+          }
+        },
+        ")."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Cache Key"
+      }
+    },
+    {
+      "para": [
+        "The spec URL is the cache key. Stored in the service's stub note alongside the schema, so reading the note gives both registration info and cached schema in one fetch."
+      ]
+    }
+  ]
+}

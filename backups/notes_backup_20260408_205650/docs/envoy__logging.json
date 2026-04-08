@@ -1,0 +1,107 @@
+{
+  "title": "Logging System",
+  "version": 1,
+  "created": "2026-02-12",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Logging System"
+      }
+    },
+    {
+      "para": [
+        "Enhanced logging providing complete visibility into orchestrator operations."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Log File"
+      }
+    },
+    {
+      "para": [
+        "**Location:** ~/py/envoy/cron.log"
+      ]
+    },
+    {
+      "para": [
+        "**Format:** [YYYY-MM-DD HH:MM:SS] LEVEL Message"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key Log Patterns"
+      }
+    },
+    {
+      "para": [
+        "**LLM Context:** Shows what's in context before each call - note names, email counts, working note size"
+      ]
+    },
+    {
+      "para": [
+        "**LLM Response:** Shows status (gathering/complete/escalate) and reasoning"
+      ]
+    },
+    {
+      "para": [
+        "**Action Execution:** Shows operation counts and per-item success/failure"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Enhanced Features (Added 2026-02-12)"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Action summaries showing count before operations"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Per-item logging for each email moved/deleted"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Warning messages when operations skip items"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 2-space indentation for readability"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Debug Commands"
+      }
+    },
+    {
+      "para": [
+        "Check last run: tail -100 ~/py/envoy/cron.log"
+      ]
+    },
+    {
+      "para": [
+        "Find specific email: grep \"Message-ID: <id>\" ~/py/envoy/cron.log"
+      ]
+    },
+    {
+      "para": [
+        "Check actions: grep -A 20 \"Status is 'complete'\" ~/py/envoy/cron.log | tail -30"
+      ]
+    },
+    {
+      "para": [
+        "Find errors: grep -E \"ERROR|WARNING\" ~/py/envoy/cron.log | tail -20"
+      ]
+    }
+  ]
+}

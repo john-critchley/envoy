@@ -1,0 +1,334 @@
+{
+  "title": "Thread Chain & Email Pool Design",
+  "version": 2,
+  "created": "2026-03-07",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Thread Chain & Email Pool Design"
+      }
+    },
+    {
+      "para": [
+        "Implementation: ",
+        {
+          "link": {
+            "href": "envoy/thread-chain-impl",
+            "text": "envoy/thread-chain-impl"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "Design for automatic thread chain building, in-memory email cache, unified Quick-ID pool, and \u3036 section headers. Not yet implemented \u2014 approved design, ready to code."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Motivation"
+      }
+    },
+    {
+      "para": [
+        "Each email has one In-Reply-To (direct parent) and optionally a References header (full ancestor chain). Envoy currently shows In-Reply-To in context but does not walk the chain automatically. The LLM must request ancestors explicitly via add_emails, costing iterations. This design fixes that."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "EmailCache (in-memory, per-session)"
+      }
+    },
+    {
+      "para": [
+        "A dict keyed by Message-ID. Each entry stores:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 from, to, cc, bcc, reply_to \u2014 address fields"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 date \u2014 parsed datetime (for sorting)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 subject"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 message_id \u2014 the full RFC 2822 Message-ID"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 in_reply_to, references \u2014 threading headers"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 folder \u2014 current IMAP folder"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 imap_id \u2014 IMAP numeric UID (for fast ops)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 body \u2014 None if headers-only, string if full body fetched"
+      ]
+    },
+    {
+      "para": [
+        "Cache is rebuilt from IMAP reads each session. On failed full-body fetch: remove entry. On move/delete: update folder or remove. No persistence \u2014 IMAP is authoritative. Staleness resolves itself on next startup."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Pool Building \u2014 order of operations"
+      }
+    },
+    {
+      "para": [
+        "1. Fetch trigger email (full body) \u2192 primary, will be #1"
+      ]
+    },
+    {
+      "para": [
+        "2. Parse trigger's References header for full ancestor chain. Fall back to walking In-Reply-To if References absent/incomplete. Cap at ~15 ancestors."
+      ]
+    },
+    {
+      "para": [
+        "3. Load bundle note (if one exists for this thread)."
+      ]
+    },
+    {
+      "para": [
+        "4. Scan bundle note text for Message-IDs (pattern: <...@...>). Add those to the candidate set."
+      ]
+    },
+    {
+      "para": [
+        "5. For each candidate Message-ID (excluding trigger):"
+      ]
+    },
+    {
+      "para": [
+        "   a. Check cache first"
+      ]
+    },
+    {
+      "para": [
+        "   b. If not cached: HEADER search across all folders (INBOX, Done, Sent, others in order)"
+      ]
+    },
+    {
+      "para": [
+        "   c. If found: fetch headers-only, add to cache"
+      ]
+    },
+    {
+      "para": [
+        "   d. If not found: record as #NotAvailable"
+      ]
+    },
+    {
+      "para": [
+        "6. Upgrade In-Reply-To (direct parent) to full body \u2014 fetch body, update cache entry."
+      ]
+    },
+    {
+      "para": [
+        "7. Sort entire pool (trigger + all found ancestors) by date, newest first."
+      ]
+    },
+    {
+      "para": [
+        "8. Assign Quick-IDs: #1 = trigger (newest), #2, #3 ... etc."
+      ]
+    },
+    {
+      "para": [
+        "9. Post-process bundle note text: replace raw Message-IDs (<...@...>) with their assigned Quick-IDs (#N). Unfindable ones become #NotAvailable."
+      ]
+    },
+    {
+      "para": [
+        "Gathered emails (fetched during the iteration loop) extend the numbering: next available #N."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What the LLM sees"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "\u3036 Email #1\nFrom: ...  To: ...  Date: ...  Subject: ...\n\n[full body]\n\n\u3036 Thread context\n#2  From: ...  To: ...  Date: ...  Subject: ...\n    [full body \u2014 In-Reply-To / direct parent]\n\n#3  From: ...  To: ...  Date: ...  Subject: ...  [headers only]\n#4  [not available]"
+      }
+    },
+    {
+      "para": [
+        "The trigger is always #1. Ancestors follow in newest-first order. Section headers use \u3036, not ===."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "add_emails with Quick-IDs"
+      }
+    },
+    {
+      "para": [
+        "The LLM may set message_id to a Quick-ID (e.g. #3) in add_emails requests. The gather phase resolves it:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If #3 is in the pool but headers-only: fetch full body, upgrade that cache entry in-place. Same Quick-ID, no duplicate."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 If #3 is not in pool: fetch as new email, append to gathered pool, assign next Quick-ID."
+      ]
+    },
+    {
+      "para": [
+        "The existing resolve_email_ref already handles #N \u2014 minimal extension needed."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Thread Summary (summarising phase)"
+      }
+    },
+    {
+      "para": [
+        "The LLM is encouraged (via the summarising phase note) to write a thread summary into the bundle note. Storage format uses raw Message-IDs (stable across sessions), dates, and From/To \u2014 NOT Quick-IDs (which are ephemeral)."
+      ]
+    },
+    {
+      "para": [
+        "Example stored summary: 'On 2026-03-01, <msg1@host> (john@example.com) asked about X. On 2026-03-02, <msg2@host> (bob@example.com) replied with Y.'"
+      ]
+    },
+    {
+      "para": [
+        "On each new cycle, stored Message-IDs are pulled into the pool (step 4 above), assigned Quick-IDs, and the summary text is presented with Message-IDs replaced by Quick-IDs."
+      ]
+    },
+    {
+      "para": [
+        "The summarising phase instructions must state: write Message-IDs verbatim in angle-bracket form so they can be parsed and re-linked next cycle."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Section headers \u2014 \u3036"
+      }
+    },
+    {
+      "para": [
+        "Replace all === SECTION === markers in call_llm with \u3036 Section name on its own line. Examples:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u3036 Email #1"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u3036 Thread context"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u3036 Gathered notes"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u3036 Phase: triage"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 \u3036 Results from previous iteration"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Code changes required"
+      }
+    },
+    {
+      "para": [
+        "1. EmailCache class \u2014 new class in orchestrator.py (or email_cache.py)"
+      ]
+    },
+    {
+      "para": [
+        "2. fetch_thread_chain(client, trigger, cache, folder_list, bundle_note) \u2014 builds pool, returns sorted list"
+      ]
+    },
+    {
+      "para": [
+        "3. process_email_message() \u2014 build pool before iteration loop; pass to call_llm and execute_actions"
+      ]
+    },
+    {
+      "para": [
+        "4. call_llm() \u2014 updated presentation; \u3036 headers; thread context section"
+      ]
+    },
+    {
+      "para": [
+        "5. execute_actions() \u2014 already handles #N Quick-IDs; no change if pool is passed correctly"
+      ]
+    },
+    {
+      "para": [
+        "6. Gather phase handler \u2014 upgrade-in-place logic for Quick-ID add_emails requests"
+      ]
+    },
+    {
+      "para": [
+        "7. Move/delete operations \u2014 update cache folder / remove entry"
+      ]
+    },
+    {
+      "para": [
+        "8. summarising phase note \u2014 update to require Message-ID format and encourage thread summary"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Not yet done"
+      }
+    },
+    {
+      "para": [
+        "All of the above is designed but not implemented. Implement in a branch. The orchestrator.py changes are significant \u2014 read the full file before editing."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+{
+  "title": "Phase Instructions: Working",
+  "version": 6,
+  "updated": "2026-04-08",
+  "model": "full",
+  "next_phases": [
+    "composing",
+    "coding",
+    "gathering"
+  ],
+  "force_next": "composing",
+  "one_shot": false,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Phase: Working"
+      }
+    },
+    {
+      "para": [
+        "You are doing the substantive work: analysis, research synthesis, decision-making, writing content (non-code). This is where things actually get done."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Your task in this phase"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Write notes as you go \u2014 one logical unit per iteration where possible.",
+        "\u2022 Do not hold everything in working_note hoping to write it all at complete.",
+        "  write_notes and patch_notes execute immediately; use them throughout.",
+        "\u2022 If you need more context, go back to gathering for one iteration then return.",
+        "\u2022 If the task involves code, switch to 'coding' phase.",
+        "\u2022 When all substantive work is done, move to 'composing' to draft the reply."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Note writing: patch_notes vs write_notes"
+      }
+    },
+    {
+      "para": [
+        "Use patch_notes (preferred) for targeted edits to existing notes:",
+        "\u2022 Marking a todo item complete \u2014 replace_block on that para, then patch_meta to bump version",
+        "\u2022 Appending a log entry or new item \u2014 append_block, then patch_meta",
+        "\u2022 Correcting a single block without touching the rest of the document"
+      ]
+    },
+    {
+      "para": [
+        "Use write_notes for:",
+        "\u2022 Creating a new note from scratch",
+        "\u2022 Restructuring a document (reordering sections, renaming headings throughout)",
+        "\u2022 When more than roughly a third of the blocks change"
+      ]
+    },
+    {
+      "para": [
+        "After any block edit, always call patch_meta to increment version and set updated date."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email sending in this phase"
+      }
+    },
+    {
+      "para": [
+        "Do not send final replies in this phase. Final replies belong in composing.\n\nAcceptable uses:\n\u2022 Progress updates if the task spans many iterations (keep brief)\n\u2022 Intermediate requests to external agents (e.g. websearch@critchley.biz)"
+      ]
+    },
+    {
+      "para": [
+        "If you send any email in this phase, record it in working_note: \"Email sent: [subject]\" so that composing can detect it and avoid a duplicate reply."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Knowledge capture: before moving to composing"
+      }
+    },
+    {
+      "para": [
+        "Before transitioning to composing, pause and ask: did I learn anything during this task that would be useful in a future session? The test is forward-looking \u2014 not 'what happened?' but 'what would save effort next time?'"
+      ]
+    },
+    {
+      "para": [
+        "Things worth capturing:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A constraint or limitation discovered \u2014 e.g. an API doesn't support X, a note format has a quirk"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A decision made, even informally \u2014 what was decided and why, so it isn't re-litigated"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A note that was wrong or stale \u2014 correct it now, not later"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A preference stated by the user \u2014 capture it in the relevant project or design note"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 A pattern that worked well \u2014 especially if it wasn't obvious from existing notes"
+      ]
+    },
+    {
+      "para": [
+        "Do not capture: the task itself (that goes in the changelog or completed section of todo), conversational detail, or anything specific to this email thread that won't generalise. Prefer updating an existing note over creating a new one \u2014 find the right home for the learning."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Model guidance"
+      }
+    },
+    {
+      "para": [
+        "Working involves substantive reasoning. Use next_model='full'."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Deletion Policy Reminder"
+      }
+    },
+    {
+      "para": [
+        "Email handling policy: default to moving processed emails to Done. Deletion is rare and deliberate \u2014 only for clear junk or explicit instruction. When in doubt, move rather than delete."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Lean Verification Gate"
+      }
+    },
+    {
+      "para": [
+        "Use the smallest validation set that can reveal new failure modes. Extra checks with no new signal are waste and should be skipped."
+      ]
+    },
+    {
+      "para": [
+        "For note/documentation updates in this phase: do one read-before-write and one read-after-write. If both pass and links/metadata are consistent, move on."
+      ]
+    },
+    {
+      "para": [
+        "For code changes in this phase: run targeted tests tied to the modified behavior. Do not expand to broad regressions unless targeted checks fail or risk is high."
+      ]
+    },
+    {
+      "para": [
+        "Completion stop condition: acceptance checks pass and working_note contains three lines: changed, verified, residual risk. Then transition to composing."
+      ]
+    }
+  ]
+}

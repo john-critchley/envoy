@@ -1,0 +1,229 @@
+{
+  "title": "Mail Filters - Per-Address Handlers",
+  "version": 2,
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Mail Filters - Per-Address Handler Configuration"
+      }
+    },
+    {
+      "para": [
+        "PopIt3 routes emails based on the To: header, allowing specialized processing for different recipient addresses. Each filter has distinct logic, storage, and reporting."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Filter 1: john.js@critchley.biz (Job Analysis)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Handler Module"
+      }
+    },
+    {
+      "para": [
+        "newparser_jobserve.py - Full AI-powered job analysis pipeline"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Processing"
+      }
+    },
+    {
+      "para": [
+        "Extracts job details from JobServe emails, calls OpenAI for CV matching and scoring (0-10), stores results with reasoning in ~/.jobserve.gdbm keyed by Message-ID. Handles alerts, suggestions, applications, and unclassified emails."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Output"
+      }
+    },
+    {
+      "para": [
+        "Three report tables: Scored Jobs, Job Applications, Unclassified Emails. Deployed to https://www.critchley.biz/JobAnalysis, updated hourly."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Filter 2: john.dl@critchley.biz (Gym Bookings)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Handler Module"
+      }
+    },
+    {
+      "para": [
+        "MyDavidLloydSchedule.py - Fitness class booking extraction"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Processing"
+      }
+    },
+    {
+      "para": [
+        "Parses David Lloyd booking confirmation and cancellation emails. Extracts class name, instructor, times, location, booking reference. Deduplicates by booking_reference, updates or inserts into ~/.dl.gdbm. Handles timezone normalization (UK BST/GMT)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Output"
+      }
+    },
+    {
+      "para": [
+        "HTML timetable with weekly/monthly view. Deployed to https://www.critchley.biz/DavidLloyd/timetable.html, updated on each booking/cancellation."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Filter 3: envoy@critchley.biz (AI Agent Operations)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Handler Module"
+      }
+    },
+    {
+      "para": [
+        "mailspool.py - Routes to ",
+        {
+          "link": {
+            "href": "envoy",
+            "text": "Envoy AI Agent"
+          }
+        },
+        " mailbox via WebDAV"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Processing"
+      }
+    },
+    {
+      "para": [
+        "Extract To header \u2192 route to envoy_mail_spool \u2192 store locally in ~/py/popit3/envoy/ (maildir structure) \u2192 upload to WebDAV /mail/envoy \u2192 return UIDL for POP3 deletion"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Storage"
+      }
+    },
+    {
+      "para": [
+        "Local: ~/py/popit3/envoy/ (new, cur, tmp)"
+      ]
+    },
+    {
+      "para": [
+        "Remote: /mail/envoy/ on webdav.critchley.biz"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Deletion Policy"
+      }
+    },
+    {
+      "para": [
+        "Messages deleted from POP3 after successful delivery to WebDAV (delete=True)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Filter 4: Spam Addresses (Hardcoded Blocklist)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Handler Module"
+      }
+    },
+    {
+      "para": [
+        "process_emails.py - Inline spam filtering"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Processing"
+      }
+    },
+    {
+      "para": [
+        "Check To: header against hardcoded blocklist. If matches: return success (no storage), mark for POP3 deletion, optionally log."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Filter 5: Other Addresses (Mail Spooler)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Handler Module"
+      }
+    },
+    {
+      "para": [
+        "mailspool.py - Generic mail router"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Processing"
+      }
+    },
+    {
+      "para": [
+        "Route any recipient address not matched above. Store in recipient-specific mailbox (GDBM or file-based), preserve raw MIME structure, enable search across archive."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Storage"
+      }
+    },
+    {
+      "para": [
+        "Location: ~/.mail/spools or ~/.mail/recipients/"
+      ]
+    },
+    {
+      "para": [
+        "Retention: Indefinite (user-managed cleanup)"
+      ]
+    }
+  ]
+}

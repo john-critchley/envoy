@@ -1,0 +1,329 @@
+{
+  "title": "Envoy TODO",
+  "version": 25,
+  "updated": "2026-04-08",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy TODO"
+      }
+    },
+    {
+      "para": [
+        "See also: ",
+        {
+          "link": {
+            "href": "envoy/capability-assessment",
+            "text": "Capability Assessment vs Claude Code"
+          }
+        },
+        " \u2014 analysis of envoy's strengths and gaps; informs development priorities."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Essential (Do Next)"
+      }
+    },
+    {
+      "para": [
+        "\u2705 Lazy attachment decoding + index-based keying \u2014 implemented 2026-04-08. See ",
+        {
+          "link": {
+            "href": "envoy/design/attachments",
+            "text": "Attachment Handling Design"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2610 Inbox drain with semantic grouping \u2014 see ",
+        {
+          "link": {
+            "href": "envoy/design/inbox-drain",
+            "text": "Inbox Drain Design"
+          }
+        },
+        " for full spec. Requires: inbox_scan phase, drain session note, $EnvoyAnalysed IMAP keyword, outer drain loop in orchestrator."
+      ]
+    },
+    {
+      "para": [
+        "Let LLM decide result limit via schema. Add ability to check message sizes before fetching. Prevents context overflow from large emails."
+      ]
+    },
+    {
+      "para": [
+        "\u2610 Progressive email summarization for large result sets"
+      ]
+    },
+    {
+      "para": [
+        "When many emails need processing, summarize in batches. Write intermediate summaries to notes. Final iteration reads summary notes instead of all emails. Optimizes context window usage for large email volumes. IMPORTANT: Summaries must include Message-IDs for reference back to originals."
+      ]
+    },
+    {
+      "para": [
+        "\u2610 Aggregate search results across multiple folders"
+      ]
+    },
+    {
+      "para": [
+        "Allow searching multiple folders in one request. Report per-folder counts (e.g. \"Found 11 emails today: 4 in INBOX, 7 in Done\")."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Current Limitations (To Address)"
+      }
+    },
+    {
+      "para": [
+        "\u26a0\ufe0f Cannot check email sizes before fetching"
+      ]
+    },
+    {
+      "para": [
+        "\u26a0\ufe0f No strategy for processing 100+ emails efficiently"
+      ]
+    },
+    {
+      "para": [
+        "\u26a0\ufe0f Cannot search multiple folders in a single request"
+      ]
+    },
+    {
+      "para": [
+        "\u26a0\ufe0f Orchestrator does not return Message-ID of sent emails to the LLM \u2014 Envoy cannot track its own outgoing threads or correlate replies. Workaround: search Sent folder by subject/date/recipient."
+      ]
+    },
+    {
+      "para": [
+        "\u26a0\ufe0f Current cron loop processes one email per run \u2014 no multi-message inbox loop yet"
+      ]
+    },
+    {
+      "para": [
+        "\u26a0\ufe0f RFC 5322 folded headers not handled \u2014 parse_email_headers splits on lines without unfolding continuation lines first. Could mis-parse headers with embedded CRLF+whitespace. Fix: use email.message parsing rather than manual split."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Completed"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/todo/completed",
+            "text": "envoy/todo/completed"
+          }
+        },
+        " for completed items."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Future"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Oversized Attachment Routing"
+      }
+    },
+    {
+      "para": [
+        "Once lazy decoding is in place, add routing logic for attachments that exceed a size threshold. Rather than decoding into the LLM context, route them to an external tool (e.g. a specialist sub-agent or API endpoint). The attachment listing already shows sizes \u2014 the LLM can see the size and decide whether to request it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Arbitrary Phase Names"
+      }
+    },
+    {
+      "para": [
+        "Change status from enum to free string. Orchestrator accepts any phase name, looks up envoy/states/{name}, warns but does not crash if not found. Enables new phases by creating a note \u2014 no code change required. complete and escalate remain the only hardcoded terminal states."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "External Specialist Agent Endpoints"
+      }
+    },
+    {
+      "para": [
+        "Envoy can act as an orchestrator for specialist sub-agents implemented as email addresses. Examples: websearch@critchley.biz, summarise@critchley.biz, code@critchley.biz. Envoy sends a task email to the endpoint, the sub-agent processes it and replies with results, and Envoy incorporates the reply into its current working context. This is the email-native equivalent of a tool call \u2014 async, decoupled, and composable."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Cross-Thread Semantic Matching"
+      }
+    },
+    {
+      "para": [
+        "The matching and introduction behaviour is documented as current operational guidance in ",
+        {
+          "link": {
+            "href": "envoy/cross-thread-matching",
+            "text": "Cross-Thread Awareness"
+          }
+        },
+        ". Future work: persistent 'open requests' notes to avoid searching from scratch on every email, and confidence scoring to avoid spurious introductions."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Design Principle: MUA Parity"
+      }
+    },
+    {
+      "para": [
+        "Envoy should work the way a human works in their MUA. Current action coverage:"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Read email body (fetch)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Move to folder"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Delete"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Reply / send new email"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Send email with file attachments"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Search by sender, subject, date, flags"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 Read star/flag status in search results"
+      ]
+    },
+    {
+      "para": [
+        "\u274c Star / unstar a message (set or clear \\Flagged)"
+      ]
+    },
+    {
+      "para": [
+        "\u274c Mark as unread (clear \\Seen on a message already read)"
+      ]
+    },
+    {
+      "para": [
+        "\u274c Copy to folder (without removing from source)"
+      ]
+    },
+    {
+      "para": [
+        "\u274c Forward"
+      ]
+    },
+    {
+      "para": [
+        "Most impactful gaps: star/unstar and mark-unread."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Multi-message inbox loop"
+      }
+    },
+    {
+      "para": [
+        "Add mark_unseen: List[str] to schema. Outer loop drains INBOX until no UNSEEN remain. LLM decides which messages to handle together vs separately."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Other future items"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "AutoDream-Style Consolidation"
+      }
+    },
+    {
+      "para": [
+        "Weekly LLM pass over all bundle notes: what's still live, what's resolved, what contradicts something newer. Output: consolidated summary, pruned stale items, flagged contradictions. Envoy currently writes notes during processing but never synthesises them \u2014 namespace drift accumulates over time. See ",
+        {
+          "link": {
+            "href": "envoy/architecture-review",
+            "text": "Architecture Review"
+          }
+        },
+        " for background."
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "ULTRAPLAN-Style Approval Gate (Design Exploration)"
+      }
+    },
+    {
+      "para": [
+        "For high-stakes actions (replying to external parties, complex note writes), add a 'here is my plan \u2014 approve?' checkpoint before the working phase. Modelled on ULTRAPLAN's human-approval-before-execution pattern. Not urgent at current usage scale; revisit if costly mistakes increase."
+      ]
+    },
+    {
+      "para": [
+        "\u2610 Add web interface for viewing processing history"
+      ]
+    },
+    {
+      "para": [
+        "\u2610 Add cost tracking for LLM API calls"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Storage"
+      }
+    },
+    {
+      "para": [
+        "Google AI Pro subscription includes 2 TB of Google Drive storage. This may be available for future Envoy projects \u2014 e.g. bulk file storage, outputs, attachments. Drive does not support random access or in-place editing; the pattern is download, modify, re-upload. Not suitable for frequent small updates (gdbm/SQLite preferred for that). Access via Google Drive API or rclone."
+      ]
+    }
+  ]
+}

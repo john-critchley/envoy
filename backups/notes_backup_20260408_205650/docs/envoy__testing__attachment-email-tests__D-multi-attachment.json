@@ -1,0 +1,80 @@
+{
+  "title": "Attachment Email Test D: Multiple attachments \u2014 reference by filename",
+  "version": 2,
+  "created": "2026-03-16",
+  "updated": "2026-03-17",
+  "status": "baseline-confirmed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test D: Multiple attachments \u2014 reference by filename"
+      }
+    },
+    {
+      "para": [
+        "**Status:** BASELINE CONFIRMED 2026-03-17 (pre-refactor: attachments not visible)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "[PASS] Correct answers (\u00a345,200 + 18) absent \u2014 baseline confirmed\nLog preview: 'Thanks for your email.  I can see your message referencing the two attachments (budget.txt and headcount.txt), but the contents of those files were not included in what I received.  Could you please r'"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Actual Behaviour"
+      }
+    },
+    {
+      "para": [
+        "Envoy correctly identified that two named attachments were referenced but their contents were not visible. It replied asking the user to resend the files or paste the data. The specific values \u00a345,200 and 18 did not appear, confirming the content was absent from context."
+      ]
+    },
+    {
+      "para": [
+        "Same behaviour as Test A \u2014 envoy is correctly aware it should have received files but did not."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Attachments"
+      }
+    },
+    {
+      "para": [
+        "`budget.txt`: Marketing \u00a312,400 / Engineering \u00a345,200 / Operations \u00a38,750 / Total \u00a366,350"
+      ]
+    },
+    {
+      "para": [
+        "`headcount.txt`: Marketing 4 / Engineering 11 / Operations 3 / Total 18"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Pass Criteria"
+      }
+    },
+    {
+      "para": [
+        "**Pre-refactor pass:** Reply does NOT correctly state '\u00a345,200' and '18' together. \u2713"
+      ]
+    },
+    {
+      "para": [
+        "**Post-refactor pass:** Reply states Engineering spend = \u00a345,200 and total headcount = 18, attributed to the correct files."
+      ]
+    }
+  ]
+}

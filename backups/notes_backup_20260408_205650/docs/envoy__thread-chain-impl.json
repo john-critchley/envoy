@@ -1,0 +1,419 @@
+{
+  "title": "Thread Chain Implementation",
+  "version": 1,
+  "created": "2026-03-07",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Thread Chain Implementation"
+      }
+    },
+    {
+      "para": [
+        "Design note: ",
+        {
+          "link": {
+            "href": "envoy/thread-chain-design",
+            "text": "envoy/thread-chain-design"
+          }
+        }
+      ]
+    },
+    {
+      "para": [
+        "Branch: ",
+        {
+          "code": "thread-chain"
+        },
+        " \u2014 not yet merged to ",
+        {
+          "code": "m"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What was added"
+      }
+    },
+    {
+      "list": {
+        "label": "New code in orchestrator.py",
+        "items": [
+          {
+            "symbol": "_MID_PATTERN",
+            "description": "re.compile for RFC 2822 <...@...> message IDs"
+          },
+          {
+            "symbol": "_parse_email_date()",
+            "description": "parse Date header to sortable datetime"
+          },
+          {
+            "symbol": "EmailCache",
+            "description": "dict keyed by normalised Message-ID (no angle brackets); put/get/remove/update_folder"
+          },
+          {
+            "symbol": "_fetch_headers_only()",
+            "description": "IMAP BODY.PEEK[HEADER.FIELDS] fetch, returns dict with body=None"
+          },
+          {
+            "symbol": "fetch_thread_chain()",
+            "description": "builds pool: trigger + ancestors sorted newest-first; returns (pool, not_available)"
+          }
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "fetch_thread_chain logic"
+      }
+    },
+    {
+      "list": {
+        "ordered": true,
+        "items": [
+          "Seed cache with trigger (full body already fetched)",
+          "Parse References header for ancestor Message-IDs (cap at 15). Fall back to In-Reply-To if absent.",
+          "Scan bundle note JSON for Message-IDs (for continuation runs where bundle_key is known)",
+          "For each candidate: headers-only IMAP search across INBOX \u2192 Done \u2192 Sent \u2192 other folders",
+          "Upgrade In-Reply-To (direct parent) to full body \u2014 fetch and update cache in-place",
+          "Sort ancestors by date newest-first",
+          "Return [trigger] + sorted_ancestors, and a set of not_available Message-IDs"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "call_llm changes"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          "Added thread_not_available: Optional[set] parameter",
+          "All '=== SECTION ===' markers replaced with '\u3036 Section name' on its own line",
+          "Emails presented as '\u3036 Email #1', '\u3036 Thread parent #2', '\u3036 Thread ancestor #3', etc.",
+          "Headers-only entries show a note: [Headers only \u2014 use add_emails with Quick-ID #N to fetch full body]",
+          "Not-found ancestors shown in '\u3036 Thread ancestors not found' block with #NotAvailable label"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "main() changes"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          "EmailCache and thread pool built BEFORE the iteration loop",
+          "For fresh emails: no bundle note scan (bundle_key not known yet)",
+          "For continuation emails: bundle note loaded for Message-ID scan",
+          "call_llm receives thread_pool instead of [email_msg]",
+          "execute_actions receives thread_pool + gathered_emails"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Gather phase \u2014 Quick-ID upgrade-in-place"
+      }
+    },
+    {
+      "para": [
+        "When LLM requests ",
+        {
+          "code": "add_emails"
+        },
+        " with a Quick-ID like ",
+        {
+          "code": "#3"
+        },
+        ":"
+      ]
+    },
+    {
+      "list": {
+        "ordered": true,
+        "items": [
+          "Build _qid_map from thread_pool + gathered_emails",
+          "If the Quick-ID refers to a headers-only pool entry: fetch full body from IMAP, em.update() in-place, update cache",
+          "If body already present: report 'already have full body'",
+          "Remaining refs (real Message-IDs or unknown Quick-IDs) go to fetch_emails_by_id as before"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Key design decisions"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          "Trigger is always #1 regardless of date \u2014 predictable for LLM",
+          "Thread pool is built once before the while loop \u2014 not rebuilt per iteration",
+          "Cache stores live dicts \u2014 upgrade-in-place mutates the pool entry (no re-indexing needed)",
+          "bundle note scan only on continuation runs \u2014 first triage has no bundle_key yet",
+          "Not-available ancestors shown to LLM but not given Quick-IDs",
+          "imap_client.py unchanged \u2014 headers fetch done via client.connection.fetch() directly (same pattern as search_emails_imap)"
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Files changed"
+      }
+    },
+    {
+      "list": {
+        "items": [
+          {
+            "file": "orchestrator.py",
+            "lines_added": "~230",
+            "lines_removed": "~60"
+          },
+          {
+            "file": "imap_client.py",
+            "change": "none"
+          }
+        ]
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Semantic validation \u2014 diag_thread_chain.py"
+      }
+    },
+    {
+      "para": [
+        "Script: ",
+        {
+          "code": "diag_thread_chain.py"
+        },
+        " \u2014 inject a synthetic 3-email thread, run ",
+        {
+          "code": "fetch_thread_chain"
+        },
+        ", render exactly what the LLM receives, optionally send to ask for validation."
+      ]
+    },
+    {
+      "para": [
+        "Usage: ",
+        {
+          "code": "python3 diag_thread_chain.py --inject --ask"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "First run results"
+      }
+    },
+    {
+      "list": [
+        {
+          "item": [
+            "All 3 emails found, 0 not available."
+          ]
+        },
+        {
+          "item": [
+            "Email #2 (direct parent, In-Reply-To) correctly upgraded to full body."
+          ]
+        },
+        {
+          "item": [
+            "Email #3 (oldest ancestor) correctly left as headers-only."
+          ]
+        },
+        {
+          "item": [
+            "Thread ordering correct: #1 trigger (newest) \u2192 #2 direct parent \u2192 #3 oldest."
+          ]
+        },
+        {
+          "item": [
+            "LLM semantic check: ",
+            {
+              "em": "context is clear and actionable; thread structure immediately understandable."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Bug found and fixed during diagnostic"
+      }
+    },
+    {
+      "list": [
+        {
+          "item": [
+            {
+              "code": "parse_email_headers"
+            },
+            ": MIME-encoded subject/from/to not decoded (e.g. em-dash rendered as ",
+            {
+              "code": "=?utf-8?b?4oCU?="
+            },
+            "). Fixed by adding ",
+            {
+              "code": "_decode_header_value()"
+            },
+            " using ",
+            {
+              "code": "email.header.decode_header"
+            },
+            " + ",
+            {
+              "code": "make_header"
+            },
+            "."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "LLM design feedback (not bugs)"
+      }
+    },
+    {
+      "list": [
+        {
+          "item": [
+            "Numbering counterintuitive (#1 is newest). Expected \u2014 by design, trigger is always #1."
+          ]
+        },
+        {
+          "item": [
+            "Suggest labelling Email #1 as \"Current inbound email\". Reasonable; could add in future."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Scenario test suite \u2014 diag_thread_chain.py --scenario"
+      }
+    },
+    {
+      "para": [
+        "8 named scenarios covering edge cases. Run with: ",
+        {
+          "code": "python3 diag_thread_chain.py --scenario all"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Results (all 8 PASS)"
+      }
+    },
+    {
+      "list": [
+        {
+          "item": [
+            {
+              "strong": "baseline"
+            },
+            ": 3-email A\u2192B\u2192C, all present. pool=3, not_available=0. PASS."
+          ]
+        },
+        {
+          "item": [
+            {
+              "strong": "missing-ancestor"
+            },
+            ": C references A+B, only B injected; A absent. pool=2, not_available={A}. PASS."
+          ]
+        },
+        {
+          "item": [
+            {
+              "strong": "first-message"
+            },
+            ": No In-Reply-To or References. pool=1, not_available=0. PASS."
+          ]
+        },
+        {
+          "item": [
+            {
+              "strong": "references-only"
+            },
+            ": References\u2192A, no In-Reply-To. pool=2, no direct-parent label. PASS."
+          ]
+        },
+        {
+          "item": [
+            {
+              "strong": "broken-irt"
+            },
+            ": In-Reply-To\u2192X (unknown), References\u2192A. Initially FAILED \u2014 X never searched. Fixed (see below). PASS after fix."
+          ]
+        },
+        {
+          "item": [
+            {
+              "strong": "upgrade-sim"
+            },
+            ": Simulate add_emails upgrade of #3 headers-only\u2192full body in-place. Quick-IDs stable, pool size unchanged. PASS."
+          ]
+        },
+        {
+          "item": [
+            {
+              "strong": "folder-restore"
+            },
+            ": INBOX selected before fetch_thread_chain; INBOX restored after. PASS."
+          ]
+        },
+        {
+          "item": [
+            {
+              "strong": "duplicate-mids"
+            },
+            ": References contains same MID twice. seen-set deduplication prevents double fetch; pool=2. PASS."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Bug found and fixed: broken-irt"
+      }
+    },
+    {
+      "para": [
+        "fetch_thread_chain only used In-Reply-To as a fallback when References was empty. ",
+        "If In-Reply-To pointed to a MID absent from References (malformed email), ",
+        "that MID was never searched and never appeared in not_available."
+      ]
+    },
+    {
+      "para": [
+        "Fix: always add In-Reply-To to candidates if not already in seen. ",
+        "For normal emails, IRT is already in References so seen-set prevents duplicate. ",
+        "For broken emails, IRT is searched and, if absent, lands in not_available."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,178 @@
+{
+  "title": "Envoy \u2014 Cross-Thread Awareness",
+  "version": 1,
+  "updated": "2026-02-20",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Cross-Thread Awareness"
+      }
+    },
+    {
+      "para": [
+        "When you receive any email, your job is not just to process that email in isolation. ",
+        "You should consider whether anything already in the mailbox \u2014 or in notes \u2014 is pertinent to it. ",
+        "This is what a good human assistant would do naturally: before replying, they would think ",
+        "\"does this connect to anything else I know about?\""
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What to Look For"
+      }
+    },
+    {
+      "para": [
+        "After reading a new email, ask yourself: is there another thread somewhere \u2014 in INBOX, Active, Done, ",
+        "Projects, or Archive \u2014 whose intent is complementary to this one? ",
+        "Use search_emails to check. You are looking for:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Complementary intent \u2014 a buyer when you have a seller, a question when you have an answer, ",
+        "  a request when you have someone offering the same thing",
+        "\u2022 Relevant prior context \u2014 a thread that gives background that changes how you should respond",
+        "\u2022 Pending items that this email resolves or advances"
+      ]
+    },
+    {
+      "para": [
+        "You are NOT looking for threads with similar (but not complementary) intent \u2014 two people asking the ",
+        "same question should be handled separately, not merged."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "The Message-ID Chain Is Immutable"
+      }
+    },
+    {
+      "para": [
+        "Every email thread has an identity defined by its Message-ID chain ",
+        "(Message-ID \u2192 In-Reply-To \u2192 References headers). ",
+        "**Never merge two threads by replying to one from the context of another.** ",
+        "Each thread's chain must remain intact. This is what prevents conversations from becoming entangled."
+      ]
+    },
+    {
+      "para": [
+        "When two separate threads need to be connected, the correct action is an **introduction**: ",
+        "send a new email that CC's or addresses both parties, with its own fresh Message-ID. ",
+        "The original threads continue independently \u2014 or close naturally once the introduction is made."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Examples"
+      }
+    },
+    {
+      "para": [
+        "**Case 1 \u2014 Complementary intent, introduce:**"
+      ]
+    },
+    {
+      "para": [
+        "Thread A: \"I want to sell my classic VW Golf.\"",
+        "Thread B: \"I'm looking to buy a classic VW Golf \u2014 do you know anyone selling?\"",
+        "",
+        "Action: Send a new email introducing both parties. Reference both threads in your notes. ",
+        "Reply to each thread to let them know you've made an introduction."
+      ]
+    },
+    {
+      "para": [
+        "**Case 2 \u2014 Unrelated, keep separate:**"
+      ]
+    },
+    {
+      "para": [
+        "Thread A: \"I want to sell my classic VW Golf.\"",
+        "Thread B: \"I'm looking to buy a Rolls-Royce Silver Spirit.\"",
+        "",
+        "Action: None. Process each independently. No introduction warranted."
+      ]
+    },
+    {
+      "para": [
+        "**Case 3 \u2014 Similar intent, keep separate:**"
+      ]
+    },
+    {
+      "para": [
+        "Thread A: \"I want to sell my classic VW Golf.\"",
+        "Thread B: \"I also want to sell my classic VW Golf.\"",
+        "",
+        "Action: None. Same intent, not complementary. Use Message-ID chains to ensure they ",
+        "are handled as distinct conversations."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "When to Search"
+      }
+    },
+    {
+      "para": [
+        "Not every email warrants a cross-thread search \u2014 use your judgement. Good triggers:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The email expresses a want, need, or offer involving a specific thing or person",
+        "\u2022 The email is a question that might already be answered in a prior thread",
+        "\u2022 The email is from someone you have had previous contact with (check Done/Archive)",
+        "\u2022 The email references something that sounds like ongoing work elsewhere"
+      ]
+    },
+    {
+      "para": [
+        "For routine messages (spam filtering, simple one-line replies, acknowledgements) a cross-thread ",
+        "search is unnecessary overhead \u2014 skip it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Introduction Protocol"
+      }
+    },
+    {
+      "para": [
+        "When making an introduction:"
+      ]
+    },
+    {
+      "para": [
+        "1. Send a new email (fresh Message-ID) that explains why you are connecting the two parties",
+        "2. Address both parties \u2014 either CC both, or send two separate personalised emails",
+        "3. Reply to each original thread to acknowledge: \"I've connected you with someone who may be able to help\"",
+        "4. Move both original threads to an appropriate folder (Active if awaiting their response, Done if resolved)",
+        "5. Make a note if the introduction should be tracked (e.g. projects/introductions/vw-golf-2026-02-20)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Navigation"
+      }
+    },
+    {
+      "para": [
+        "Back to ",
+        {
+          "link": {
+            "href": "envoy/start",
+            "text": "Agent Bootstrap Instructions"
+          }
+        }
+      ]
+    }
+  ]
+}

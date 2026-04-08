@@ -1,0 +1,321 @@
+{
+  "title": "Envoy Orchestrator Implementation",
+  "version": 2,
+  "updated": "2026-02-22",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Envoy Orchestrator Implementation"
+      }
+    },
+    {
+      "para": [
+        "Complete implementation of the Envoy email-driven AI agent orchestrator with OpenAI integration and structured outputs."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Status"
+      }
+    },
+    {
+      "para": [
+        "\u2713 Implemented and tested end-to-end (2026-02-12)",
+        "\u2713 Continuation emails working (2026-02-13)",
+        "\u2713 Multi-mailbox support (2026-02-13)",
+        "\u2713 Single IMAP connection architecture (2026-02-13)",
+        "\u2713 Email delivery dispatch table with WebDAV support (2026-02-14)",
+        "\u2713 Phase-aware processing state machine \u2014 9 phases (2026-02-22)",
+        "\u2713 dispatch_immediate_actions() \u2014 write/delete notes + send emails on any phase (2026-02-22)",
+        "\u2713 Context bundles via bundle_key \u2014 auto-loaded each iteration (2026-02-22)",
+        "\u2713 Per-state instruction notes \u2014 envoy/states/{phase} auto-loaded (2026-02-22)",
+        "\u2713 Double-send prevention via sent_to_addresses tracking (2026-02-22)",
+        "\u2713 Multi-folder move-email search \u2014 INBOX then Active (2026-02-22)",
+        "\u2713 Sent IMAP copy of continuation emails for test resume (2026-02-22)",
+        "\u2713 Test harness test_orchestrator.py (2026-02-22)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Core Components"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "orchestrator.py"
+      }
+    },
+    {
+      "para": [
+        "Main processing loop that coordinates all operations:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Opens a single IMAP connection in main(), passed to all functions",
+        "\u2022 Expunges \\Deleted messages at startup",
+        "\u2022 Fetches folder list and injects into LLM context on iteration 1",
+        "\u2022 Fetches emails from configurable folder with configurable search criteria",
+        "\u2022 Detects continuation emails (JSON attachment) and restores state",
+        "\u2022 Auto-loads envoy/states/{current_phase} note before each LLM call",
+        "\u2022 Auto-loads context bundle notes when bundle_key is set",
+        "\u2022 Calls OpenAI with structured output using fixed JSON schema",
+        "\u2022 Phase-aware FSM: triage/gathering/summarising/working/coding/composing/waiting \u2192 complete/escalate",
+        "\u2022 dispatch_immediate_actions(): write_notes, delete_notes, send_emails on every non-terminal phase",
+        "\u2022 Sends continuation email when per-run iteration limit is hit or status='waiting'",
+        "\u2022 execute_actions(): move_emails, delete_emails, confirmation reply on complete",
+        "\u2022 Double-send prevention: tracks sent_to_addresses across dispatch_immediate_actions calls",
+        "\u2022 Routes outbound email through dispatch table (sendmail or WebDAV)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "dispatch_immediate_actions()"
+      }
+    },
+    {
+      "para": [
+        "Runs on every iteration for every non-terminal phase. Signature:",
+        {
+          "code": "dispatch_immediate_actions(client, response, gather_results, sent_to_addresses=None)"
+        },
+        "",
+        "\u2022 Applies write_notes immediately (LLM can read them in the same run)",
+        "\u2022 Applies delete_notes immediately",
+        "\u2022 Sends send_emails and adds each recipient to sent_to_addresses",
+        "\u2022 gather_results list is passed back to LLM in next iteration as feedback"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "webdav_deliver.py"
+      }
+    },
+    {
+      "para": [
+        "WebDAV email delivery module:",
+        "\u2022 WebDAVDelivery class connecting to webdav.critchley.biz/mail/john",
+        "\u2022 Writes .eml files directly to maildir new/ folder",
+        "\u2022 Credentials from ~/.netrc, uses webdav4.client",
+        "\u2022 Unique filenames with 'E' prefix (avoids popit3 clashes)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "imap_client.py"
+      }
+    },
+    {
+      "para": [
+        "IMAP client interface:",
+        "\u2022 Uses .netrc for credentials",
+        "\u2022 Context manager for safe resource cleanup",
+        "\u2022 list_folders(), select_folder(), search(), fetch()",
+        "\u2022 move_message(), delete_message(), create_folder(), expunge()",
+        "\u2022 append() \u2014 used for Sent copies of outbound emails and continuation emails",
+        "\u2022 Auto-creates folders when moving emails to non-existent destinations"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "envoy_schema.py"
+      }
+    },
+    {
+      "para": [
+        "Pydantic models defining the structured response contract:",
+        "\u2022 EnvoyResponse \u2014 Main response schema",
+        "\u2022 EmailOut \u2014 Outgoing email structure",
+        "\u2022 EmailMove \u2014 Email move operations",
+        "\u2022 EmailFetch \u2014 Fetch by Message-ID with folder hint",
+        "\u2022 EmailSearch \u2014 IMAP search criteria with folder and flags",
+        "\u2022 NoteWrite \u2014 Notes system write operations"
+      ]
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "test_orchestrator.py"
+      }
+    },
+    {
+      "para": [
+        "Test harness for manual and automated testing. See ",
+        {
+          "link": {
+            "href": "envoy/testing",
+            "text": "Testing Guide"
+          }
+        },
+        ".",
+        "\u2022 inject_email() \u2014 APPEND to INBOX + mark UNSEEN",
+        "\u2022 resume_latest_continuation() \u2014 find latest continuation in Sent, inject to INBOX",
+        "\u2022 mark_unseen() \u2014 mark specific message UNSEEN by sequence number",
+        "\u2022 list_inbox() \u2014 list INBOX messages with flags",
+        "\u2022 run_orchestrator() \u2014 subprocess call with --max-iterations",
+        "\u2022 CLI: --inject SUBJECT, --body, --resume, --mark-unseen, --list, --run, --max-iter N"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "IMAP Connection Architecture"
+      }
+    },
+    {
+      "para": [
+        "**Critical rule**: The orchestrator opens ONE IMAP connection in main() and passes it to all functions. Never open additional connections \u2014 IMAP sequence numbers are session-specific and become stale across connections."
+      ]
+    },
+    {
+      "para": [
+        "Functions that take the client parameter: fetch_unread_emails, fetch_emails_by_id, search_emails_imap, execute_actions."
+      ]
+    },
+    {
+      "para": [
+        "Move and delete operations re-lookup emails by Message-ID header in the current session to avoid stale sequence numbers. Multi-folder search: INBOX first, then Active."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Multi-Mailbox Support"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Folder list fetched on startup and injected into LLM context",
+        "\u2022 list_folders boolean field on EnvoyResponse to refresh folder list",
+        "\u2022 EmailFetch model: per-email folder hint for faster cross-folder lookup",
+        "\u2022 Fallback search order: hinted folder \u2192 INBOX \u2192 Done \u2192 other folders",
+        "\u2022 LLM can search any folder via EmailSearch.folder field"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Continuation Emails"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/continuation-emails",
+            "text": "Continuation Emails"
+          }
+        },
+        " for full details."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Per-run limit (default 8, configurable via --max-iterations)",
+        "\u2022 Total limit across continuations (24)",
+        "\u2022 MIME email with JSON attachment carries: working_note, bundle_key, current_phase, note keys, email refs, failed_fetches",
+        "\u2022 Human-readable text body with working note and references",
+        "\u2022 Best-effort Sent IMAP copy stored immediately after sending",
+        "\u2022 Automatic cleanup of continuation emails after processing"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email Delivery & Routing"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/email-rewriting",
+            "text": "Email Delivery & Address Routing"
+          }
+        },
+        "."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 EMAIL_DISPATCH table: maps addresses to (delivery_fn, target_address)",
+        "\u2022 deliver_via_mail \u2014 sends via sendmail (default)",
+        "\u2022 WebDAVDelivery.deliver \u2014 writes .eml to WebDAV maildir",
+        "\u2022 resolve_delivery() returns (fn, addr) for routing",
+        "\u2022 map_email_address() returns target addr for reply dedup"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "OpenAI Integration"
+      }
+    },
+    {
+      "para": [
+        "OpenAI's strict: True mode requires fully expanded schemas (no $ref, additionalProperties: false on all objects). Schema is maintained manually in new_envoy_response_schema.json and loaded at runtime."
+      ]
+    },
+    {
+      "para": [
+        "Model tiers: nano (gpt-4.1-nano), mini (gpt-4.1-mini), full (gpt-5.2-chat-latest). LLM hints next iteration's tier via next_model field. Default tier is set per phase in envoy/states/* notes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Command Line Options"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "python3 orchestrator.py \\\n  --max-iterations 8 \\\n  --start-notes envoy/start \\\n  --folder INBOX \\\n  --search UNSEEN"
+      }
+    },
+    {
+      "para": [
+        "\u2022 --max-iterations \u2014 Per-run iteration limit before continuation (default 8)",
+        "\u2022 --start-notes \u2014 Comma-separated context note keys (default envoy/start)",
+        "\u2022 --folder \u2014 IMAP folder to check (default INBOX)",
+        "\u2022 --search \u2014 IMAP search criteria (default UNSEEN)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Configuration"
+      }
+    },
+    {
+      "para": [
+        "\u2022 IMAP Host: imap (credentials in ~/.netrc)",
+        "\u2022 Start Note: envoy/start",
+        "\u2022 Model Tiers: gpt-4.1-nano / gpt-4.1-mini / gpt-5.2-chat-latest",
+        "\u2022 API Key: From OPENAI_API_KEY environment variable",
+        "\u2022 WebDAV: webdav.critchley.biz (credentials in ~/.netrc)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Repository"
+      }
+    },
+    {
+      "para": [
+        "Code at /home/john/py/envoy/ (git repository)"
+      ]
+    }
+  ]
+}

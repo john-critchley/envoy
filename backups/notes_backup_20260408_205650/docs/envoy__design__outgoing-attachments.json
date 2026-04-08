@@ -1,0 +1,304 @@
+{
+  "title": "Design: LLM-Driven Outgoing Attachments",
+  "version": 2,
+  "created": "2026-03-24",
+  "updated": "2026-03-24",
+  "status": "IMPLEMENTED",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Design: LLM-Driven Outgoing Attachments"
+      }
+    },
+    {
+      "para": [
+        "Status: IMPLEMENTED 2026-03-24. Commits: b2fd441 (feature), 583068a (strict mode fix)."
+      ]
+    },
+    {
+      "para": [
+        "Allows the LLM to attach files to emails it sends. The delivery pipeline already supports text attachments internally; this change exposes that capability through the schema so the LLM can use it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Motivation"
+      }
+    },
+    {
+      "para": [
+        "Previously EmailOut had no attachments field. The LLM could not send reports, code, CSV exports, or any structured output as a file \u2014 everything had to be inlined in the body. This limited composing quality for tasks that naturally produce file-shaped output (code review, data summaries, generated documents)."
+      ]
+    },
+    {
+      "para": [
+        "The delivery layer (_build_message, deliver_via_local_smtp, deliver_via_brevo, send_email) already accepted an attachments parameter \u2014 a list of dicts with 'filename' and 'content' keys. It was used internally by send_confirmation_reply for the >3-emails case. The gap was entirely at the schema and dispatch layers."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Scope"
+      }
+    },
+    {
+      "para": [
+        "In scope:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 LLM can attach one or more text files to any email in send_emails"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Supported content types: any text/* subtype (text/plain, text/csv, text/x-python, text/html, text/markdown, application/json)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 content_type drives the MIME maintype/subtype on the wire"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Confirmation reply summarises attachments sent"
+      ]
+    },
+    {
+      "para": [
+        "Out of scope (not this change):"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Binary attachments (images, PDFs) \u2014 LLM generates text; binary encoding is a separate problem"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Forwarding incoming attachments \u2014 requires joining incoming content to outgoing action"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Attachment size limits on outgoing \u2014 less critical than incoming; LLM controls the content"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Schema Changes \u2014 envoy_schema.py"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "New model: AttachmentOut"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "class AttachmentOut(EnvoyBaseModel):\n    \"\"\"A file to attach to an outgoing email.\"\"\"\n    filename: str = Field(\n        description=\"Filename for the attachment, e.g. 'report.txt', 'data.csv', 'analysis.py'\"\n    )\n    content: str = Field(\n        description=\"Text content of the attachment. Must be valid UTF-8 text.\"\n    )\n    content_type: str = Field(\n        description=(\n            \"MIME content type. Must be a text/* type or application/json. \"\n            \"Examples: 'text/plain', 'text/csv', 'text/x-python', 'text/markdown', \"\n            \"'text/html', 'application/json'. \"\n            \"Default to 'text/plain' when in doubt.\"\n        )\n    )"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "Updated model: EmailOut"
+      }
+    },
+    {
+      "para": [
+        "The attachments field must be a plain required Field() with NO default_factory. See strict mode note below."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "class EmailOut(EnvoyBaseModel):\n    \"\"\"An outgoing email.\"\"\"\n    to: str = Field(description=\"Recipient email address\")\n    subject: str = Field(description=\"Email subject line\")\n    body: str = Field(description=\"Email body text\")\n    in_reply_to: str = Field(\n        description=\"Message-ID of the email this replies to, for threading (empty string if not a reply)\"\n    )\n    attachments: List[AttachmentOut] = Field(\n        description=(\n            \"Files to attach to this email. Each must have a filename, text content, and content_type. \"\n            \"Use for reports, code files, CSV data, or any output too long or structured to inline. \"\n            \"Empty list if no attachments.\"\n        )\n    )"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "OpenAI strict mode: never use default_factory on schema fields"
+      }
+    },
+    {
+      "para": [
+        "OpenAI structured outputs strict mode requires ALL properties of ALL nested models to appear in the required array. Pydantic excludes fields with default_factory from the JSON schema required array (since they have a default, they are technically optional from Pydantic's perspective)."
+      ]
+    },
+    {
+      "para": [
+        "Result: any Field(..., default_factory=list) causes OpenAI to reject the schema with:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "400 BadRequestError: Invalid schema for response_format 'EnvoyResponse':\nIn context=(), 'required' is required to be supplied and to be an array\nincluding every key in properties. Missing 'attachments'."
+      }
+    },
+    {
+      "para": [
+        "Rule: in envoy_schema.py, never use default_factory on any field of any model submitted to OpenAI. Make every field required (plain Field()) and instruct the LLM to use empty arrays/strings for unused fields. This was also the fix needed for EnvoyResponse.add_attachments."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Delivery Layer Changes \u2014 orchestrator.py"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "_build_message \u2014 support non-plain content types"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "for att in (attachments or []):\n    ct = att.get('content_type', 'text/plain')\n    if '/' in ct:\n        maintype, subtype = ct.split('/', 1)\n    else:\n        maintype, subtype = 'text', 'plain'\n    if maintype not in ('text',) and ct != 'application/json':\n        logger.warning(f\"  Attachment '{att['filename']}': unsupported content type '{ct}', sending as text/plain\")\n        maintype, subtype = 'text', 'plain'\n    msg.add_attachment(\n        att['content'].encode('utf-8'),\n        maintype=maintype,\n        subtype=subtype,\n        filename=att['filename'],\n    )"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "dispatch_immediate_actions \u2014 pass attachments to send_email"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "out_attachments = [\n    {'filename': a.filename, 'content': a.content, 'content_type': a.content_type}\n    for a in (email_out.attachments or [])\n] or None\n\nsend_email(\n    client,\n    to=email_out.to, subject=email_out.subject, body=email_out.body,\n    in_reply_to=reply_to, references=out_refs or None,\n    attachments=out_attachments,\n)"
+      }
+    },
+    {
+      "heading": {
+        "level": 3,
+        "text": "send_confirmation_reply \u2014 mention attachments in summary"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "python",
+        "body": "if em.attachments:\n    for a in em.attachments:\n        actions_summary.append(f\"[Attachment: {a.filename} ({a.content_type})]\")"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Testing"
+      }
+    },
+    {
+      "para": [
+        "12 test cases in test_outgoing_attachments.py \u2014 all pass:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cases 1\u20134: Schema construction and JSON round-trip (AttachmentOut, EmailOut, EnvoyResponse)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cases 5\u201310: _build_message for plain email (regression), text/plain, text/csv, text/x-python, image/png fallback with warning, multiple attachments"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Case 11 + 11b: dispatch_immediate_actions passes attachment dicts to send_email; empty attachments passes None"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Case 12: send_confirmation_reply mentions attachment filename in body"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Live Test"
+      }
+    },
+    {
+      "para": [
+        "2026-03-24: Injected greet.py (broken f-string, missing close quote) asking envoy to describe and fix. Envoy:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Correctly identified SyntaxError: unterminated string literal"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Sent back greet_fixed.py as text/x-python attachment with the closing quote added"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Cleaned up scratch notes, moved original email to Done"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Checklist"
+      }
+    },
+    {
+      "para": [
+        "\u2705 1. Add AttachmentOut to envoy_schema.py"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 2. Add attachments field to EmailOut (required, no default_factory)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 3. Update _build_message content-type split"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 4. Update dispatch_immediate_actions to pass attachments"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 5. Update send_confirmation_reply summary"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 6. Regenerate new_envoy_response_schema.json"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 7. Update envoy/states/composing with guidance"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 8. Write unit tests (test_outgoing_attachments.py, 12 cases)"
+      ]
+    },
+    {
+      "para": [
+        "\u2705 9. Run live test \u2014 passed"
+      ]
+    }
+  ]
+}

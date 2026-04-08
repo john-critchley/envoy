@@ -1,0 +1,353 @@
+{
+  "title": "Partial Note Editing \u2014 Design",
+  "version": 3,
+  "created": "2026-03-24",
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Partial Note Editing \u2014 Design"
+      }
+    },
+    {
+      "para": [
+        "Design for block-level patch operations on JSONHTL notes. Existing GET/PUT/DELETE are unchanged. New functionality added via POST /{key} on the REST API and a new notes:patch MCP tool."
+      ]
+    },
+    {
+      "para": [
+        "Motivation: full rewrites of large notes by LLMs carry transcription risk, token cost, and opacity. Index-based patch operations allow a single block to be changed without touching the rest of the document."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "REST API \u2014 POST /{key}"
+      }
+    },
+    {
+      "para": [
+        "POST /{key} with a JSON body containing a verb and arguments. All operations are atomic \u2014 the document is read, mutated, and written back under the asyncio.Lock already used by GET/PUT."
+      ]
+    },
+    {
+      "para": [
+        "Request body shape:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"op\": \"<verb>\", ...args}"
+      }
+    },
+    {
+      "para": [
+        "Defined verbs:"
+      ]
+    },
+    {
+      "para": [
+        "append_block \u2014 add one JSONHTL block to the end of content."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"op\": \"append_block\", \"block\": {\"para\": [\"New paragraph.\"]}}"
+      }
+    },
+    {
+      "para": [
+        "insert_block \u2014 insert a block before position N (0-based). Negative indices not supported."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"op\": \"insert_block\", \"index\": 2, \"block\": {\"para\": [\"Inserted paragraph.\"]}}"
+      }
+    },
+    {
+      "para": [
+        "replace_block \u2014 replace the block at position N."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"op\": \"replace_block\", \"index\": 2, \"block\": {\"para\": [\"Replacement paragraph.\"]}}"
+      }
+    },
+    {
+      "para": [
+        "delete_block \u2014 remove the block at position N."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"op\": \"delete_block\", \"index\": 2}"
+      }
+    },
+    {
+      "para": [
+        "delete_blocks \u2014 remove multiple blocks in one atomic call. Accepts a list of indices in any order; duplicates are ignored. Blocks are removed highest-index-first internally so callers do not need to account for index shifting."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"op\": \"delete_blocks\", \"indices\": [3, 1, 5]}"
+      }
+    },
+    {
+      "para": [
+        "patch_meta \u2014 update top-level metadata fields without touching content. Permitted fields: title, version, updated, tags. The content key is explicitly forbidden."
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"op\": \"patch_meta\", \"fields\": {\"version\": 3, \"updated\": \"2026-03-24\"}}"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Response"
+      }
+    },
+    {
+      "para": [
+        "All operations return the standard response shape:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"status\": \"ok\"}"
+      }
+    },
+    {
+      "para": [
+        "Errors:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 404 \u2014 key not found"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 400 \u2014 unknown op, missing required arg, index out of range, forbidden field in patch_meta, or content is not a list (string shorthand form cannot be patched \u2014 caller must PUT first)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 409 \u2014 document has no content key"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Index Semantics"
+      }
+    },
+    {
+      "para": [
+        "All indices refer to the top-level content array. Blocks are 0-based. Out-of-range indices return 400. There is no support for nested block addressing in this version."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Version Increment"
+      }
+    },
+    {
+      "para": [
+        "The server does NOT auto-increment version on patch. The caller is responsible for updating version and updated via patch_meta. This keeps behaviour consistent with PUT and avoids the server needing to understand version semantics."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "MCP Tool \u2014 notes:patch"
+      }
+    },
+    {
+      "para": [
+        "A new MCP tool notes:patch exposed alongside get, put, delete, keys, dump."
+      ]
+    },
+    {
+      "para": [
+        "Parameters:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 key (string, required) \u2014 the note key"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 op (string, required) \u2014 one of: append_block, insert_block, replace_block, delete_block, delete_blocks, patch_meta"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 block (object, optional) \u2014 required for append_block, insert_block, replace_block"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 index (integer, optional) \u2014 required for insert_block, replace_block, delete_block"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 indices (array of integers, optional) \u2014 required for delete_blocks"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 fields (object, optional) \u2014 required for patch_meta"
+      ]
+    },
+    {
+      "para": [
+        "The MCP tool calls the REST POST /{key} endpoint internally, reusing all validation logic."
+      ]
+    },
+    {
+      "para": [
+        "**MCP string-unwrapping**: the claude.ai MCP client serialises object arguments (block, fields) as JSON strings rather than objects. The call_tool handler unwraps these automatically before forwarding to the REST handler. This matches the existing behaviour in the put handler."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "notes_client.py \u2014 patch subcommand"
+      }
+    },
+    {
+      "para": [
+        "New CLI subcommand:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "notes patch <key> <op> [args as JSON]"
+      }
+    },
+    {
+      "para": [
+        "Examples:"
+      ]
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "notes patch envoy/todo append_block '{\"para\": [\"New item.\"]}'\nnotes patch envoy/todo delete_block 3\nnotes patch envoy/todo delete_blocks 1 3 5\nnotes patch envoy/todo patch_meta '{\"version\": 21, \"updated\": \"2026-03-31\"}'"
+      }
+    },
+    {
+      "para": [
+        "Also exposed as a Python module function: notes_client.patch_doc(key, op, **kwargs)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Envoy Usage"
+      }
+    },
+    {
+      "para": [
+        "Envoy (and any LLM using this notes system) should prefer notes:patch over full PUT rewrites in the following cases:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Marking a todo item complete \u2014 replace_block on the specific para block, then patch_meta to increment version and updated."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Appending a log entry or new item \u2014 append_block, then patch_meta."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Correcting a single block \u2014 replace_block on that block only."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Adding a new section at the end of a document \u2014 append_block for the heading, then append_block for each para."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Removing multiple blocks \u2014 delete_blocks with a list of indices. Do not use repeated delete_block calls."
+      ]
+    },
+    {
+      "para": [
+        "Full PUT remains appropriate when:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Creating a new note from scratch."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Restructuring a document (reordering sections, renaming headings throughout)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 The change affects more than roughly a third of the blocks \u2014 a full rewrite is cleaner than many patch calls."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Backwards Compatibility"
+      }
+    },
+    {
+      "para": [
+        "GET, PUT, DELETE, HEAD and POST-to-root (op: keys/dump/flush/stop) are completely unchanged. POST /{key} is a new route \u2014 no existing client uses POST on a document key. The existing write_notes action in Envoy is unchanged; patch_notes is additive."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Out of Scope (This Version)"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Nested block addressing (e.g. patching inside a para's inline list)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Conflict detection / optimistic locking (e.g. if-version header)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Auto-incrementing version on patch"
+      ]
+    }
+  ]
+}

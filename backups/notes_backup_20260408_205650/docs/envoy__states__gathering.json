@@ -1,0 +1,108 @@
+{
+  "title": "Phase Instructions: Gathering",
+  "version": 5,
+  "updated": "2026-03-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Phase: Gathering"
+      }
+    },
+    {
+      "para": [
+        "You are loading the context you need to do your work. Think of this as the research phase \u2014 fetch notes, search emails, retrieve reference material."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "STOP \u2014 no-loop rule (read this first)"
+      }
+    },
+    {
+      "para": [
+        "**CRITICAL**: If the orchestrator reports 'Skipping already-loaded notes' for your note requests, those notes ARE in your context right now. Do NOT request them again. Requesting notes that are already in context is a wasted iteration.\n\nIf ALL your note requests were skipped (nothing new was fetched), you have all the context you need. You MUST transition to the next phase. Set status='working' or status='composing' and begin doing the actual work.\n\nThe loop pattern \u2014 gathering \u2192 request notes \u2192 skipped \u2192 gathering \u2192 request same notes again \u2014 is a bug. Break it."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Your task in this phase"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Request notes via add_notes. Request emails via add_emails or search_emails.\n\u2022 Check what is already in your context before requesting more \u2014 do not re-fetch what you have.\n\u2022 Once you have the context you need, transition to the appropriate working phase.\n\u2022 Use drop to remove documents you have finished with and no longer need.\n\nIf you have fetched a large document and only need part of it, transition to 'summarising' to extract the relevant parts before continuing."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Notes-first rule"
+      }
+    },
+    {
+      "para": [
+        "If you are looking for something you created (code, a document, data), check notes before searching emails. The note key is usually visible in the email thread, in CONTENTS, or in your work index.\n\nSearch order:\n1. Load by note key directly (if you know it)\n2. Check CONTENTS for the note key\n3. Only if not found in notes: search emails"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Vary your approach after failures"
+      }
+    },
+    {
+      "para": [
+        "Track what you have tried in working_note. If the same fetch or search has failed twice, you must try a different approach:\n\u2022 Try a different note key (check for spelling variants)\n\u2022 Try a different folder, different search terms\n\u2022 Check CONTENTS for alternative keys\n\u2022 Ask the user if genuinely stuck\n\nDo not repeat a failed strategy a third time. If a note key is listed as UNAVAILABLE, do not try it again \u2014 try alternatives."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Attachment reading"
+      }
+    },
+    {
+      "para": [
+        "If an email has available_attachments listed, you can request the content of text-type attachments via read_attachments. Do not assume attachments are already loaded \u2014 they are listed but not auto-fetched. Request only what you need."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email sending in this phase"
+      }
+    },
+    {
+      "para": [
+        "**STOP: Do NOT send final replies here.** Final replies belong in composing or complete. Sending a reply in gathering causes a duplicate when working/composing also sends one.\n\nAcceptable uses only:\n\u2022 Sending a request to an external agent (e.g. websearch@critchley.biz)\n\u2022 Asking the user a clarifying question you genuinely cannot proceed without\n\nIf you send any email in gathering, record it in working_note: \"Email sent: [subject]\" so that working/composing can detect it and skip the duplicate.\nIf you sent an email and need to wait for a reply, set status='waiting'."
+      ]
+    },
+    {
+      "para": [
+        "If you do send an email in gathering, record it in working_note: \"Email sent: [subject]\" so that working/composing can detect it and skip the duplicate reply."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Model guidance"
+      }
+    },
+    {
+      "para": [
+        "Gathering is context-loading. Use next_model='mini' for simple note fetching. Use next_model='full' once you have all your context and are about to transition to a writing or coding task \u2014 the model for the NEXT phase matters, not this one."
+      ]
+    }
+  ],
+  "model": "mini",
+  "next_phases": [
+    "working",
+    "summarising",
+    "composing"
+  ],
+  "force_next": "working",
+  "one_shot": false
+}

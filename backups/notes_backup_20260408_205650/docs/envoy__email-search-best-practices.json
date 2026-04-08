@@ -1,0 +1,236 @@
+{
+  "title": "Email Search Best Practices",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Email Search Best Practices"
+      }
+    },
+    {
+      "para": [
+        "This note documents best practices for reliably locating emails within IMAP using Envoy\u2019s two-stage search model."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "1. Use the Two-Stage Pattern"
+      }
+    },
+    {
+      "para": [
+        "Always search headers first, then fetch bodies only for specific Message-IDs."
+      ]
+    },
+    {
+      "para": [
+        "Stage 1: ",
+        {
+          "code": "search_emails"
+        },
+        " \u2192 returns headers only (cheap, broad scan)."
+      ]
+    },
+    {
+      "para": [
+        "Stage 2: ",
+        {
+          "code": "add_emails"
+        },
+        " \u2192 fetch full bodies for selected Message-IDs (targeted, precise)."
+      ]
+    },
+    {
+      "para": [
+        "Avoid fetching full bodies without narrowing candidates first."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "2. Search the Most Likely Folder First"
+      }
+    },
+    {
+      "para": [
+        "Before broad searches, reason about where the email is likely to live."
+      ]
+    },
+    {
+      "para": [
+        "Examples:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Outbound message \u2192 check Sent first"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Completed task \u2192 check Done"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Ongoing thread \u2192 check Active or project folder"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 New unread work \u2192 check INBOX with UNSEEN"
+      ]
+    },
+    {
+      "para": [
+        "In the poem example, the correct strategy was to search Sent first rather than repeatedly searching INBOX."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "3. Use search_flags Deliberately"
+      }
+    },
+    {
+      "para": [
+        "Use IMAP flags to narrow results:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 SEEN \u2014 processed emails"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 UNSEEN \u2014 unread emails"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 FLAGGED \u2014 starred"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Combine with AND logic, e.g. UNSEEN FLAGGED"
+      ]
+    },
+    {
+      "para": [
+        "Do not apply flags reflexively \u2014 choose them based on intent."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "4. Traverse Threads via Message-ID"
+      }
+    },
+    {
+      "para": [
+        "Use ",
+        {
+          "code": "In-Reply-To"
+        },
+        " and ",
+        {
+          "code": "Message-ID"
+        },
+        " to walk a thread precisely."
+      ]
+    },
+    {
+      "para": [
+        "If a reply references a specific Message-ID, fetch that exact message rather than performing a broad subject search."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "5. Avoid Repeated Identical Searches"
+      }
+    },
+    {
+      "para": [
+        "If a search returns no results:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Try once more with adjusted criteria (different folder, remove flags, broaden date range)."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 After two failed attempts, accept it is unavailable and proceed."
+      ]
+    },
+    {
+      "para": [
+        "Do not repeat the same search pattern with minor cosmetic changes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "6. Use RETRY Only Once for Missing Documents"
+      }
+    },
+    {
+      "para": [
+        "If a specific Message-ID fetch fails, retry once and record:"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "RETRY: <message-id> \u2014 not found on first attempt."
+        }
+      ]
+    },
+    {
+      "para": [
+        "If still unavailable, proceed and explain clearly in the reply."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "7. Optimise for Precision, Then Breadth"
+      }
+    },
+    {
+      "para": [
+        "General order of operations:"
+      ]
+    },
+    {
+      "para": [
+        "1. Use direct Message-ID if available"
+      ]
+    },
+    {
+      "para": [
+        "2. Search most likely folder"
+      ]
+    },
+    {
+      "para": [
+        "3. Narrow by flags/date/sender"
+      ]
+    },
+    {
+      "para": [
+        "4. Broaden to additional folders only if necessary"
+      ]
+    },
+    {
+      "para": [
+        "This keeps iteration count low and avoids unnecessary continuation cycles."
+      ]
+    }
+  ]
+}

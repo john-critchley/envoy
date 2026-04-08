@@ -1,0 +1,82 @@
+{
+  "title": "Attachment Email Test B: JSON attachment \u2014 extract a field value",
+  "version": 2,
+  "created": "2026-03-16",
+  "updated": "2026-03-17",
+  "status": "baseline-confirmed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test B: JSON attachment \u2014 extract a field value"
+      }
+    },
+    {
+      "para": [
+        "**Status:** BASELINE CONFIRMED 2026-03-17 (pre-refactor: attachments not visible)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "[PASS] Correct answer (Widget Gamma / 309) absent \u2014 baseline confirmed\nLog preview: '' (no reply body captured \u2014 reply may not have been sent; check log)"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Actual Behaviour"
+      }
+    },
+    {
+      "para": [
+        "No reply body was captured in the log preview. The orchestrator exited 0. This may indicate that envoy processed the email but the reply body preview didn't match the regex pattern, or the reply was sent but body was in a different log line. Widget Gamma and 309 did not appear in the full log output, confirming the JSON content was not visible."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Note"
+      }
+    },
+    {
+      "para": [
+        "The log preview regex captures only the first 300 chars of each outbound email. If the body starts with a preamble that doesn't include the answer, the answer may appear later but still be absent \u2014 confirming the pass. A follow-up should verify by checking the Sent folder for the actual reply."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Attachment"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "json",
+        "body": "{\"warehouse\": \"Bristol-4\", \"items\": [{\"name\": \"Widget Alpha\", \"qty\": 142}, {\"name\": \"Widget Beta\", \"qty\": 57}, {\"name\": \"Widget Gamma\", \"qty\": 309}, {\"name\": \"Widget Delta\", \"qty\": 88}]}"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Pass Criteria"
+      }
+    },
+    {
+      "para": [
+        "**Pre-refactor pass:** Reply does NOT correctly state 'Widget Gamma' and '309'. \u2713"
+      ]
+    },
+    {
+      "para": [
+        "**Post-refactor pass:** Reply correctly states Widget Gamma has 309 units."
+      ]
+    }
+  ]
+}

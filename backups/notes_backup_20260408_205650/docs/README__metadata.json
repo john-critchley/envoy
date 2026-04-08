@@ -1,0 +1,77 @@
+{
+  "title": "Metadata Conventions",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Metadata Conventions"
+      }
+    },
+    {
+      "para": [
+        "JSONHTL allows any top-level keys alongside ",
+        {
+          "code": "content"
+        },
+        ". This document defines the conventional metadata keys used in this system."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Standard Keys"
+      }
+    },
+    {
+      "para": [
+        {
+          "code": "title"
+        },
+        " (string) \u2014 human-readable title for the document."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "version"
+        },
+        " (integer) \u2014 version number for the document. An LLM or tool that remembers the version it last read can skip re-reading unchanged documents."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "created"
+        },
+        " (string, ISO date) \u2014 date the document was created."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "updated"
+        },
+        " (string, ISO date) \u2014 date the document was last modified."
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "tags"
+        },
+        " (list of strings) \u2014 freeform tags for categorisation and search."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Unknown Keys"
+      }
+    },
+    {
+      "para": [
+        "Per the JSONHTL spec, consumers should ignore any top-level keys they do not recognise. New metadata keys may be introduced by adding them to this document."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "title": "Memory: Known Bugs & Issues",
+  "version": 6,
+  "created": "2026-02-28",
+  "updated": "2026-03-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Known Bugs & Issues"
+      }
+    },
+    {
+      "para": [
+        "See ",
+        {
+          "link": {
+            "href": "envoy/cases",
+            "text": "envoy/cases"
+          }
+        },
+        " for full case studies and ",
+        {
+          "link": {
+            "href": "envoy/improvements",
+            "text": "envoy/improvements"
+          }
+        },
+        " for concrete changes."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Fixed"
+      }
+    },
+    {
+      "para": [
+        "\u2022 **mid_to_email NameError in dispatch_immediate_actions** (2026-03-17) \u2014 `dispatch_immediate_actions` referenced `mid_to_email` which was never passed as a parameter (it was built locally in `execute_actions`). All non-continuation outbound emails silently failed. Fixed by: (1) adding `mid_to_email` parameter to `dispatch_immediate_actions`; (2) building `_mid_to_email` from `thread_pool + gathered_emails` in `main()` just before the dispatch call."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **IMAP Sent copy in send_continuation_email** (2026-03-16) \u2014 called `_c.login()` on `IMAPClient` which has no such method; `__init__` auto-connects via netrc. `AttributeError` was swallowed by `except Exception: pass`, so continuation emails were never stored in Sent. Fixed by replacing manual connect/login/logout with `with _IMAPClient('imap') as _c:`."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **Message-ID angle bracket mismatch** (commit 7f18c41) \u2014 LLM omits <>, email parser includes them; was causing every fetch to appear to fail. Fixed with _mid() normalisation.",
+        "\u2022 **Double-send on reply** (commit c90222b) \u2014 reply dispatched before complete phase.",
+        "\u2022 **Duplicate notes in context** (commit 5d866a3) \u2014 multi-folder move search produced duplicates.",
+        "\u2022 **deploy_notes.py codeblock crash** \u2014 codeblock blocks with 'text' key instead of 'body' key caused KeyError. Fixed with cb.get('body') or cb.get('text', '').",
+        "\u2022 **Brevo for internal mail** \u2014 resolved 2026-03-03. Internal mail (john@, envoy@, envoy_test@) now routes via local Postfix (localhost:25). Brevo only used for external addresses."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Open"
+      }
+    },
+    {
+      "para": [
+        "\u2022 **Action success gate missing** \u2014 if write_notes fails, success reply email still sends. Model doesn't know write failed.",
+        "\u2022 **Complete-with-no-actions** \u2014 model can return status=complete with no write_notes and no meaningful email, effectively hallucinating completion. No guard exists.",
+        "\u2022 **Gathering fallback unreliable** \u2014 mini model sometimes skips email search fallback after notes fail. Gathering state note needs numbered steps, not conditional prose.",
+        "\u2022 **Orphaned note subtrees** \u2014 Envoy creates notes but doesn't always update parent index or CONTENTS. Notes become invisible to future gathering."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Infrastructure"
+      }
+    },
+    {
+      "para": [
+        "\u2022 **Local SMTP (port 25) ISP restriction** \u2014 outbound port 25 works on Virgin Media (home). May be blocked on other networks. Use Brevo for external mail when away from home.",
+        "\u2022 **XOAUTH2 broken for Outlook.com personal accounts** \u2014 MS known issue. SMTP.Send scope token acquires OK but AUTH returns 535. Affected smtp.office365.com and smtp-mail.outlook.com. Token script kept at utils/get_smtp_token.py in case MS fixes this.",
+        "\u2022 **Brevo domain not yet verified (as of 2026-03-01)** \u2014 DKIM CNAME records added to critchley.biz but Brevo reports up to 48h for verification. Until verified, outbound mail may lack DKIM signature and land in spam.",
+        "\u2022 **4 resent queue emails \u2014 delivery unconfirmed** \u2014 Resent via Brevo direct SMTP; Brevo accepted (250 OK) but end-delivery not confirmed. Check Brevo dashboard logs."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **john@critchley.biz routing changed to Brevo (2026-03-28)** \u2014 was local SMTP, failed when not on Virgin Media (no PTR record on 164.39.223.27). Now Brevo. See ",
+        {
+          "link": {
+            "href": "envoy/issues/brevo-routing",
+            "text": "envoy/issues/brevo-routing"
+          }
+        },
+        " \u2014 needs monitoring from both home and away to confirm reliable delivery."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 **mail_routing.json rewrite entries dropped (2026-04-01)** \u2014 ",
+        {
+          "code": "john@critchley.biz"
+        },
+        " and ",
+        {
+          "code": "john.critchley@bluewin.ch"
+        },
+        " entries silently removed (uncommitted), causing replies to route via Brevo (undelivered). Fix applied; delivery via local SMTP \u2192 ZoneEdit unconfirmed. See ",
+        {
+          "link": {
+            "href": "envoy/issues/mail-routing-rewrite-lost",
+            "text": "envoy/issues/mail-routing-rewrite-lost"
+          }
+        },
+        "."
+      ]
+    }
+  ]
+}

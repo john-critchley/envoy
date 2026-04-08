@@ -1,0 +1,55 @@
+{
+  "title": "Z80 Sudoku \u2013 Candidate Mask Design",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Candidate Mask Representation"
+      }
+    },
+    {
+      "para": [
+        "Each unsolved cell is represented by a 9-bit candidate mask."
+      ]
+    },
+    {
+      "para": [
+        "Bit layout:"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 bit 0 \u2192 digit 1",
+        "\u2022 bit 1 \u2192 digit 2",
+        "\u2022 bit 2 \u2192 digit 3",
+        "\u2022 bit 3 \u2192 digit 4",
+        "\u2022 bit 4 \u2192 digit 5",
+        "\u2022 bit 5 \u2192 digit 6",
+        "\u2022 bit 6 \u2192 digit 7",
+        "\u2022 bit 7 \u2192 digit 8",
+        "\u2022 bit 8 \u2192 digit 9"
+      ]
+    },
+    {
+      "para": [
+        "Initial mask value = 0x1FF (all digits possible)."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Elimination Strategy"
+      }
+    },
+    {
+      "para": [
+        "Row, column, and 3\u00d73 box scans clear bits corresponding to digits already present."
+      ]
+    },
+    {
+      "para": [
+        "Single-candidate detection performed by testing if mask is a power of two (only one bit set)."
+      ]
+    }
+  ]
+}

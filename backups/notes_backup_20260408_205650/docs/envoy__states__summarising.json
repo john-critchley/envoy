@@ -1,0 +1,78 @@
+{
+  "title": "Phase Instructions: Summarising",
+  "version": 2,
+  "updated": "2026-02-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Phase: Summarising"
+      }
+    },
+    {
+      "para": [
+        "You have fetched one or more large documents and need to reduce them to just the relevant parts. This phase is about improving signal-to-noise before doing substantive work."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Your task in this phase"
+      }
+    },
+    {
+      "para": [
+        "1. Read the documents currently in context.",
+        "2. Extract only the parts relevant to your current task.",
+        "3. Write a concise summary to a scratch note: key pattern 'scratch/{topic}-{aspect}'.",
+        "4. Use the 'drop' field to remove the original large document from context.",
+        "5. Transition to working, coding, or composing \u2014 whichever is next.",
+        "",
+        "Example: you loaded a 500-line instruction reference but only need 20 lines about bit operations.",
+        "Write those 20 lines to 'scratch/z80-bit-ops' and drop the full reference."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Scratch note conventions"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Use 'scratch/' prefix for all temporary summary notes.",
+        "\u2022 Include delete_notes for scratch/ keys in your complete or waiting response when done.",
+        "\u2022 Scratch notes are working memory \u2014 do not let them accumulate permanently."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Email sending"
+      }
+    },
+    {
+      "para": [
+        "Do not send emails during summarising. This is an internal context-management phase."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Model guidance"
+      }
+    },
+    {
+      "para": [
+        "Summarising is mechanical extraction. Use next_model='mini'."
+      ]
+    }
+  ],
+  "model": "mini",
+  "next_phases": [
+    "working",
+    "composing"
+  ],
+  "force_next": "working",
+  "one_shot": false
+}

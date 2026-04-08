@@ -1,0 +1,108 @@
+{
+  "title": "ChatGPT Integration with Notes System",
+  "version": 1,
+  "created": "2026-03-24",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "ChatGPT Integration with Notes System"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Current Setup"
+      }
+    },
+    {
+      "para": [
+        "REST API: gdata-server on localhost:8021",
+        "OpenAPI 3.1.0 spec: notes_system_openapi.yaml",
+        "Backend: GDBM database on noodle",
+        "Endpoints: GET/PUT/DELETE/{key}, HEAD/{key}, POST / (admin)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What ChatGPT Needs"
+      }
+    },
+    {
+      "para": [
+        "Option 1: Public via Apache Proxy \u2192 https://www.critchley.biz/notes",
+        "Option 2: OAuth 2.0 authentication (securest)",
+        "Option 3: Bearer token (simplest, embedded in spec)"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Integration Steps"
+      }
+    },
+    {
+      "para": [
+        "1. Verify Apache proxies port 8021 to public URL",
+        "2. Update OpenAPI spec with public server URL",
+        "3. Configure authentication (Bearer token or OAuth)",
+        "4. Create Custom GPT in ChatGPT",
+        "5. Upload notes_system_openapi.yaml",
+        "6. Test document operations"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What ChatGPT Can Do"
+      }
+    },
+    {
+      "para": [
+        "Read notes: getDocument('key')",
+        "Write notes: putDocument('key', {content})",
+        "Delete notes: deleteDocument('key')",
+        "Check existence: headDocument('key')",
+        "List all keys: adminOperation({op: 'keys'})",
+        "Export database: adminOperation({op: 'dump'})",
+        "Flush to disk: adminOperation({op: 'flush'})"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Apache Configuration Needed"
+      }
+    },
+    {
+      "para": [
+        "Check if port 8021 is proxied:",
+        {
+          "code": "ssh noodle \"grep -A 5 '8021' /etc/apache2/sites-enabled/*.conf\""
+        }
+      ]
+    },
+    {
+      "para": [
+        "If not found, add to 100-www.critchley.biz-ssl.conf:",
+        {
+          "code": "ProxyPass /notes http://127.0.0.1:8021"
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Authentication Options"
+      }
+    },
+    {
+      "para": [
+        "Option A: Bearer Token (static, token valid through 2036)",
+        "Option B: OAuth 2.0 (dynamic, uses gdata_oauth.py)",
+        "Option C: SOCKS5 Tunnel (local dev only, not for ChatGPT)"
+      ]
+    }
+  ]
+}

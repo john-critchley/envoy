@@ -1,0 +1,103 @@
+{
+  "title": "Temporary Files Cleanup",
+  "version": 2,
+  "updated": "2026-02-28",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Temporary Files Cleanup"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Naming"
+      }
+    },
+    {
+      "para": [
+        "If a file is genuinely temporary (safe to delete after a short time), name it with a ",
+        {
+          "code": "tmp_"
+        },
+        " prefix."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Scheduled Deletion via at"
+      }
+    },
+    {
+      "para": [
+        "Schedule deletion of stale files using ",
+        {
+          "code": "at"
+        },
+        ". Use \"teatime\" (16:00 same day) to give a same-day window to recover if needed, or \"teatime tomorrow\" for overnight work:"
+      ]
+    },
+    {
+      "para": [
+        {
+          "code": "at teatime <<'EOF'\nrm /tmp/file1.py /tmp/file2.json\nEOF"
+        }
+      ]
+    },
+    {
+      "para": [
+        "Only schedule deletion for files whose basename starts with ",
+        {
+          "code": "tmp_"
+        },
+        ", or for scripts in ",
+        {
+          "code": "/tmp/"
+        },
+        " that have been superseded by permanent versions elsewhere."
+      ]
+    },
+    {
+      "para": [
+        "To cancel before it runs: ",
+        {
+          "code": "atrm <jobid>"
+        },
+        " (find the job ID from ",
+        {
+          "code": "at -l"
+        },
+        "). The teatime window lets you ",
+        {
+          "code": "cp"
+        },
+        " out anything needed before deletion fires."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Dev scripts in /tmp"
+      }
+    },
+    {
+      "para": [
+        "It is acceptable to draft utility scripts in ",
+        {
+          "code": "/tmp/"
+        },
+        " during development. Once working, move them to a permanent location (e.g. ",
+        {
+          "code": "~/py/envoy/utils/"
+        },
+        ") and schedule the ",
+        {
+          "code": "/tmp/"
+        },
+        " originals for deletion at teatime so they are not left as silent duplicates."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "title": "Next Steps \u2014 Full Stack Agentic Engineer",
+  "version": 1,
+  "updated": "2026-03-31",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Next Steps"
+      }
+    },
+    {
+      "para": [
+        "Parent: ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer",
+            "text": "Full Stack Agentic Engineer"
+          }
+        }
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Research"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Survey current job postings for \u2018agentic engineer\u2019 / \u2018AI engineer\u2019 / \u2018LLM engineer\u2019 to extract common requirements."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Assess mainstream framework landscape (see ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/timing-risk",
+            "text": "timing risk note"
+          }
+        },
+        ")."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Portfolio"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Decide how to present Envoy and pwsafe work publicly or in interviews."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Consider whether a focused demo/writeup is worthwhile."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Gaps"
+      }
+    },
+    {
+      "para": [
+        "\u2022 Identify any hard skill gaps vs typical JDs."
+      ]
+    },
+    {
+      "para": [
+        "\u2022 Decide whether to address via a quick framework spike or reframing of existing work."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Applications"
+      }
+    },
+    {
+      "para": [
+        "(To be filled in once research phase is done.)"
+      ]
+    },
+    {
+      "para": [
+        "\u2022 ",
+        {
+          "link": {
+            "href": "jobs/prospective/full-stack-agentic-engineer/skills-checklist",
+            "text": "Skills checklist"
+          }
+        },
+        " \u2014 Full breakdown of what\u2019s solid, what\u2019s partial, and what needs doing"
+      ]
+    }
+  ]
+}

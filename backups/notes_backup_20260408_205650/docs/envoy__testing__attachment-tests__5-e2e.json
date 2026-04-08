@@ -1,0 +1,96 @@
+{
+  "title": "Attachment Test 5: End-to-End Continuation via inject_email",
+  "version": 3,
+  "created": "2026-03-16",
+  "updated": "2026-03-16",
+  "status": "passed",
+  "content": [
+    {
+      "heading": {
+        "level": 1,
+        "text": "Test 5: End-to-End Continuation via inject_email"
+      }
+    },
+    {
+      "para": [
+        "**Status:** PASSED 2026-03-16"
+      ]
+    },
+    {
+      "para": [
+        "Integration test using one-shot orchestrator runs. Verifies the full continuation cycle: task email \u2192 max-iterations hit \u2192 continuation sent and stored in Sent \u2192 state injected \u2192 run 2 resumes with carried-over total_iterations."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Output"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "text",
+        "body": "=== Test 5: E2E Continuation ===\n\nStep 1: Injecting task email...\n  Injected: <177367855349...@critchley.biz>\n\nStep 2: Running orchestrator (max-iterations 1)...\n  Exit code: 0\n  OK: hit max continuous iterations\n  OK: continuation email sent\n  total_iterations after run 1: 1\n\nStep 3: Building and injecting continuation email...\n  OK: built continuation email (total_iterations=1)\n  OK: injected as UNSEEN\n\nStep 4: Running orchestrator (default iterations)...\n  Exit code: 0\n  OK: continuation picked up in run 2\n  OK: total_iterations reached 5 (carried over from run 1: 1)\n  OK: run 2 completed without hitting limit\n\nPASS \u2014 E2E continuation cycle completed successfully"
+      }
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "Bug Fixed During Testing"
+      }
+    },
+    {
+      "para": [
+        "`send_continuation_email()` was calling `_c.login()` on `IMAPClient`, which has no such method (`__init__` auto-connects via netrc). The `AttributeError` was silently swallowed, so the Sent IMAP copy never appeared. Fixed by replacing the manual connect/login/logout with `with _IMAPClient('imap') as _c:`."
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "What Is Tested"
+      }
+    },
+    {
+      "para": [
+        "1. Run 1 hits `--max-iterations 1` and logs `Hit max continuous iterations`"
+      ]
+    },
+    {
+      "para": [
+        "2. Run 1 logs `Stored continuation copy in Sent folder` (IMAP copy confirmed working)"
+      ]
+    },
+    {
+      "para": [
+        "3. Continuation email is built via `send_continuation_email` (mocked SMTP) and injected to INBOX as UNSEEN"
+      ]
+    },
+    {
+      "para": [
+        "4. Run 2 parses it as a continuation and logs `Parsed continuation email`"
+      ]
+    },
+    {
+      "para": [
+        "5. Run 2's `total_iterations` (5) exceeds run 1's (1) \u2014 state carried over"
+      ]
+    },
+    {
+      "para": [
+        "6. Run 2 completes without hitting the limit"
+      ]
+    },
+    {
+      "heading": {
+        "level": 2,
+        "text": "How to Run"
+      }
+    },
+    {
+      "codeblock": {
+        "lang": "bash",
+        "body": "cd ~/py/envoy && python3 test_e2e_continuation.py"
+      }
+    }
+  ]
+}
