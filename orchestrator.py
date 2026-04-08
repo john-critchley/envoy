@@ -1806,6 +1806,147 @@ def load_phase_registry() -> set:
     return set(_defaults) | _required
 
 
+def _skip_if_already_replied(client: IMAPClient, folder: str, original_message_id: str) -> bool:
+    """Return True if message was already replied to and got moved to Done."""
+    if not original_message_id:
+        return False
+    try:
+        client.select_folder('Sent')
+        already_replied = client.search(f'HEADER In-Reply-To "{original_message_id}"')
+        if already_replied:
+            logger.warning(
+                f"Already replied to {original_message_id} — skipping reprocessing, moving to Done."
+            )
+            client.select_folder(folder)
+            imap_ids = client.search(f'HEADER Message-ID "{original_message_id}"')
+            if imap_ids:
+                client.move_message(imap_ids[0], 'Done')
+                client.expunge()
+            return True
+    except Exception as e:
+        logger.warning(f"Idempotency check failed (will process anyway): {e}")
+    return False
+
+
+def _prepare_email_processing_state(
+    client: IMAPClient,
+    email_msg: Dict[str, Any],
+    folder_list: List[str],
+    drain_note_key: str,
+) -> Dict[str, Any]:
+    """Prepare per-email iteration state from continuation or fresh trigger email."""
+    original_message_id = email_msg['message_id']
+    continuation = email_msg.get('continuation')
+    continuation_message_id = original_message_id if continuation else None
+
+    if continuation:
+        total_iterations = continuation.get('total_iterations', 0)
+        if MAX_TOTAL_ITERATIONS is not None and total_iterations >= MAX_TOTAL_ITERATIONS:
+            return {
+                'skip_due_to_max_total_iterations': True,
+                'original_message_id': original_message_id,
+                'continuation_message_id': continuation_message_id,
+            }
+
+        logger.info(
+            f"Resuming from continuation email (iteration {continuation['iteration']}, total {total_iterations})"
+        )
+        working_note = continuation.get('working_note', '')
+        iteration = 1
+        total_iteration_count = total_iterations
+        failed_fetches = continuation.get('failed_fetches', {})
+        attempted_searches = continuation.get('attempted_searches', [])
+
+        gathered_notes = fetch_notes(continuation.get('gathered_note_keys', []))
+        email_refs = continuation.get('gathered_email_refs', [])
+        if email_refs and isinstance(email_refs[0], str):
+            email_refs = [{'message_id': mid, 'folder': ''} for mid in email_refs]
+        gathered_emails = []
+        if email_refs:
+            email_fetches = [
+                EmailFetch(message_id=ref['message_id'], folder=ref.get('folder', ''))
+                for ref in email_refs
+            ]
+            gathered_emails = fetch_emails_by_id(client, email_fetches, folder_list)
+
+        orig_mid = continuation.get('original_message_id', '')
+        if orig_mid:
+            orig_fetches = [EmailFetch(message_id=orig_mid, folder='')]
+            orig_emails = fetch_emails_by_id(client, orig_fetches, folder_list)
+            if orig_emails:
+                email_msg = orig_emails[0]
+                original_message_id = email_msg['message_id']
+                logger.info(f"Loaded original email: {email_msg['subject']}")
+            else:
+                logger.warning(
+                    f"Could not find original email {orig_mid} - using continuation email body"
+                )
+
+        return {
+            'skip_due_to_max_total_iterations': False,
+            'email_msg': email_msg,
+            'original_message_id': original_message_id,
+            'continuation_message_id': continuation_message_id,
+            'working_note': working_note,
+            'iteration': iteration,
+            'total_iteration_count': total_iteration_count,
+            'failed_fetches': failed_fetches,
+            'attempted_searches': attempted_searches,
+            'gathered_notes': gathered_notes,
+            'gathered_emails': gathered_emails,
+            'gathered_attachments': [],
+            'iteration_history': [],
+            'gather_results': [],
+            'search_results': [],
+            'sent_to_addresses': set(),
+            'bundle_key': continuation.get('bundle_key', ''),
+            'current_phase': continuation.get('current_phase', 'gathering'),
+            'idle_count': continuation.get('idle_count', 0),
+        }
+
+    logger.info(f"Processing email Message-ID: {original_message_id}")
+    return {
+        'skip_due_to_max_total_iterations': False,
+        'email_msg': email_msg,
+        'original_message_id': original_message_id,
+        'continuation_message_id': continuation_message_id,
+        'working_note': "",
+        'iteration': 1,
+        'total_iteration_count': 0,
+        'failed_fetches': {},
+        'attempted_searches': [],
+        'gathered_notes': [],
+        'gathered_emails': [],
+        'gathered_attachments': [],
+        'iteration_history': [],
+        'gather_results': [],
+        'search_results': [],
+        'sent_to_addresses': set(),
+        'bundle_key': drain_note_key or '',
+        'current_phase': 'inbox_scan',
+        'idle_count': 0,
+    }
+
+
+def _cleanup_continuation_email(
+    client: IMAPClient,
+    folder: str,
+    continuation_message_id: Optional[str],
+) -> None:
+    """Move processed continuation marker email to Done (best effort)."""
+    if not continuation_message_id:
+        return
+    try:
+        client.select_folder(folder)
+        imap_ids = client.search(f'HEADER Message-ID "{continuation_message_id}"')
+        if imap_ids:
+            client.move_message(imap_ids[0], 'Done')
+            client.expunge()
+            logger.info(f"Moved continuation email {continuation_message_id} to Done")
+    except Exception:
+        logger.exception(f"Failed to clean up continuation email {continuation_message_id}")
+
+
 def main(
     api_key: Optional[str] = None,
     max_continuous_iterations: Optional[int] = None,
@@ -1899,100 +2040,45 @@ def main(
             # Process each email individually to maintain context and threading
             for email_msg in emails:
                 original_message_id = email_msg['message_id']
-    
-                # Idempotency guard: if we already sent a reply to this message (it
-                # exists in Sent with a matching In-Reply-To), the move-to-Done must
-                # have failed last time.  Move it now and skip reprocessing.
-                if original_message_id:
-                    try:
-                        client.select_folder('Sent')
-                        already_replied = client.search(f'HEADER In-Reply-To "{original_message_id}"')
-                        if already_replied:
-                            logger.warning(
-                                f"Already replied to {original_message_id} — skipping reprocessing, moving to Done."
-                            )
-                            client.select_folder(folder)
-                            imap_ids = client.search(f'HEADER Message-ID "{original_message_id}"')
-                            if imap_ids:
-                                client.move_message(imap_ids[0], 'Done')
-                                client.expunge()
-                            continue
-                    except Exception as e:
-                        logger.warning(f"Idempotency check failed (will process anyway): {e}")
-    
-                # Check if this is a continuation email
-                continuation = email_msg.get('continuation')
-                continuation_message_id = original_message_id if continuation else None
-                if continuation:
-                    total_iterations = continuation.get('total_iterations', 0)
-                    if MAX_TOTAL_ITERATIONS is not None and total_iterations >= MAX_TOTAL_ITERATIONS:
-                        logger.warning(f"Continuation email hit max total iterations ({MAX_TOTAL_ITERATIONS}) - skipping. Moving to Done.")
-                        # Move continuation email to Done
-                        client.select_folder(folder)
-                        imap_ids = client.search(f'HEADER Message-ID "{original_message_id}"')
-                        if imap_ids:
-                            client.move_message(imap_ids[0], 'Done')
-                            client.expunge()
-                        continue
-    
-                    logger.info(f"Resuming from continuation email (iteration {continuation['iteration']}, total {total_iterations})")
-                    # Pre-populate state from continuation data
-                    working_note = continuation.get('working_note', '')
-                    iteration = 1  # Local iteration resets each run
-                    total_iteration_count = total_iterations
-                    failed_fetches = continuation.get('failed_fetches', {})
-                    attempted_searches = continuation.get('attempted_searches', [])
-    
-                    # Re-fetch gathered notes and emails from continuation
-                    gathered_notes = fetch_notes(continuation.get('gathered_note_keys', []))
-                    # Re-fetch gathered emails with folder hints from continuation
-                    email_refs = continuation.get('gathered_email_refs', [])
-                    # Support legacy format (list of plain Message-ID strings)
-                    if email_refs and isinstance(email_refs[0], str):
-                        email_refs = [{'message_id': mid, 'folder': ''} for mid in email_refs]
-                    gathered_emails = []
-                    if email_refs:
-                        email_fetches = [EmailFetch(message_id=ref['message_id'], folder=ref.get('folder', '')) for ref in email_refs]
-                        gathered_emails = fetch_emails_by_id(client, email_fetches, folder_list)
-    
-                    # The original email being processed is referenced in continuation
-                    # Fetch it so LLM has context
-                    orig_mid = continuation.get('original_message_id', '')
-                    if orig_mid:
-                        orig_fetches = [EmailFetch(message_id=orig_mid, folder='')]
-                        orig_emails = fetch_emails_by_id(client, orig_fetches, folder_list)
-                        if orig_emails:
-                            email_msg = orig_emails[0]  # Replace continuation email with original
-                            original_message_id = email_msg['message_id']  # Update to original's ID
-                            logger.info(f"Loaded original email: {email_msg['subject']}")
-                        else:
-                            logger.warning(f"Could not find original email {orig_mid} - using continuation email body")
-    
-                    iteration_history = []
-                    gather_results = []
-                    search_results = []
-                    sent_to_addresses: set = set()
-                    bundle_key = continuation.get('bundle_key', '')
-                    current_phase = continuation.get('current_phase', 'gathering')
-                    idle_count = continuation.get('idle_count', 0)
-                    gathered_attachments = []
-                else:
-                    logger.info(f"Processing email Message-ID: {original_message_id}")
-                    bundle_key = drain_note_key or ''
-                    current_phase = 'inbox_scan'
-                    iteration = 1
-                    working_note = ""
-                    gathered_notes = []
-                    gathered_emails = []
-                    gathered_attachments = []
-                    iteration_history = []
-                    total_iteration_count = 0
-                    failed_fetches = {}  # id -> attempt count
-                    attempted_searches = []  # search descriptions tried this run
-                    gather_results = []
-                    search_results = []
-                    sent_to_addresses: set = set()
-                    idle_count = 0
+                if _skip_if_already_replied(client, folder, original_message_id):
+                    continue
+
+                state = _prepare_email_processing_state(
+                    client,
+                    email_msg,
+                    folder_list,
+                    drain_note_key,
+                )
+
+                if state.get('skip_due_to_max_total_iterations'):
+                    logger.warning(
+                        f"Continuation email hit max total iterations ({MAX_TOTAL_ITERATIONS}) - skipping. Moving to Done."
+                    )
+                    client.select_folder(folder)
+                    imap_ids = client.search(f'HEADER Message-ID "{original_message_id}"')
+                    if imap_ids:
+                        client.move_message(imap_ids[0], 'Done')
+                        client.expunge()
+                    continue
+
+                email_msg = state['email_msg']
+                original_message_id = state['original_message_id']
+                continuation_message_id = state['continuation_message_id']
+                working_note = state['working_note']
+                iteration = state['iteration']
+                total_iteration_count = state['total_iteration_count']
+                failed_fetches = state['failed_fetches']
+                attempted_searches = state['attempted_searches']
+                gathered_notes = state['gathered_notes']
+                gathered_emails = state['gathered_emails']
+                gathered_attachments = state['gathered_attachments']
+                iteration_history = state['iteration_history']
+                gather_results = state['gather_results']
+                search_results = state['search_results']
+                sent_to_addresses = state['sent_to_addresses']
+                bundle_key = state['bundle_key']
+                current_phase = state['current_phase']
+                idle_count = state['idle_count']
     
                 # Build email cache and thread chain pool before the iteration loop.
                 # For fresh emails there's no bundle note yet; for continuations we load it.
@@ -2498,16 +2584,7 @@ def main(
                         break
     
                     # Clean up the continuation email itself (move to Done)
-                    if continuation_message_id:
-                        try:
-                            client.select_folder(folder)
-                            imap_ids = client.search(f'HEADER Message-ID "{continuation_message_id}"')
-                            if imap_ids:
-                                client.move_message(imap_ids[0], 'Done')
-                                client.expunge()
-                                logger.info(f"Moved continuation email {continuation_message_id} to Done")
-                        except Exception as e:
-                            logger.exception(f"Failed to clean up continuation email {continuation_message_id}")
+                    _cleanup_continuation_email(client, folder, continuation_message_id)
 
             if drain_note_key:
                 logger.info(f"Drain cycle {drain_cycle} session note: {drain_note_key}")
