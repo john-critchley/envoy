@@ -189,6 +189,36 @@ class IMAPClient:
         status, _ = self.connection.store(message_id, '+FLAGS', '\\Deleted')
         if status != 'OK':
             raise imaplib.IMAP4.error(f"Failed to mark message as deleted")
+
+    def set_flags(self, message_id: bytes, flags: List[str]):
+        """
+        Add one or more IMAP flags/keywords to a message.
+
+        Args:
+            message_id: Message ID from search()
+            flags: List of IMAP flags/keywords (e.g. ['\\Seen'], ['$EnvoyAnalysed'])
+        """
+        if not flags:
+            return
+        flag_list = ' '.join(flags)
+        status, _ = self.connection.store(message_id, '+FLAGS', f'({flag_list})')
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to set flags {flags} on message {message_id!r}")
+
+    def clear_flags(self, message_id: bytes, flags: List[str]):
+        """
+        Remove one or more IMAP flags/keywords from a message.
+
+        Args:
+            message_id: Message ID from search()
+            flags: List of IMAP flags/keywords (e.g. ['\\Seen'], ['$EnvoyAnalysed'])
+        """
+        if not flags:
+            return
+        flag_list = ' '.join(flags)
+        status, _ = self.connection.store(message_id, '-FLAGS', f'({flag_list})')
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to clear flags {flags} on message {message_id!r}")
     
     def append(self, folder: str, message_bytes: bytes):
         """

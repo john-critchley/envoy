@@ -121,7 +121,7 @@ class EmailSearch(EnvoyBaseModel):
 # Terminal phases stop processing after dispatching actions.
 # NON_TERMINAL_PHASES is the hardcoded fallback; the orchestrator loads the
 # authoritative list from envoy/states/index at startup via load_phase_registry().
-NON_TERMINAL_PHASES = {'triage', 'gathering', 'summarising', 'working', 'coding', 'composing', 'waiting'}
+NON_TERMINAL_PHASES = {'inbox_scan', 'triage', 'gathering', 'summarising', 'working', 'coding', 'composing', 'waiting'}
 TERMINAL_PHASES = {'complete', 'escalate'}
 ALL_PHASES = NON_TERMINAL_PHASES | TERMINAL_PHASES
 
@@ -143,6 +143,8 @@ class EnvoyResponse(EnvoyBaseModel):
             "envoy/states/{phase} instruction note. "
             "\n"
             "NON-TERMINAL phases:\n"
+            "  'inbox_scan' = Multi-message inbox drain scan: inspect unread headers,\n"
+            "                  group related messages, and prepare a drain session context.\n"
             "  'triage'      = First pass: read the email, understand sender and intent, decide\n"
             "                  what type of task this is and which phase to enter next.\n"
             "                  Do not send emails yet.\n"

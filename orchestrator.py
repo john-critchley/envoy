@@ -23,6 +23,7 @@ import base64
 import smtplib
 import netrc
 import requests
+from datetime import datetime, timezone
 
 
 # Logging setup
@@ -51,6 +52,7 @@ import openai
 IMAP_HOST = 'imap'
 START_NOTE = 'envoy/start'  # Initial context note, always loaded
 EMAIL_BODY_WARN_CHARS = 4000  # Log a warning if outbound email body exceeds this length
+ENVOY_ANALYSED_FLAG = '$EnvoyAnalysed'
 
 
 SMTP_HOST = 'smtp-relay.brevo.com'
@@ -271,6 +273,149 @@ def fetch_unread_emails(client: IMAPClient, folder: str = 'INBOX', search_criter
         emails.append(parsed)
     logger.info(f"Total emails fetched: {len(emails)}")
     return emails
+
+
+def fetch_emails_by_imap_ids(client: IMAPClient, folder: str, message_ids: List[bytes]) -> List[Dict[str, Any]]:
+    """Fetch full RFC822 messages by IMAP sequence IDs from a selected folder."""
+    emails = []
+    client.select_folder(folder)
+    for msg_id in message_ids:
+        try:
+            raw_data = client.fetch(msg_id)
+            parsed = parse_email_message(raw_data)
+            parsed['imap_id'] = msg_id
+            parsed['imap_folder'] = folder
+            emails.append(parsed)
+        except Exception as e:
+            logger.warning(f"Failed to fetch IMAP message {msg_id} from {folder}: {e}")
+    return emails
+
+
+def _normalize_subject_for_grouping(subject: str) -> str:
+    """Normalize a subject line into a stable grouping key."""
+    if not subject:
+        return '(no-subject)'
+    s = subject.strip()
+    while True:
+        lower = s.lower()
+        if lower.startswith('re:') or lower.startswith('fwd:') or lower.startswith('fw:'):
+            s = s.split(':', 1)[1].strip()
+            continue
+        break
+    return re.sub(r'\s+', ' ', s).lower() or '(no-subject)'
+
+
+def scan_inbox_headers_for_drain(client: IMAPClient, folder: str = 'INBOX') -> List[Dict[str, Any]]:
+    """
+    Scan UNSEEN emails via headers only and build semantic-ish groups.
+
+    This is a conservative first pass for inbox drain: it groups by normalized
+    subject, marks scanned messages with $EnvoyAnalysed, and returns groups for
+    deterministic processing order.
+    """
+    client.select_folder(folder)
+    try:
+        imap_ids = client.search(f'UNSEEN UNKEYWORD {ENVOY_ANALYSED_FLAG}')
+    except Exception:
+        # Some servers may not support UNKEYWORD; fall back to UNSEEN.
+        imap_ids = client.search('UNSEEN')
+    if not imap_ids:
+        return []
+
+    headers = []
+    for imap_id in imap_ids:
+        parsed = _fetch_headers_only(client, imap_id, folder)
+        if not parsed:
+            continue
+        parsed['group_key'] = _normalize_subject_for_grouping(parsed.get('subject', ''))
+        headers.append(parsed)
+        try:
+            client.set_flags(imap_id, [ENVOY_ANALYSED_FLAG])
+        except Exception as e:
+            logger.warning(f"Failed to set {ENVOY_ANALYSED_FLAG} on {imap_id}: {e}")
+
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    for h in headers:
+        grouped.setdefault(h['group_key'], []).append(h)
+
+    groups = []
+    for key in sorted(grouped.keys()):
+        items = sorted(grouped[key], key=lambda x: x.get('date', ''))
+        groups.append({'group_key': key, 'emails': items})
+    return groups
+
+
+def write_drain_session_note(groups: List[Dict[str, Any]]) -> str:
+    """Write a drain session snapshot note and return its key."""
+    ts = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    note_key = f'envoy/drain/{ts}'
+
+    content = [
+        {'heading': {'level': 1, 'text': 'Envoy Inbox Drain Session'}},
+        {'para': [f"Generated: {ts}"]},
+        {'para': [f"Groups: {len(groups)}"]},
+    ]
+
+    for idx, group in enumerate(groups, 1):
+        content.append({'heading': {'level': 2, 'text': f"Group {idx}: {group['group_key']}"}})
+        for em in group['emails']:
+            content.append({
+                'para': [
+                    f"Message-ID: {em.get('message_id', '')} | ",
+                    f"From: {em.get('from', '')} | ",
+                    f"Subject: {em.get('subject', '')} | ",
+                    f"Date: {em.get('date', '')}",
+                ]
+            })
+
+    note = {
+        'title': 'Envoy Inbox Drain Session',
+        'version': 1,
+        'updated': datetime.now(timezone.utc).strftime('%Y-%m-%d'),
+        'content': content,
+    }
+
+    result = notes_client.write_doc(note_key, note)
+    if isinstance(result, str) and result.startswith('Error'):
+        raise RuntimeError(result)
+    logger.info(f"Wrote drain session note: {note_key}")
+    return note_key
+
+
+def order_emails_by_drain_groups(
+    emails: List[Dict[str, Any]],
+    groups: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Order fetched full emails according to scan group order, continuations first."""
+    by_mid = {e.get('message_id', ''): e for e in emails}
+    ordered: List[Dict[str, Any]] = []
+    seen = set()
+
+    # Group 0 behavior: continuation emails first.
+    continuations = [e for e in emails if e.get('continuation')]
+    for e in continuations:
+        mid = e.get('message_id', '')
+        if mid not in seen:
+            ordered.append(e)
+            seen.add(mid)
+
+    # Then follow scan group order.
+    for group in groups:
+        for hdr in group.get('emails', []):
+            mid = hdr.get('message_id', '')
+            em = by_mid.get(mid)
+            if em and mid not in seen:
+                ordered.append(em)
+                seen.add(mid)
+
+    # Any remainder (e.g. malformed/missing headers) in original order.
+    for e in emails:
+        mid = e.get('message_id', '')
+        if mid not in seen:
+            ordered.append(e)
+            seen.add(mid)
+
+    return ordered
 
 
 def load_start_note() -> Dict[str, Any]:
@@ -1640,17 +1785,25 @@ def load_phase_registry() -> set:
     loaded from notes — it stays hardcoded as a safety invariant.
     """
     from envoy_schema import NON_TERMINAL_PHASES as _defaults
+    _required = {'inbox_scan'}
     try:
         doc = notes_client.read_doc('envoy/states/index')
         phases = doc.get('non_terminal_phases', [])
         if phases:
             loaded = set(phases)
+            missing = _required - loaded
+            if missing:
+                logger.warning(
+                    "Phase registry missing required phase(s) %s; adding locally",
+                    sorted(missing),
+                )
+                loaded |= missing
             logger.info(f"Phase registry loaded from notes: {sorted(loaded)}")
             return loaded
         logger.warning("envoy/states/index has no 'non_terminal_phases' field — using hardcoded defaults")
     except Exception as e:
         logger.warning(f"Could not load phase registry from notes ({e}) — using hardcoded defaults")
-    return set(_defaults)
+    return set(_defaults) | _required
 
 
 def main(
@@ -1711,591 +1864,353 @@ def main(
         client.select_folder(folder)
         client.expunge()
 
-        emails = fetch_unread_emails(client, folder=folder, search_criteria=search_criteria)
-        logger.info(f"Found {len(emails)} email(s)")
-        if not emails:
-            logger.info("No emails found. Exiting.")
-            return
+        drain_cycle = 0
+        while True:
+            drain_cycle += 1
+            logger.info(f"=== Inbox drain cycle {drain_cycle} ===")
 
-        # Process each email individually to maintain context and threading
-        for email_msg in emails:
-            original_message_id = email_msg['message_id']
+            groups = scan_inbox_headers_for_drain(client, folder=folder)
+            if not groups:
+                logger.info("Inbox drain complete: no UNSEEN emails remaining.")
+                return
 
-            # Idempotency guard: if we already sent a reply to this message (it
-            # exists in Sent with a matching In-Reply-To), the move-to-Done must
-            # have failed last time.  Move it now and skip reprocessing.
-            if original_message_id:
-                try:
-                    client.select_folder('Sent')
-                    already_replied = client.search(f'HEADER In-Reply-To "{original_message_id}"')
-                    if already_replied:
-                        logger.warning(
-                            f"Already replied to {original_message_id} — skipping reprocessing, moving to Done."
-                        )
+            logger.info(f"Inbox scan grouped {sum(len(g['emails']) for g in groups)} email(s) into {len(groups)} group(s)")
+            drain_note_key = ''
+            try:
+                drain_note_key = write_drain_session_note(groups)
+            except Exception as e:
+                logger.warning(f"Failed to write drain session note: {e}")
+
+            scanned_imap_ids = []
+            for group in groups:
+                for em in group.get('emails', []):
+                    imap_id = em.get('imap_id')
+                    if imap_id:
+                        scanned_imap_ids.append(imap_id)
+
+            emails = fetch_emails_by_imap_ids(client, folder=folder, message_ids=scanned_imap_ids)
+            if not emails:
+                logger.info("No full emails fetched after inbox scan; continuing drain loop.")
+                continue
+
+            emails = order_emails_by_drain_groups(emails, groups)
+            logger.info(f"Drain cycle {drain_cycle}: processing {len(emails)} email(s)")
+
+            # Process each email individually to maintain context and threading
+            for email_msg in emails:
+                original_message_id = email_msg['message_id']
+    
+                # Idempotency guard: if we already sent a reply to this message (it
+                # exists in Sent with a matching In-Reply-To), the move-to-Done must
+                # have failed last time.  Move it now and skip reprocessing.
+                if original_message_id:
+                    try:
+                        client.select_folder('Sent')
+                        already_replied = client.search(f'HEADER In-Reply-To "{original_message_id}"')
+                        if already_replied:
+                            logger.warning(
+                                f"Already replied to {original_message_id} — skipping reprocessing, moving to Done."
+                            )
+                            client.select_folder(folder)
+                            imap_ids = client.search(f'HEADER Message-ID "{original_message_id}"')
+                            if imap_ids:
+                                client.move_message(imap_ids[0], 'Done')
+                                client.expunge()
+                            continue
+                    except Exception as e:
+                        logger.warning(f"Idempotency check failed (will process anyway): {e}")
+    
+                # Check if this is a continuation email
+                continuation = email_msg.get('continuation')
+                continuation_message_id = original_message_id if continuation else None
+                if continuation:
+                    total_iterations = continuation.get('total_iterations', 0)
+                    if MAX_TOTAL_ITERATIONS is not None and total_iterations >= MAX_TOTAL_ITERATIONS:
+                        logger.warning(f"Continuation email hit max total iterations ({MAX_TOTAL_ITERATIONS}) - skipping. Moving to Done.")
+                        # Move continuation email to Done
                         client.select_folder(folder)
                         imap_ids = client.search(f'HEADER Message-ID "{original_message_id}"')
                         if imap_ids:
                             client.move_message(imap_ids[0], 'Done')
                             client.expunge()
                         continue
-                except Exception as e:
-                    logger.warning(f"Idempotency check failed (will process anyway): {e}")
-
-            # Check if this is a continuation email
-            continuation = email_msg.get('continuation')
-            continuation_message_id = original_message_id if continuation else None
-            if continuation:
-                total_iterations = continuation.get('total_iterations', 0)
-                if MAX_TOTAL_ITERATIONS is not None and total_iterations >= MAX_TOTAL_ITERATIONS:
-                    logger.warning(f"Continuation email hit max total iterations ({MAX_TOTAL_ITERATIONS}) - skipping. Moving to Done.")
-                    # Move continuation email to Done
-                    client.select_folder(folder)
-                    imap_ids = client.search(f'HEADER Message-ID "{original_message_id}"')
-                    if imap_ids:
-                        client.move_message(imap_ids[0], 'Done')
-                        client.expunge()
-                    continue
-
-                logger.info(f"Resuming from continuation email (iteration {continuation['iteration']}, total {total_iterations})")
-                # Pre-populate state from continuation data
-                working_note = continuation.get('working_note', '')
-                iteration = 1  # Local iteration resets each run
-                total_iteration_count = total_iterations
-                failed_fetches = continuation.get('failed_fetches', {})
-                attempted_searches = continuation.get('attempted_searches', [])
-
-                # Re-fetch gathered notes and emails from continuation
-                gathered_notes = fetch_notes(continuation.get('gathered_note_keys', []))
-                # Re-fetch gathered emails with folder hints from continuation
-                email_refs = continuation.get('gathered_email_refs', [])
-                # Support legacy format (list of plain Message-ID strings)
-                if email_refs and isinstance(email_refs[0], str):
-                    email_refs = [{'message_id': mid, 'folder': ''} for mid in email_refs]
-                gathered_emails = []
-                if email_refs:
-                    email_fetches = [EmailFetch(message_id=ref['message_id'], folder=ref.get('folder', '')) for ref in email_refs]
-                    gathered_emails = fetch_emails_by_id(client, email_fetches, folder_list)
-
-                # The original email being processed is referenced in continuation
-                # Fetch it so LLM has context
-                orig_mid = continuation.get('original_message_id', '')
-                if orig_mid:
-                    orig_fetches = [EmailFetch(message_id=orig_mid, folder='')]
-                    orig_emails = fetch_emails_by_id(client, orig_fetches, folder_list)
-                    if orig_emails:
-                        email_msg = orig_emails[0]  # Replace continuation email with original
-                        original_message_id = email_msg['message_id']  # Update to original's ID
-                        logger.info(f"Loaded original email: {email_msg['subject']}")
-                    else:
-                        logger.warning(f"Could not find original email {orig_mid} - using continuation email body")
-
-                iteration_history = []
-                gather_results = []
-                search_results = []
-                sent_to_addresses: set = set()
-                bundle_key = continuation.get('bundle_key', '')
-                current_phase = continuation.get('current_phase', 'gathering')
-                idle_count = continuation.get('idle_count', 0)
-                gathered_attachments = []
-            else:
-                logger.info(f"Processing email Message-ID: {original_message_id}")
-                bundle_key = ''
-                current_phase = 'triage'
-                iteration = 1
-                working_note = ""
-                gathered_notes = []
-                gathered_emails = []
-                gathered_attachments = []
-                iteration_history = []
-                total_iteration_count = 0
-                failed_fetches = {}  # id -> attempt count
-                attempted_searches = []  # search descriptions tried this run
-                gather_results = []
-                search_results = []
-                sent_to_addresses: set = set()
-                idle_count = 0
-
-            # Build email cache and thread chain pool before the iteration loop.
-            # For fresh emails there's no bundle note yet; for continuations we load it.
-            email_cache = EmailCache()
-            _bundle_note_for_chain = None
-            if bundle_key:
-                try:
-                    _bn_results = fetch_notes([bundle_key])
-                    if _bn_results:
-                        _bundle_note_for_chain = _bn_results[0]['doc']
-                except Exception:
-                    pass
-            thread_pool, thread_not_available = fetch_thread_chain(
-                client, email_msg, email_cache, folder_list, _bundle_note_for_chain
-            )
-
-            while max_continuous_iterations is None or iteration <= max_continuous_iterations:
-                total_iteration_count += 1
-
-                # Select model from phase note (phase owns the model; LLM never chooses)
-                current_model = MODEL_TIERS[DEFAULT_MODEL]  # fallback before state note loads
-
-                # Fetch phase instruction note (envoy/states/{current_phase})
-                state_note_doc = None
-                state_note_key = f'envoy/states/{current_phase}'
-                try:
-                    state_note_results = fetch_notes([state_note_key])
-                    if state_note_results:
-                        state_note_doc = state_note_results[0]['doc']
-                        logger.info(f"  Loaded state note: {state_note_key}")
-                except Exception:
-                    logger.debug(f"  No state note found for phase '{current_phase}' (key: {state_note_key})")
-
-                # Read model from phase note (phase owns the model)
-                if state_note_doc and isinstance(state_note_doc, dict):
-                    phase_model_alias = state_note_doc.get('model', DEFAULT_MODEL)
-                    current_model = MODEL_TIERS.get(phase_model_alias, MODEL_TIERS[DEFAULT_MODEL])
-                logger.info(f"=== Iteration {iteration}/{'∞' if max_continuous_iterations is None else max_continuous_iterations} (total: {total_iteration_count}/{'∞' if MAX_TOTAL_ITERATIONS is None else MAX_TOTAL_ITERATIONS}) === phase={current_phase} model={current_model} idle={idle_count}")
-
-                # Build available-phases block for LLM context.
-                # Derives next phases from the phase note; degrades current-phase option with idle_count.
-                _all_non_terminal = [p for p in NON_TERMINAL_PHASES if p != current_phase]
-                _next_phases = _all_non_terminal  # fallback: all other phases
-                if state_note_doc and isinstance(state_note_doc, dict):
-                    _from_note = state_note_doc.get('next_phases', [])
-                    if _from_note:
-                        _next_phases = _from_note
-                # Always include terminal phases
-                _available = [p for p in _next_phases if p not in (current_phase, 'complete', 'escalate')]
-                _available += ['complete', 'escalate']
-                _phase_lines = ["〶 Available phases",
-                                "Set 'status' to one of these (in preference order):"]
-                for i, p in enumerate(_available, 1):
-                    _phase_lines.append(f"  {i}. {p}")
-                # Append current phase with degrading label
-                if idle_count == 0:
-                    pass  # current phase not offered by default
-                elif idle_count < IDLE_WARN_THRESHOLD:
-                    _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (you may stay)")
-                elif idle_count < IDLE_DISCOURAGE_THRESHOLD:
-                    _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (you may stay — but consider moving on, idle iteration {idle_count})")
-                elif idle_count < IDLE_REMOVE_THRESHOLD:
-                    _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (remaining is strongly discouraged — idle iteration {idle_count})")
-                # idle_count >= IDLE_REMOVE_THRESHOLD: current phase omitted (cannot stay)
-                if idle_count >= IDLE_REMOVE_THRESHOLD:
-                    _phase_lines.append(f"  [staying in {current_phase} is not permitted — {idle_count} idle iterations]")
-                available_phases_block = "\n".join(_phase_lines)
-
-                # Fetch bundle notes if a bundle key is set
-                bundle_notes_list = []
+    
+                    logger.info(f"Resuming from continuation email (iteration {continuation['iteration']}, total {total_iterations})")
+                    # Pre-populate state from continuation data
+                    working_note = continuation.get('working_note', '')
+                    iteration = 1  # Local iteration resets each run
+                    total_iteration_count = total_iterations
+                    failed_fetches = continuation.get('failed_fetches', {})
+                    attempted_searches = continuation.get('attempted_searches', [])
+    
+                    # Re-fetch gathered notes and emails from continuation
+                    gathered_notes = fetch_notes(continuation.get('gathered_note_keys', []))
+                    # Re-fetch gathered emails with folder hints from continuation
+                    email_refs = continuation.get('gathered_email_refs', [])
+                    # Support legacy format (list of plain Message-ID strings)
+                    if email_refs and isinstance(email_refs[0], str):
+                        email_refs = [{'message_id': mid, 'folder': ''} for mid in email_refs]
+                    gathered_emails = []
+                    if email_refs:
+                        email_fetches = [EmailFetch(message_id=ref['message_id'], folder=ref.get('folder', '')) for ref in email_refs]
+                        gathered_emails = fetch_emails_by_id(client, email_fetches, folder_list)
+    
+                    # The original email being processed is referenced in continuation
+                    # Fetch it so LLM has context
+                    orig_mid = continuation.get('original_message_id', '')
+                    if orig_mid:
+                        orig_fetches = [EmailFetch(message_id=orig_mid, folder='')]
+                        orig_emails = fetch_emails_by_id(client, orig_fetches, folder_list)
+                        if orig_emails:
+                            email_msg = orig_emails[0]  # Replace continuation email with original
+                            original_message_id = email_msg['message_id']  # Update to original's ID
+                            logger.info(f"Loaded original email: {email_msg['subject']}")
+                        else:
+                            logger.warning(f"Could not find original email {orig_mid} - using continuation email body")
+    
+                    iteration_history = []
+                    gather_results = []
+                    search_results = []
+                    sent_to_addresses: set = set()
+                    bundle_key = continuation.get('bundle_key', '')
+                    current_phase = continuation.get('current_phase', 'gathering')
+                    idle_count = continuation.get('idle_count', 0)
+                    gathered_attachments = []
+                else:
+                    logger.info(f"Processing email Message-ID: {original_message_id}")
+                    bundle_key = drain_note_key or ''
+                    current_phase = 'inbox_scan'
+                    iteration = 1
+                    working_note = ""
+                    gathered_notes = []
+                    gathered_emails = []
+                    gathered_attachments = []
+                    iteration_history = []
+                    total_iteration_count = 0
+                    failed_fetches = {}  # id -> attempt count
+                    attempted_searches = []  # search descriptions tried this run
+                    gather_results = []
+                    search_results = []
+                    sent_to_addresses: set = set()
+                    idle_count = 0
+    
+                # Build email cache and thread chain pool before the iteration loop.
+                # For fresh emails there's no bundle note yet; for continuations we load it.
+                email_cache = EmailCache()
+                _bundle_note_for_chain = None
                 if bundle_key:
                     try:
-                        bundle_note_results = fetch_notes([bundle_key])
-                        if bundle_note_results:
-                            bundle_note_doc = bundle_note_results[0]['doc']
-                            # Bundle note lists additional note keys to auto-load
-                            note_keys_to_load = []
-                            if isinstance(bundle_note_doc, dict):
-                                # Support both 'notes' array and content-block format
-                                note_keys_to_load = bundle_note_doc.get('notes', [])
-                            if note_keys_to_load:
-                                already_loaded = {n['key'] for n in gathered_notes}
-                                new_keys = [k for k in note_keys_to_load if k not in already_loaded]
-                                if new_keys:
-                                    logger.info(f"  Bundle '{bundle_key}' auto-loading: {new_keys}")
-                                    extra = fetch_notes(new_keys)
-                                    bundle_notes_list = extra
-                                    gathered_notes.extend(extra)
+                        _bn_results = fetch_notes([bundle_key])
+                        if _bn_results:
+                            _bundle_note_for_chain = _bn_results[0]['doc']
                     except Exception:
-                        logger.debug(f"  Could not load bundle '{bundle_key}'")
-
-                # Call LLM with current context
-                response = call_llm(
-                    thread_pool,
-                    start_notes,
-                    api_key,
-                    iteration=iteration,
-                    working_note=working_note,
-                    gathered_notes=gathered_notes,
-                    gathered_emails=gathered_emails,
-                    gathered_attachments=gathered_attachments,
-                    contents_note=contents_note,
-                    folder_list=folder_list,
-                    failed_fetches=failed_fetches,
-                    gather_results=gather_results,
-                    search_results=search_results,
-                    attempted_searches=attempted_searches,
-                    model=current_model,
-                    max_continuous_iterations=max_continuous_iterations,
-                    total_iteration_count=total_iteration_count,
-                    state_note=state_note_doc,
-                    bundle_notes=bundle_notes_list,
-                    current_phase=current_phase,
-                    available_phases_block=available_phases_block,
-                    thread_not_available=thread_not_available,
+                        pass
+                thread_pool, thread_not_available = fetch_thread_chain(
+                    client, email_msg, email_cache, folder_list, _bundle_note_for_chain
                 )
-                logger.info(f"LLM Response: Status={response.status}")
-                logger.info(f"  Reasoning: {response.reasoning}")
-
-                # Determine effective next phase (may be overridden by force transition)
-                prev_phase = current_phase
-                effective_status = response.status
-
-                # Force transition if LLM ignored the idle pressure
-                if (idle_count >= IDLE_FORCE_THRESHOLD
-                        and effective_status == current_phase
-                        and effective_status in NON_TERMINAL_PHASES):
-                    _force_next = None
+    
+                while max_continuous_iterations is None or iteration <= max_continuous_iterations:
+                    total_iteration_count += 1
+    
+                    # Select model from phase note (phase owns the model; LLM never chooses)
+                    current_model = MODEL_TIERS[DEFAULT_MODEL]  # fallback before state note loads
+    
+                    # Fetch phase instruction note (envoy/states/{current_phase})
+                    state_note_doc = None
+                    state_note_key = f'envoy/states/{current_phase}'
+                    try:
+                        state_note_results = fetch_notes([state_note_key])
+                        if state_note_results:
+                            state_note_doc = state_note_results[0]['doc']
+                            logger.info(f"  Loaded state note: {state_note_key}")
+                    except Exception:
+                        logger.debug(f"  No state note found for phase '{current_phase}' (key: {state_note_key})")
+    
+                    # Read model from phase note (phase owns the model)
                     if state_note_doc and isinstance(state_note_doc, dict):
-                        _force_next = state_note_doc.get('force_next')
-                    if not _force_next:
-                        _force_next = 'working'  # hardcoded fallback
-                    logger.warning(f"  IDLE FORCE: {idle_count} idle iterations in '{current_phase}' — forcing transition to '{_force_next}'")
-                    effective_status = _force_next
-                    idle_count = 0
-
-                # Update current phase for the next iteration's state note
-                if effective_status in NON_TERMINAL_PHASES:
-                    current_phase = effective_status
-
-                # Update bundle key if LLM set one
-                if response.bundle_key:
-                    if response.bundle_key != bundle_key:
-                        logger.info(f"  Bundle key set: {response.bundle_key}")
-                    bundle_key = response.bundle_key
-
-                # Log planned fetch actions if non-terminal
-                if effective_status in NON_TERMINAL_PHASES:
-                    if response.add_notes:
-                        logger.info(f"  Will request notes: {response.add_notes}")
-                    if response.add_emails:
-                        logger.info(f"  Will request emails by ID: {[ef.message_id for ef in response.add_emails]}")
-                    if response.add_attachments:
-                        logger.info(f"  Will fetch attachments: {[(af.email_ref, af.filename) for af in response.add_attachments]}")
-                    if response.list_folders:
-                        logger.info("  Will request folder listing")
-                    if response.search_emails:
-                        logger.info(f"  Will search emails: {len(response.search_emails)} search(es)")
-
-                # Track iteration info
-                notes_in_context = [n['key'] for n in start_notes] + ['CONTENTS']
-                if gathered_notes:
-                    notes_in_context.extend([n['key'] for n in gathered_notes])
-
-                iteration_info = {
-                    'iteration': iteration,
-                    'status': effective_status,
-                    'notes_accessed': notes_in_context,
-                    'emails_in_context': len(gathered_emails)
-                }
-
-                # --- Dispatch immediate actions (every phase) ---
-                gather_results = []
-                _all_emails_now = thread_pool + gathered_emails
-                _mid_to_email = {em['message_id']: em for em in _all_emails_now if em.get('message_id')}
-                dispatch_immediate_actions(client, response, gather_results, mid_to_email=_mid_to_email, sent_to_addresses=sent_to_addresses)
-
-                # If immediate actions (write_notes / patch_notes) had failures and
-                # the LLM declared complete, degrade to working so the LLM sees the
-                # failure on the next iteration and can retry.  Without this guard the
-                # gather_results list is never passed to call_llm again and the failure
-                # is invisible to the LLM.
-                immediate_failures = [r for r in gather_results if ': FAILED' in r]
-                if immediate_failures and effective_status == 'complete':
-                    for f in immediate_failures:
-                        working_note += f"\n⚠️ ACTION FAILED: {f}"
-                        logger.warning(f"  Immediate action failure — degrading complete→working: {f}")
-                    effective_status = 'working'
-                    current_phase = 'working'
-
-                # --- Terminal phases ---
-                if effective_status == 'complete':
-                    logger.info("Status is 'complete' - executing terminal actions...")
-                    iteration_history.append(iteration_info)
-                    all_emails = thread_pool + gathered_emails
-                    failures = execute_actions(client, response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history, prior_sent_to=sent_to_addresses)
-                    if failures:
-                        # Feed failures back via working note and re-enter loop
-                        for f in failures:
-                            working_note += f"\n⚠️ ACTION FAILED: {f}"
-                            logger.warning(f"  Action failure fed back to LLM: {f}")
-                        current_phase = 'working'
-                        idle_count += 1
-                        iteration += 1
-                        continue
-                    logger.info("Processing complete for email.")
-                    break
-
-                elif effective_status == 'escalate':
-                    logger.error("Escalation requested - manual intervention needed.")
-                    iteration_history.append(iteration_info)
-                    break
-
-                # --- Waiting phase: park until reply ---
-                elif effective_status == WAITING_PHASE:
-                    logger.info("Status is 'waiting' - parking run and sending continuation...")
-                    iteration_history.append(iteration_info)
-                    working_note = response.working_note
-                    send_continuation_email(
-                        original_email=email_msg,
+                        phase_model_alias = state_note_doc.get('model', DEFAULT_MODEL)
+                        current_model = MODEL_TIERS.get(phase_model_alias, MODEL_TIERS[DEFAULT_MODEL])
+                    logger.info(f"=== Iteration {iteration}/{'∞' if max_continuous_iterations is None else max_continuous_iterations} (total: {total_iteration_count}/{'∞' if MAX_TOTAL_ITERATIONS is None else MAX_TOTAL_ITERATIONS}) === phase={current_phase} model={current_model} idle={idle_count}")
+    
+                    # Build available-phases block for LLM context.
+                    # Derives next phases from the phase note; degrades current-phase option with idle_count.
+                    _all_non_terminal = [p for p in NON_TERMINAL_PHASES if p != current_phase]
+                    _next_phases = _all_non_terminal  # fallback: all other phases
+                    if state_note_doc and isinstance(state_note_doc, dict):
+                        _from_note = state_note_doc.get('next_phases', [])
+                        if _from_note:
+                            _next_phases = _from_note
+                    # Always include terminal phases
+                    _available = [p for p in _next_phases if p not in (current_phase, 'complete', 'escalate')]
+                    _available += ['complete', 'escalate']
+                    _phase_lines = ["〶 Available phases",
+                                    "Set 'status' to one of these (in preference order):"]
+                    for i, p in enumerate(_available, 1):
+                        _phase_lines.append(f"  {i}. {p}")
+                    # Append current phase with degrading label
+                    if idle_count == 0:
+                        pass  # current phase not offered by default
+                    elif idle_count < IDLE_WARN_THRESHOLD:
+                        _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (you may stay)")
+                    elif idle_count < IDLE_DISCOURAGE_THRESHOLD:
+                        _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (you may stay — but consider moving on, idle iteration {idle_count})")
+                    elif idle_count < IDLE_REMOVE_THRESHOLD:
+                        _phase_lines.append(f"  {len(_available)+1}. {current_phase}  (remaining is strongly discouraged — idle iteration {idle_count})")
+                    # idle_count >= IDLE_REMOVE_THRESHOLD: current phase omitted (cannot stay)
+                    if idle_count >= IDLE_REMOVE_THRESHOLD:
+                        _phase_lines.append(f"  [staying in {current_phase} is not permitted — {idle_count} idle iterations]")
+                    available_phases_block = "\n".join(_phase_lines)
+    
+                    # Fetch bundle notes if a bundle key is set
+                    bundle_notes_list = []
+                    if bundle_key:
+                        try:
+                            bundle_note_results = fetch_notes([bundle_key])
+                            if bundle_note_results:
+                                bundle_note_doc = bundle_note_results[0]['doc']
+                                # Bundle note lists additional note keys to auto-load
+                                note_keys_to_load = []
+                                if isinstance(bundle_note_doc, dict):
+                                    # Support both 'notes' array and content-block format
+                                    note_keys_to_load = bundle_note_doc.get('notes', [])
+                                if note_keys_to_load:
+                                    already_loaded = {n['key'] for n in gathered_notes}
+                                    new_keys = [k for k in note_keys_to_load if k not in already_loaded]
+                                    if new_keys:
+                                        logger.info(f"  Bundle '{bundle_key}' auto-loading: {new_keys}")
+                                        extra = fetch_notes(new_keys)
+                                        bundle_notes_list = extra
+                                        gathered_notes.extend(extra)
+                        except Exception:
+                            logger.debug(f"  Could not load bundle '{bundle_key}'")
+    
+                    # Call LLM with current context
+                    response = call_llm(
+                        thread_pool,
+                        start_notes,
+                        api_key,
                         iteration=iteration,
-                        total_iterations=total_iteration_count,
                         working_note=working_note,
                         gathered_notes=gathered_notes,
                         gathered_emails=gathered_emails,
+                        gathered_attachments=gathered_attachments,
+                        contents_note=contents_note,
+                        folder_list=folder_list,
                         failed_fetches=failed_fetches,
+                        gather_results=gather_results,
+                        search_results=search_results,
                         attempted_searches=attempted_searches,
-                        bundle_key=bundle_key,
+                        model=current_model,
+                        max_continuous_iterations=max_continuous_iterations,
+                        total_iteration_count=total_iteration_count,
+                        state_note=state_note_doc,
+                        bundle_notes=bundle_notes_list,
                         current_phase=current_phase,
-                        idle_count=idle_count,
+                        available_phases_block=available_phases_block,
+                        thread_not_available=thread_not_available,
                     )
-                    logger.info("Continuation sent. Run parked.")
-                    break
-
-                # --- Non-terminal phases: fetch documents and continue ---
-                elif effective_status in NON_TERMINAL_PHASES:
-                    logger.info(f"Status is '{effective_status}' - fetching requested documents...")
-
-                    # Log what LLM is requesting
-                    requests_summary = []
-                    if response.add_notes:
-                        requests_summary.append(f"{len(response.add_notes)} note(s)")
-                    if response.add_emails:
-                        requests_summary.append(f"{len(response.add_emails)} email(s) by ID")
-                    if response.add_attachments:
-                        requests_summary.append(f"{len(response.add_attachments)} attachment(s)")
-                    if response.list_folders:
-                        requests_summary.append("folder listing")
-                    if response.search_emails:
-                        requests_summary.append(f"{len(response.search_emails)} search(es)")
-                    logger.info(f"  LLM requested: {', '.join(requests_summary) if requests_summary else 'nothing new'}")
-
-                    # Fetch requested notes (skip already-loaded and permanently failed ones)
-                    if response.add_notes:
-                        already_loaded_keys = {n['key'] for n in gathered_notes}
-                        notes_to_fetch = [k for k in response.add_notes
-                                          if k not in already_loaded_keys and failed_fetches.get(k, 0) < 2]
-                        already_loaded_notes = [k for k in response.add_notes if k in already_loaded_keys]
-                        if already_loaded_notes:
-                            logger.info(f"  Skipping already-loaded notes: {already_loaded_notes}")
-                        skipped_notes = [k for k in response.add_notes if failed_fetches.get(k, 0) >= 2]
-                        if skipped_notes:
-                            logger.info(f"  Skipping permanently failed notes: {skipped_notes}")
-                            for key in skipped_notes:
-                                gather_results.append(f"fetch_note('{key}'): SKIPPED (permanently unavailable)")
-                        if notes_to_fetch:
-                            logger.info(f"  Fetching {len(notes_to_fetch)} note(s): {notes_to_fetch}")
-                            new_notes = fetch_notes(notes_to_fetch)
-                            retrieved_keys = {n['key'] for n in new_notes}
-                            gathered_notes.extend(new_notes)
-                            for key in notes_to_fetch:
-                                if key in retrieved_keys:
-                                    gather_results.append(f"fetch_note('{key}'): OK")
-                                else:
-                                    failed_fetches[key] = failed_fetches.get(key, 0) + 1
-                                    logger.warning(f"  Note '{key}' not found (attempt {failed_fetches[key]})")
-                                    gather_results.append(f"fetch_note('{key}'): NOT FOUND")
-                            logger.info(f"  Retrieved {len(new_notes)}/{len(notes_to_fetch)} note(s)")
-                        iteration_info['notes_requested'] = response.add_notes
-
-                    # Fetch requested emails by Message-ID (skip permanently failed ones)
-                    new_emails = []  # tracks genuinely new emails fetched this iteration
-                    _upgrades_done = 0  # tracks in-place header→full upgrades
-                    if response.add_emails:
-                        def _mid(s):
-                            s = s.strip()
-                            if s.startswith('<') and s.endswith('>'):
-                                s = s[1:-1]
-                            return s
-                        # Build Quick-ID map across the whole current pool
-                        _all_pool = thread_pool + gathered_emails
-                        _qid_map = {f"#{i}": em for i, em in enumerate(_all_pool, 1)}
-
-                        # Split requests: Quick-IDs that point to headers-only pool entries
-                        # are upgraded in-place; everything else is a new IMAP fetch.
-                        _new_fetches = []
-                        for ef in response.add_emails:
-                            ref = ef.message_id
-                            if ref.startswith('#') and ref in _qid_map:
-                                em = _qid_map[ref]
-                                if em.get('body') is None:
-                                    _imap_id = em.get('imap_id')
-                                    _folder = em.get('imap_folder', 'INBOX')
-                                    if _imap_id:
-                                        try:
-                                            client.select_folder(_folder)
-                                            _raw = client.fetch(_imap_id)
-                                            _full = parse_email_message(_raw)
-                                            _full['imap_id'] = _imap_id
-                                            _full['imap_folder'] = _folder
-                                            em.update(_full)
-                                            email_cache.put(em)
-                                            _upgrades_done += 1
-                                            gather_results.append(f"fetch_email('{ref}'): OK (upgraded to full body)")
-                                            logger.info(f"  Upgraded pool entry {ref} to full body")
-                                        except Exception as _e:
-                                            gather_results.append(f"fetch_email('{ref}'): FETCH FAILED: {_e}")
-                                            logger.warning(f"  Failed to upgrade {ref}: {_e}")
-                                    else:
-                                        gather_results.append(f"fetch_email('{ref}'): no imap_id cached")
-                                else:
-                                    gather_results.append(f"fetch_email('{ref}'): already have full body")
-                            else:
-                                _new_fetches.append(ef)
-
-                        # Fetch genuinely new emails (not Quick-ID upgrades)
-                        emails_to_fetch = [ef for ef in _new_fetches if failed_fetches.get(ef.message_id, 0) < 2]
-                        skipped_emails = [ef.message_id for ef in _new_fetches if failed_fetches.get(ef.message_id, 0) >= 2]
-                        if skipped_emails:
-                            logger.info(f"  Skipping permanently failed emails: {skipped_emails}")
-                            for mid in skipped_emails:
-                                gather_results.append(f"fetch_email('{mid}'): SKIPPED (permanently unavailable)")
-                        if emails_to_fetch:
-                            fetch_desc = [f"{ef.message_id} (hint: {ef.folder or 'none'})" for ef in emails_to_fetch]
-                            logger.info(f"  Fetching {len(emails_to_fetch)} email(s) by ID: {fetch_desc}")
-                            new_emails = fetch_emails_by_id(client, emails_to_fetch, folder_list)
-                            # Normalize Message-IDs for comparison: strip angle brackets
-                            # that the email parser preserves but the LLM typically omits.
-                            retrieved_ids = {_mid(e['message_id']) for e in new_emails}
-                            gathered_emails.extend(new_emails)
-                            for ef in emails_to_fetch:
-                                if _mid(ef.message_id) in retrieved_ids:
-                                    gather_results.append(f"fetch_email('{ef.message_id}'): OK")
-                                else:
-                                    failed_fetches[ef.message_id] = failed_fetches.get(ef.message_id, 0) + 1
-                                    logger.warning(f"  Email '{ef.message_id}' not found (attempt {failed_fetches[ef.message_id]})")
-                                    gather_results.append(f"fetch_email('{ef.message_id}'): NOT FOUND in any folder")
-                            logger.info(f"  Retrieved {len(new_emails)}/{len(emails_to_fetch)} email(s)")
-                        iteration_info['emails_fetched'] = [ef.message_id for ef in response.add_emails]
-
-                    # Fetch requested attachment content
-                    if response.add_attachments:
-                        _all_pool = thread_pool + gathered_emails
-                        _qid_map = {f"#{idx}": em for idx, em in enumerate(_all_pool, 1)}
-                        for af in response.add_attachments:
-                            ref = af.email_ref
-                            fname = af.filename
-                            att_idx = af.attachment_index  # 1-based or None
-                            em = _qid_map.get(ref)
-                            if em is None:
-                                gather_results.append(f"fetch_attachment('{ref}', '{fname}'): email not found — check Quick-ID")
-                                logger.warning(f"  Attachment fetch: email ref '{ref}' not found in pool")
-                                continue
-                            raw_list = em.get('_attachment_raw', [])
-                            # Resolve by index (1-based) or by filename
-                            if att_idx is not None:
-                                if att_idx < 1 or att_idx > len(raw_list):
-                                    gather_results.append(
-                                        f"fetch_attachment('{ref}', '{fname}', index={att_idx}): "
-                                        f"index out of range (email has {len(raw_list)} attachment(s))"
-                                    )
-                                    logger.warning(f"  Attachment fetch: index {att_idx} out of range for {ref}")
-                                    continue
-                                raw_entry = raw_list[att_idx - 1]
-                            else:
-                                # Filename lookup — warn if duplicates exist
-                                matches = [e for e in raw_list if e['filename'] == fname]
-                                if not matches:
-                                    gather_results.append(f"fetch_attachment('{ref}', '{fname}'): attachment not found in email")
-                                    logger.warning(f"  Attachment fetch: '{fname}' not in email {ref}")
-                                    continue
-                                raw_entry = matches[0]
-                                if len(matches) > 1:
-                                    first_idx = raw_list.index(raw_entry) + 1
-                                    msg = (
-                                        f"fetch_attachment('{ref}', '{fname}'): WARNING — duplicate filename, "
-                                        f"returned index {first_idx}; use attachment_index to specify"
-                                    )
-                                    gather_results.append(msg)
-                                    logger.warning(f"  Attachment fetch: duplicate filename '{fname}' in {ref}, returned index {first_idx}")
-                            # Decode on demand
-                            raw_bytes = raw_entry.get('raw')
-                            if raw_bytes is None:
-                                gather_results.append(
-                                    f"fetch_attachment('{ref}', '{fname}'): "
-                                    f"binary type {raw_entry['content_type']} cannot be decoded to text"
-                                )
-                                logger.info(f"  Attachment fetch: '{fname}' is binary ({raw_entry['content_type']}), skipped")
-                            else:
-                                content = filter_text(raw_entry['content_type'], raw_bytes)
-                                if content is None:
-                                    gather_results.append(
-                                        f"fetch_attachment('{ref}', '{fname}'): "
-                                        f"binary type {raw_entry['content_type']} cannot be decoded to text"
-                                    )
-                                    logger.info(f"  Attachment fetch: '{fname}' is binary ({raw_entry['content_type']}), skipped")
-                                else:
-                                    gathered_attachments.append({'email_ref': ref, 'filename': fname, 'content': content})
-                                    gather_results.append(
-                                        f"fetch_attachment('{ref}', '{fname}'): OK ({len(content)} chars)"
-                                    )
-                                    logger.info(f"  Attachment fetch: '{fname}' from {ref} — {len(content)} chars")
-
-                    # Refresh folder list if requested
-                    if response.list_folders:
-                        folder_list = client.list_folders()
-                        logger.info(f"  Refreshed folder list: {', '.join(folder_list)}")
-                        gather_results.append(f"list_folders(): {', '.join(folder_list)}")
-
-                    # Search for emails (list of searches, one per folder)
-                    if response.search_emails:
-                        search_results = []  # Reset search results each iteration
-                        for search in response.search_emails:
-                            search_desc = f"folder='{search.folder or 'INBOX'}'"
-                            if search.search_flags:
-                                search_desc += f" flags={search.search_flags}"
-                            if search.sender:
-                                search_desc += f" sender='{search.sender}'"
-                            if search.subject_contains:
-                                search_desc += f" subject='{search.subject_contains}'"
-                            if search.since:
-                                search_desc += f" since={search.since}"
-                            if search.before:
-                                search_desc += f" before={search.before}"
-                            logger.info(f"  Searching: {search_desc}")
-                            try:
-                                new_results = search_emails_imap(client, search)
-                                search_results.extend(new_results)
-                                logger.info(f"  Found {len(new_results)} result(s)")
-                                gather_results.append(f"search_emails({search_desc}): found {len(new_results)} email(s)")
-                            except imaplib.IMAP4.error as e:
-                                logger.warning(f"  Search failed: {e}")
-                                gather_results.append(f"search_emails({search_desc}): IMAP ERROR: {e}")
-                            attempted_searches.append(search_desc)
-                        iteration_info['emails_searched'] = len(search_results) > 0
-                        logger.info(f"  Total search results this iteration: {len(search_results)}")
-
-                    # Update idle counter.
-                    # An iteration is idle if: no new notes were fetched (all skipped/already loaded),
-                    # no notes were written, and no emails were sent.
-                    _new_notes_fetched = bool(notes_to_fetch and new_notes) if response.add_notes else False
-                    _new_emails_fetched = bool(new_emails) or bool(_upgrades_done)
-                    _produced_output = (
-                        bool(response.write_notes)
-                        or bool(response.send_emails)
-                        or _new_notes_fetched
-                        or _new_emails_fetched
-                        or bool(response.search_emails)  # searching counts as activity
-                    )
-                    if current_phase != prev_phase:
-                        idle_count = 0  # phase changed
-                        logger.info(f"  Phase transition: {prev_phase} -> {current_phase} (idle reset)")
-                    elif _produced_output:
+                    logger.info(f"LLM Response: Status={response.status}")
+                    logger.info(f"  Reasoning: {response.reasoning}")
+    
+                    # Determine effective next phase (may be overridden by force transition)
+                    prev_phase = current_phase
+                    effective_status = response.status
+    
+                    # Force transition if LLM ignored the idle pressure
+                    if (idle_count >= IDLE_FORCE_THRESHOLD
+                            and effective_status == current_phase
+                            and effective_status in NON_TERMINAL_PHASES):
+                        _force_next = None
+                        if state_note_doc and isinstance(state_note_doc, dict):
+                            _force_next = state_note_doc.get('force_next')
+                        if not _force_next:
+                            _force_next = 'working'  # hardcoded fallback
+                        logger.warning(f"  IDLE FORCE: {idle_count} idle iterations in '{current_phase}' — forcing transition to '{_force_next}'")
+                        effective_status = _force_next
                         idle_count = 0
-                    else:
-                        idle_count += 1
-                        logger.info(f"  Idle iteration {idle_count} in phase '{current_phase}'")
-
-                    # Record this iteration
-                    iteration_history.append(iteration_info)
-
-                    # Update working note for next iteration
-                    working_note = response.working_note
-
-                    # Check total iteration limit across continuations
-                    if MAX_TOTAL_ITERATIONS is not None and total_iteration_count >= MAX_TOTAL_ITERATIONS:
-                        logger.warning(f"Hit max total iterations ({MAX_TOTAL_ITERATIONS}) - stopping")
+    
+                    # Update current phase for the next iteration's state note
+                    if effective_status in NON_TERMINAL_PHASES:
+                        current_phase = effective_status
+    
+                    # Update bundle key if LLM set one
+                    if response.bundle_key:
+                        if response.bundle_key != bundle_key:
+                            logger.info(f"  Bundle key set: {response.bundle_key}")
+                        bundle_key = response.bundle_key
+    
+                    # Log planned fetch actions if non-terminal
+                    if effective_status in NON_TERMINAL_PHASES:
+                        if response.add_notes:
+                            logger.info(f"  Will request notes: {response.add_notes}")
+                        if response.add_emails:
+                            logger.info(f"  Will request emails by ID: {[ef.message_id for ef in response.add_emails]}")
+                        if response.add_attachments:
+                            logger.info(f"  Will fetch attachments: {[(af.email_ref, af.filename) for af in response.add_attachments]}")
+                        if response.list_folders:
+                            logger.info("  Will request folder listing")
+                        if response.search_emails:
+                            logger.info(f"  Will search emails: {len(response.search_emails)} search(es)")
+    
+                    # Track iteration info
+                    notes_in_context = [n['key'] for n in start_notes] + ['CONTENTS']
+                    if gathered_notes:
+                        notes_in_context.extend([n['key'] for n in gathered_notes])
+    
+                    iteration_info = {
+                        'iteration': iteration,
+                        'status': effective_status,
+                        'notes_accessed': notes_in_context,
+                        'emails_in_context': len(gathered_emails)
+                    }
+    
+                    # --- Dispatch immediate actions (every phase) ---
+                    gather_results = []
+                    _all_emails_now = thread_pool + gathered_emails
+                    _mid_to_email = {em['message_id']: em for em in _all_emails_now if em.get('message_id')}
+                    dispatch_immediate_actions(client, response, gather_results, mid_to_email=_mid_to_email, sent_to_addresses=sent_to_addresses)
+    
+                    # If immediate actions (write_notes / patch_notes) had failures and
+                    # the LLM declared complete, degrade to working so the LLM sees the
+                    # failure on the next iteration and can retry.  Without this guard the
+                    # gather_results list is never passed to call_llm again and the failure
+                    # is invisible to the LLM.
+                    immediate_failures = [r for r in gather_results if ': FAILED' in r]
+                    if immediate_failures and effective_status == 'complete':
+                        for f in immediate_failures:
+                            working_note += f"\n⚠️ ACTION FAILED: {f}"
+                            logger.warning(f"  Immediate action failure — degrading complete→working: {f}")
+                        effective_status = 'working'
+                        current_phase = 'working'
+    
+                    # --- Terminal phases ---
+                    if effective_status == 'complete':
+                        logger.info("Status is 'complete' - executing terminal actions...")
+                        iteration_history.append(iteration_info)
+                        all_emails = thread_pool + gathered_emails
+                        failures = execute_actions(client, response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history, prior_sent_to=sent_to_addresses)
+                        if failures:
+                            # Feed failures back via working note and re-enter loop
+                            for f in failures:
+                                working_note += f"\n⚠️ ACTION FAILED: {f}"
+                                logger.warning(f"  Action failure fed back to LLM: {f}")
+                            current_phase = 'working'
+                            idle_count += 1
+                            iteration += 1
+                            continue
+                        logger.info("Processing complete for email.")
                         break
-
-                    # Check if we've hit the per-run iteration limit
-                    if max_continuous_iterations is not None and iteration >= max_continuous_iterations:
-                        logger.warning(f"Hit max continuous iterations ({max_continuous_iterations}) - sending continuation email")
+    
+                    elif effective_status == 'escalate':
+                        logger.error("Escalation requested - manual intervention needed.")
+                        iteration_history.append(iteration_info)
+                        break
+    
+                    # --- Waiting phase: park until reply ---
+                    elif effective_status == WAITING_PHASE:
+                        logger.info("Status is 'waiting' - parking run and sending continuation...")
+                        iteration_history.append(iteration_info)
+                        working_note = response.working_note
                         send_continuation_email(
                             original_email=email_msg,
                             iteration=iteration,
@@ -2309,26 +2224,293 @@ def main(
                             current_phase=current_phase,
                             idle_count=idle_count,
                         )
+                        logger.info("Continuation sent. Run parked.")
                         break
+    
+                    # --- Non-terminal phases: fetch documents and continue ---
+                    elif effective_status in NON_TERMINAL_PHASES:
+                        logger.info(f"Status is '{effective_status}' - fetching requested documents...")
+    
+                        # Log what LLM is requesting
+                        requests_summary = []
+                        if response.add_notes:
+                            requests_summary.append(f"{len(response.add_notes)} note(s)")
+                        if response.add_emails:
+                            requests_summary.append(f"{len(response.add_emails)} email(s) by ID")
+                        if response.add_attachments:
+                            requests_summary.append(f"{len(response.add_attachments)} attachment(s)")
+                        if response.list_folders:
+                            requests_summary.append("folder listing")
+                        if response.search_emails:
+                            requests_summary.append(f"{len(response.search_emails)} search(es)")
+                        logger.info(f"  LLM requested: {', '.join(requests_summary) if requests_summary else 'nothing new'}")
+    
+                        # Fetch requested notes (skip already-loaded and permanently failed ones)
+                        if response.add_notes:
+                            already_loaded_keys = {n['key'] for n in gathered_notes}
+                            notes_to_fetch = [k for k in response.add_notes
+                                              if k not in already_loaded_keys and failed_fetches.get(k, 0) < 2]
+                            already_loaded_notes = [k for k in response.add_notes if k in already_loaded_keys]
+                            if already_loaded_notes:
+                                logger.info(f"  Skipping already-loaded notes: {already_loaded_notes}")
+                            skipped_notes = [k for k in response.add_notes if failed_fetches.get(k, 0) >= 2]
+                            if skipped_notes:
+                                logger.info(f"  Skipping permanently failed notes: {skipped_notes}")
+                                for key in skipped_notes:
+                                    gather_results.append(f"fetch_note('{key}'): SKIPPED (permanently unavailable)")
+                            if notes_to_fetch:
+                                logger.info(f"  Fetching {len(notes_to_fetch)} note(s): {notes_to_fetch}")
+                                new_notes = fetch_notes(notes_to_fetch)
+                                retrieved_keys = {n['key'] for n in new_notes}
+                                gathered_notes.extend(new_notes)
+                                for key in notes_to_fetch:
+                                    if key in retrieved_keys:
+                                        gather_results.append(f"fetch_note('{key}'): OK")
+                                    else:
+                                        failed_fetches[key] = failed_fetches.get(key, 0) + 1
+                                        logger.warning(f"  Note '{key}' not found (attempt {failed_fetches[key]})")
+                                        gather_results.append(f"fetch_note('{key}'): NOT FOUND")
+                                logger.info(f"  Retrieved {len(new_notes)}/{len(notes_to_fetch)} note(s)")
+                            iteration_info['notes_requested'] = response.add_notes
+    
+                        # Fetch requested emails by Message-ID (skip permanently failed ones)
+                        new_emails = []  # tracks genuinely new emails fetched this iteration
+                        _upgrades_done = 0  # tracks in-place header→full upgrades
+                        if response.add_emails:
+                            def _mid(s):
+                                s = s.strip()
+                                if s.startswith('<') and s.endswith('>'):
+                                    s = s[1:-1]
+                                return s
+                            # Build Quick-ID map across the whole current pool
+                            _all_pool = thread_pool + gathered_emails
+                            _qid_map = {f"#{i}": em for i, em in enumerate(_all_pool, 1)}
+    
+                            # Split requests: Quick-IDs that point to headers-only pool entries
+                            # are upgraded in-place; everything else is a new IMAP fetch.
+                            _new_fetches = []
+                            for ef in response.add_emails:
+                                ref = ef.message_id
+                                if ref.startswith('#') and ref in _qid_map:
+                                    em = _qid_map[ref]
+                                    if em.get('body') is None:
+                                        _imap_id = em.get('imap_id')
+                                        _folder = em.get('imap_folder', 'INBOX')
+                                        if _imap_id:
+                                            try:
+                                                client.select_folder(_folder)
+                                                _raw = client.fetch(_imap_id)
+                                                _full = parse_email_message(_raw)
+                                                _full['imap_id'] = _imap_id
+                                                _full['imap_folder'] = _folder
+                                                em.update(_full)
+                                                email_cache.put(em)
+                                                _upgrades_done += 1
+                                                gather_results.append(f"fetch_email('{ref}'): OK (upgraded to full body)")
+                                                logger.info(f"  Upgraded pool entry {ref} to full body")
+                                            except Exception as _e:
+                                                gather_results.append(f"fetch_email('{ref}'): FETCH FAILED: {_e}")
+                                                logger.warning(f"  Failed to upgrade {ref}: {_e}")
+                                        else:
+                                            gather_results.append(f"fetch_email('{ref}'): no imap_id cached")
+                                    else:
+                                        gather_results.append(f"fetch_email('{ref}'): already have full body")
+                                else:
+                                    _new_fetches.append(ef)
+    
+                            # Fetch genuinely new emails (not Quick-ID upgrades)
+                            emails_to_fetch = [ef for ef in _new_fetches if failed_fetches.get(ef.message_id, 0) < 2]
+                            skipped_emails = [ef.message_id for ef in _new_fetches if failed_fetches.get(ef.message_id, 0) >= 2]
+                            if skipped_emails:
+                                logger.info(f"  Skipping permanently failed emails: {skipped_emails}")
+                                for mid in skipped_emails:
+                                    gather_results.append(f"fetch_email('{mid}'): SKIPPED (permanently unavailable)")
+                            if emails_to_fetch:
+                                fetch_desc = [f"{ef.message_id} (hint: {ef.folder or 'none'})" for ef in emails_to_fetch]
+                                logger.info(f"  Fetching {len(emails_to_fetch)} email(s) by ID: {fetch_desc}")
+                                new_emails = fetch_emails_by_id(client, emails_to_fetch, folder_list)
+                                # Normalize Message-IDs for comparison: strip angle brackets
+                                # that the email parser preserves but the LLM typically omits.
+                                retrieved_ids = {_mid(e['message_id']) for e in new_emails}
+                                gathered_emails.extend(new_emails)
+                                for ef in emails_to_fetch:
+                                    if _mid(ef.message_id) in retrieved_ids:
+                                        gather_results.append(f"fetch_email('{ef.message_id}'): OK")
+                                    else:
+                                        failed_fetches[ef.message_id] = failed_fetches.get(ef.message_id, 0) + 1
+                                        logger.warning(f"  Email '{ef.message_id}' not found (attempt {failed_fetches[ef.message_id]})")
+                                        gather_results.append(f"fetch_email('{ef.message_id}'): NOT FOUND in any folder")
+                                logger.info(f"  Retrieved {len(new_emails)}/{len(emails_to_fetch)} email(s)")
+                            iteration_info['emails_fetched'] = [ef.message_id for ef in response.add_emails]
+    
+                        # Fetch requested attachment content
+                        if response.add_attachments:
+                            _all_pool = thread_pool + gathered_emails
+                            _qid_map = {f"#{idx}": em for idx, em in enumerate(_all_pool, 1)}
+                            for af in response.add_attachments:
+                                ref = af.email_ref
+                                fname = af.filename
+                                att_idx = af.attachment_index  # 1-based or None
+                                em = _qid_map.get(ref)
+                                if em is None:
+                                    gather_results.append(f"fetch_attachment('{ref}', '{fname}'): email not found — check Quick-ID")
+                                    logger.warning(f"  Attachment fetch: email ref '{ref}' not found in pool")
+                                    continue
+                                raw_list = em.get('_attachment_raw', [])
+                                # Resolve by index (1-based) or by filename
+                                if att_idx is not None:
+                                    if att_idx < 1 or att_idx > len(raw_list):
+                                        gather_results.append(
+                                            f"fetch_attachment('{ref}', '{fname}', index={att_idx}): "
+                                            f"index out of range (email has {len(raw_list)} attachment(s))"
+                                        )
+                                        logger.warning(f"  Attachment fetch: index {att_idx} out of range for {ref}")
+                                        continue
+                                    raw_entry = raw_list[att_idx - 1]
+                                else:
+                                    # Filename lookup — warn if duplicates exist
+                                    matches = [e for e in raw_list if e['filename'] == fname]
+                                    if not matches:
+                                        gather_results.append(f"fetch_attachment('{ref}', '{fname}'): attachment not found in email")
+                                        logger.warning(f"  Attachment fetch: '{fname}' not in email {ref}")
+                                        continue
+                                    raw_entry = matches[0]
+                                    if len(matches) > 1:
+                                        first_idx = raw_list.index(raw_entry) + 1
+                                        msg = (
+                                            f"fetch_attachment('{ref}', '{fname}'): WARNING — duplicate filename, "
+                                            f"returned index {first_idx}; use attachment_index to specify"
+                                        )
+                                        gather_results.append(msg)
+                                        logger.warning(f"  Attachment fetch: duplicate filename '{fname}' in {ref}, returned index {first_idx}")
+                                # Decode on demand
+                                raw_bytes = raw_entry.get('raw')
+                                if raw_bytes is None:
+                                    gather_results.append(
+                                        f"fetch_attachment('{ref}', '{fname}'): "
+                                        f"binary type {raw_entry['content_type']} cannot be decoded to text"
+                                    )
+                                    logger.info(f"  Attachment fetch: '{fname}' is binary ({raw_entry['content_type']}), skipped")
+                                else:
+                                    content = filter_text(raw_entry['content_type'], raw_bytes)
+                                    if content is None:
+                                        gather_results.append(
+                                            f"fetch_attachment('{ref}', '{fname}'): "
+                                            f"binary type {raw_entry['content_type']} cannot be decoded to text"
+                                        )
+                                        logger.info(f"  Attachment fetch: '{fname}' is binary ({raw_entry['content_type']}), skipped")
+                                    else:
+                                        gathered_attachments.append({'email_ref': ref, 'filename': fname, 'content': content})
+                                        gather_results.append(
+                                            f"fetch_attachment('{ref}', '{fname}'): OK ({len(content)} chars)"
+                                        )
+                                        logger.info(f"  Attachment fetch: '{fname}' from {ref} — {len(content)} chars")
+    
+                        # Refresh folder list if requested
+                        if response.list_folders:
+                            folder_list = client.list_folders()
+                            logger.info(f"  Refreshed folder list: {', '.join(folder_list)}")
+                            gather_results.append(f"list_folders(): {', '.join(folder_list)}")
+    
+                        # Search for emails (list of searches, one per folder)
+                        if response.search_emails:
+                            search_results = []  # Reset search results each iteration
+                            for search in response.search_emails:
+                                search_desc = f"folder='{search.folder or 'INBOX'}'"
+                                if search.search_flags:
+                                    search_desc += f" flags={search.search_flags}"
+                                if search.sender:
+                                    search_desc += f" sender='{search.sender}'"
+                                if search.subject_contains:
+                                    search_desc += f" subject='{search.subject_contains}'"
+                                if search.since:
+                                    search_desc += f" since={search.since}"
+                                if search.before:
+                                    search_desc += f" before={search.before}"
+                                logger.info(f"  Searching: {search_desc}")
+                                try:
+                                    new_results = search_emails_imap(client, search)
+                                    search_results.extend(new_results)
+                                    logger.info(f"  Found {len(new_results)} result(s)")
+                                    gather_results.append(f"search_emails({search_desc}): found {len(new_results)} email(s)")
+                                except imaplib.IMAP4.error as e:
+                                    logger.warning(f"  Search failed: {e}")
+                                    gather_results.append(f"search_emails({search_desc}): IMAP ERROR: {e}")
+                                attempted_searches.append(search_desc)
+                            iteration_info['emails_searched'] = len(search_results) > 0
+                            logger.info(f"  Total search results this iteration: {len(search_results)}")
+    
+                        # Update idle counter.
+                        # An iteration is idle if: no new notes were fetched (all skipped/already loaded),
+                        # no notes were written, and no emails were sent.
+                        _new_notes_fetched = bool(notes_to_fetch and new_notes) if response.add_notes else False
+                        _new_emails_fetched = bool(new_emails) or bool(_upgrades_done)
+                        _produced_output = (
+                            bool(response.write_notes)
+                            or bool(response.send_emails)
+                            or _new_notes_fetched
+                            or _new_emails_fetched
+                            or bool(response.search_emails)  # searching counts as activity
+                        )
+                        if current_phase != prev_phase:
+                            idle_count = 0  # phase changed
+                            logger.info(f"  Phase transition: {prev_phase} -> {current_phase} (idle reset)")
+                        elif _produced_output:
+                            idle_count = 0
+                        else:
+                            idle_count += 1
+                            logger.info(f"  Idle iteration {idle_count} in phase '{current_phase}'")
+    
+                        # Record this iteration
+                        iteration_history.append(iteration_info)
+    
+                        # Update working note for next iteration
+                        working_note = response.working_note
+    
+                        # Check total iteration limit across continuations
+                        if MAX_TOTAL_ITERATIONS is not None and total_iteration_count >= MAX_TOTAL_ITERATIONS:
+                            logger.warning(f"Hit max total iterations ({MAX_TOTAL_ITERATIONS}) - stopping")
+                            break
+    
+                        # Check if we've hit the per-run iteration limit
+                        if max_continuous_iterations is not None and iteration >= max_continuous_iterations:
+                            logger.warning(f"Hit max continuous iterations ({max_continuous_iterations}) - sending continuation email")
+                            send_continuation_email(
+                                original_email=email_msg,
+                                iteration=iteration,
+                                total_iterations=total_iteration_count,
+                                working_note=working_note,
+                                gathered_notes=gathered_notes,
+                                gathered_emails=gathered_emails,
+                                failed_fetches=failed_fetches,
+                                attempted_searches=attempted_searches,
+                                bundle_key=bundle_key,
+                                current_phase=current_phase,
+                                idle_count=idle_count,
+                            )
+                            break
+    
+                        # Continue to next iteration
+                        iteration += 1
+    
+                    else:
+                        logger.warning(f"Unexpected status: {effective_status}")
+                        break
+    
+                    # Clean up the continuation email itself (move to Done)
+                    if continuation_message_id:
+                        try:
+                            client.select_folder(folder)
+                            imap_ids = client.search(f'HEADER Message-ID "{continuation_message_id}"')
+                            if imap_ids:
+                                client.move_message(imap_ids[0], 'Done')
+                                client.expunge()
+                                logger.info(f"Moved continuation email {continuation_message_id} to Done")
+                        except Exception as e:
+                            logger.exception(f"Failed to clean up continuation email {continuation_message_id}")
 
-                    # Continue to next iteration
-                    iteration += 1
-
-                else:
-                    logger.warning(f"Unexpected status: {effective_status}")
-                    break
-
-            # Clean up the continuation email itself (move to Done)
-            if continuation_message_id:
-                try:
-                    client.select_folder(folder)
-                    imap_ids = client.search(f'HEADER Message-ID "{continuation_message_id}"')
-                    if imap_ids:
-                        client.move_message(imap_ids[0], 'Done')
-                        client.expunge()
-                        logger.info(f"Moved continuation email {continuation_message_id} to Done")
-                except Exception as e:
-                    logger.exception(f"Failed to clean up continuation email {continuation_message_id}")
+            if drain_note_key:
+                logger.info(f"Drain cycle {drain_cycle} session note: {drain_note_key}")
 
 def _module_mtimes() -> Dict[str, float]:
     """Return {filepath: mtime} for all .py files alongside this script."""
