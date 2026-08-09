@@ -49,7 +49,7 @@ import openai
 
 
 # Configuration
-IMAP_HOST = 'imap'
+IMAP_HOST = 'mail.critchley.biz'
 START_NOTE = 'envoy/start'  # Initial context note, always loaded
 EMAIL_BODY_WARN_CHARS = 4000  # Log a warning if outbound email body exceeds this length
 ENVOY_ANALYSED_FLAG = '$EnvoyAnalysed'
@@ -1654,6 +1654,7 @@ IDLE_WARN_THRESHOLD = 2   # idle >= 2: nudge to move on
 IDLE_DISCOURAGE_THRESHOLD = 3  # idle >= 3: strong discourage
 IDLE_REMOVE_THRESHOLD = 4  # idle >= 4: remove current phase from available list
 IDLE_FORCE_THRESHOLD = 5   # idle >= 5: orchestrator overrides, forces transition
+TERMINAL_ACTION_MAX_RETRIES = 3  # max times terminal action failures are fed back to LLM
 
 
 def send_continuation_email(
@@ -1788,6 +1789,9 @@ def load_phase_registry() -> set:
     _required = {'inbox_scan'}
     try:
         doc = notes_client.read_doc('envoy/states/index')
+        if not isinstance(doc, dict):
+            logger.warning("Could not load phase registry from notes (key not found or server error) — using hardcoded defaults")
+            return set(_defaults) | _required
         phases = doc.get('non_terminal_phases', [])
         if phases:
             loaded = set(phases)
@@ -2080,6 +2084,8 @@ def main(
                 current_phase = state['current_phase']
                 idle_count = state['idle_count']
     
+                terminal_action_retries = 0
+
                 # Build email cache and thread chain pool before the iteration loop.
                 # For fresh emails there's no bundle note yet; for continuations we load it.
                 email_cache = EmailCache()
@@ -2276,6 +2282,11 @@ def main(
                         all_emails = thread_pool + gathered_emails
                         failures = execute_actions(client, response, all_emails, original_message_id=original_message_id, iteration_history=iteration_history, prior_sent_to=sent_to_addresses)
                         if failures:
+                            terminal_action_retries += 1
+                            if terminal_action_retries > TERMINAL_ACTION_MAX_RETRIES:
+                                logger.warning(f"  Terminal action failures exceeded max retries ({TERMINAL_ACTION_MAX_RETRIES}) — giving up on actions and marking complete.")
+                                logger.info("Processing complete for email.")
+                                break
                             # Feed failures back via working note and re-enter loop
                             for f in failures:
                                 working_note += f"\n⚠️ ACTION FAILED: {f}"
