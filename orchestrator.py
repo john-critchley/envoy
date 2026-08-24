@@ -881,7 +881,7 @@ def call_llm(
     gather_results: Optional[List[str]] = None,
     search_results: Optional[List[Dict[str, Any]]] = None,
     attempted_searches: Optional[List[str]] = None,
-    model: str = 'gpt-5.2-chat-latest',
+    model: str = 'gpt-4-turbo',
     max_continuous_iterations: Optional[int] = None,
     total_iteration_count: int = 1,
     state_note: Optional[Dict[str, Any]] = None,
@@ -1640,14 +1640,47 @@ def dispatch_immediate_actions(
                 logger.exception(f"  Failed to send email to {email_out.to}")
                 gather_results.append(f"send_email(to='{email_out.to}'): FAILED - {e}")
 
-# Model tiers — resolved by orchestrator from phase note 'model' field.
+# Model tiers — loaded from notes at startup, fallback to hardcoded defaults
 # The LLM never selects the model; the phase note declares it.
 MODEL_TIERS = {
-    'nano': 'gpt-4.1-nano',         # Cheapest: simple fetches, routing decisions
-    'mini': 'gpt-4.1-mini',         # Mid-tier: moderate gathering/analysis
-    'full': 'gpt-5.2-chat-latest',  # Full: code writing, synthesis, completion
+    'nano': 'gpt-3.5-turbo',        # Cheapest: simple fetches, routing decisions
+    'mini': 'gpt-4-turbo',          # Mid-tier: moderate gathering/analysis
+    'full': 'gpt-5.6-luna',         # Full: code writing, synthesis, completion
 }
 DEFAULT_MODEL = 'mini'  # Fallback if phase note has no 'model' field
+
+
+def load_model_tiers():
+    """Load model tier mapping from envoy/model-tiers note, fall back to hardcoded if missing."""
+    global MODEL_TIERS, DEFAULT_MODEL
+    try:
+        note_data = notes_client.read_doc('envoy/model-tiers')
+        # read_doc returns JSON string, parse it
+        if isinstance(note_data, str):
+            import json
+            note = json.loads(note_data)
+        else:
+            note = note_data
+
+        if note and isinstance(note, dict):
+            tiers = note.get('tiers', {})
+            default = note.get('default', 'mini')
+            if tiers:
+                MODEL_TIERS = tiers
+                DEFAULT_MODEL = default
+                logger.info(f"Loaded model tiers from notes: {list(MODEL_TIERS.keys())}")
+                return
+    except Exception as e:
+        logger.warning(f"Could not load envoy/model-tiers note: {e}")
+    logger.info("Using hardcoded model tiers")
+
+
+def resolve_model(tier: str) -> str:
+    """Resolve a tier name to a model ID, with fallback to DEFAULT_MODEL tier."""
+    if tier in MODEL_TIERS:
+        return MODEL_TIERS[tier]
+    logger.warning(f"Model tier '{tier}' not found in MODEL_TIERS, falling back to '{DEFAULT_MODEL}'")
+    return MODEL_TIERS.get(DEFAULT_MODEL, 'gpt-4-turbo')
 
 # Idle loop pressure: consecutive iterations with no output in the current phase
 IDLE_WARN_THRESHOLD = 2   # idle >= 2: nudge to move on
@@ -1982,6 +2015,7 @@ def main(
 
     global NON_TERMINAL_PHASES
     NON_TERMINAL_PHASES = load_phase_registry()
+    load_model_tiers()
 
     logger.info("=== Envoy Orchestrator ===")
     logger.info(f"Context notes: {', '.join(start_note_keys)}")
@@ -2105,7 +2139,7 @@ def main(
                     total_iteration_count += 1
     
                     # Select model from phase note (phase owns the model; LLM never chooses)
-                    current_model = MODEL_TIERS[DEFAULT_MODEL]  # fallback before state note loads
+                    current_model = resolve_model(DEFAULT_MODEL)  # fallback before state note loads
     
                     # Fetch phase instruction note (envoy/states/{current_phase})
                     state_note_doc = None
@@ -2121,7 +2155,7 @@ def main(
                     # Read model from phase note (phase owns the model)
                     if state_note_doc and isinstance(state_note_doc, dict):
                         phase_model_alias = state_note_doc.get('model', DEFAULT_MODEL)
-                        current_model = MODEL_TIERS.get(phase_model_alias, MODEL_TIERS[DEFAULT_MODEL])
+                        current_model = resolve_model(phase_model_alias)
                     logger.info(f"=== Iteration {iteration}/{'∞' if max_continuous_iterations is None else max_continuous_iterations} (total: {total_iteration_count}/{'∞' if MAX_TOTAL_ITERATIONS is None else MAX_TOTAL_ITERATIONS}) === phase={current_phase} model={current_model} idle={idle_count}")
     
                     # Build available-phases block for LLM context.
