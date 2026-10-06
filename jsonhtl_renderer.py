@@ -8,6 +8,7 @@ Override render_link_href() for different link targets:
 
 import re
 import html as _html
+import base64
 
 
 class JSONHTLRenderer:
@@ -54,6 +55,9 @@ class JSONHTLRenderer:
             return self.render_link(elem['link'])
         if 'code' in elem:
             return f'<code>{self.escape(elem["code"])}</code>'
+        for key, tag in (('bold', 'strong'), ('strong', 'strong'), ('em', 'em'), ('italic', 'em')):
+            if key in elem:
+                return f'<{tag}>{self.escape(elem[key])}</{tag}>'
         # Direct link shorthand: {'href': ..., 'text': ...}
         if 'href' in elem:
             return self.render_link(elem)
@@ -110,7 +114,8 @@ class JSONHTLRenderer:
             parts.append('<tr>')
             cells = row if isinstance(row, list) else [row]
             for cell in cells:
-                parts.append(f'<td>{self.render_markdown_inline(str(cell))}</td>')
+                rendered = self.render_inline_list(cell) if isinstance(cell, list) else self.render_markdown_inline(str(cell))
+                parts.append(f'<td>{rendered}</td>')
             parts.append('</tr>')
         parts.append('</table>')
         return '\n'.join(parts)
@@ -137,6 +142,11 @@ class JSONHTLRenderer:
         if isinstance(item, list):
             return f'<li>{self.render_inline_list(item)}</li>'
         if isinstance(item, dict):
+            if 'para' in item:
+                value = item['para']
+                return f'<li>{self.render_inline_list(value) if isinstance(value, list) else self.render_markdown_inline(str(value))}</li>'
+            if any(k in item for k in ('link', 'code', 'bold', 'strong', 'em', 'italic', 'href')):
+                return f'<li>{self.render_inline(item)}</li>'
             pairs = []
             for k, v in item.items():
                 v_str = str(v)
@@ -149,7 +159,7 @@ class JSONHTLRenderer:
             return '<li>' + ' &nbsp; '.join(pairs) + '</li>'
         return f'<li>{self.escape(str(item))}</li>'
 
-    def render_block(self, block):
+    def render_block(self, block, depth=2):
         if not isinstance(block, dict) or len(block) != 1:
             return ''
         key, value = next(iter(block.items()))
@@ -163,9 +173,24 @@ class JSONHTLRenderer:
             return self.render_table(value)
         if key == 'list':
             return self.render_list(value)
+        if key == 'section':
+            level = min(6, max(1, int(value.get('level', depth))))
+            heading = self.render_heading({'level': level, 'text': value['title']})
+            return f'<section>{heading}{self.render_blocks(value["content"], depth=level + 1)}</section>'
+        if key == 'details':
+            return f'<details><summary>{self.escape(value["summary"])}</summary>{self.render_blocks(value["content"], depth=depth)}</details>'
+        if key in ('svg', 'image'):
+            if key == 'svg':
+                data = base64.b64encode(value['body'].encode('utf-8')).decode('ascii')
+                mime = 'svg+xml'
+            else:
+                data, mime = value['data'], value.get('format', 'png')
+            image = f'<img src="data:image/{self.escape(mime)};base64,{self.escape(data)}" alt="{self.escape(value.get("alt", ""))}" style="max-width:100%;height:auto;">'
+            caption = f'<figcaption>{self.escape(value["caption"])}</figcaption>' if value.get('caption') else ''
+            return f'<figure>{image}{caption}</figure>'
         return ''
 
-    def render_blocks(self, blocks):
+    def render_blocks(self, blocks, depth=2):
         if isinstance(blocks, str):
             blocks = [{'para': [blocks]}]
-        return '\n'.join(self.render_block(b) for b in blocks if isinstance(b, dict))
+        return '\n'.join(self.render_block(b, depth=depth) for b in blocks if isinstance(b, dict))
