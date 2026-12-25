@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 exec >> cron.log 2>&1
 
-if let $SECONDS/60%2
+if let $SECONDS/60%4
 then
 flag=""
 else flag="--reprocess"

@@ -1,0 +1,11 @@
+{
+  "_comment": "Local SMTP routing table for Envoy. All @critchley.biz addresses go via localhost:25 -> ZoneEdit MX. The * wildcard record routes most to Hotmail/Live; john@ has a specific alias to Bluewin. External addresses listed here are normalised to a critchley.biz target before local delivery.",
+  "local_smtp": {
+    "envoy@critchley.biz":                        "envoy@critchley.biz",
+    "envoy_test@critchley.biz":                   "envoy_test@critchley.biz",
+    "john@critchley.biz":                         "john@critchley.biz",
+    "john.critchley@bluewin.ch":                  "john@critchley.biz",
+    "jsr_critchley@hotmail.com":                  "john_generic_email@critchley.biz",
+    "john.___@critchley.biz":                     "john.___@critchley.biz"
+  }
+}

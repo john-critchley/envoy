@@ -9,7 +9,7 @@ The LLM can return empty values for unused fields.
 """
 
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional
 
 
 # Base configuration for all models - ensures additionalProperties: false
@@ -23,6 +23,47 @@ class NoteWrite(EnvoyBaseModel):
     value: str = Field(description="JSON string to store at this key (will be parsed as JSON)")
 
 
+class PatchNotesAction(EnvoyBaseModel):
+    """A block-level patch operation on a JSONHTL note. Prefer over write_notes for targeted edits."""
+    key: str = Field(description="Note key to patch")
+    op: str = Field(
+        description=(
+            "Operation: "
+            "'append_block' — add a block to the end of content; "
+            "'insert_block' — insert a block before position N; "
+            "'replace_block' — replace the block at position N; "
+            "'delete_block' — remove the block at position N; "
+            "'patch_meta' — update metadata fields (title, version, updated) without touching content."
+        )
+    )
+    block: Optional[str] = Field(
+        description="JSONHTL block as a JSON string for append_block, insert_block, replace_block. Null for other ops. E.g. '{\"para\": [\"text\"]}'."
+    )
+    index: Optional[int] = Field(
+        description="0-based block index for insert_block, replace_block, delete_block. Null for other ops."
+    )
+    fields: Optional[str] = Field(
+        description="Metadata fields as a JSON string for patch_meta. E.g. '{\"version\": 5, \"updated\": \"2026-03-24\"}'. Null for other ops."
+    )
+
+
+class AttachmentOut(EnvoyBaseModel):
+    """A file to attach to an outgoing email."""
+    filename: str = Field(
+        description="Filename for the attachment, e.g. 'report.md', 'data.csv', 'fix.py'"
+    )
+    content: str = Field(
+        description="Text content of the attachment. Must be valid UTF-8 text."
+    )
+    content_type: str = Field(
+        description=(
+            "MIME content type. Must be a text/* type or application/json. "
+            "Examples: 'text/plain', 'text/csv', 'text/x-python', 'text/markdown', "
+            "'text/html', 'application/json'. Default to 'text/plain' when in doubt."
+        )
+    )
+
+
 class EmailOut(EnvoyBaseModel):
     """An outgoing email."""
     to: str = Field(description="Recipient email address")
@@ -30,6 +71,14 @@ class EmailOut(EnvoyBaseModel):
     body: str = Field(description="Email body text")
     in_reply_to: str = Field(
         description="Message-ID of the email this replies to, for threading (empty string if not a reply)"
+    )
+    attachments: List[AttachmentOut] = Field(
+        description=(
+            "Files to attach to this email. Each must have a filename, text content, and content_type. "
+            "Use for reports, code files, CSV data, or any output too long or structured to inline. "
+            "Keep the email body as a brief cover note when attaching. "
+            "Empty list if no attachments."
+        )
     )
 
 
@@ -45,6 +94,19 @@ class EmailFetch(EnvoyBaseModel):
     folder: str = Field(description="IMAP folder where this email is expected (searched first). Empty string to use default search order.")
 
 
+class AttachmentFetch(EnvoyBaseModel):
+    """Request to fetch attachment content from an email already in context."""
+    email_ref: str = Field(description="Quick-ID of the email containing the attachment (e.g. '#1')")
+    filename: str = Field(description="Filename of the attachment to fetch")
+    attachment_index: Optional[int] = Field(
+        description=(
+            "1-based index of the attachment as shown in the listing [N]. "
+            "Use when the email has duplicate filenames to specify which one. "
+            "If omitted, the first attachment matching the filename is returned."
+        )
+    )
+
+
 class EmailSearch(EnvoyBaseModel):
     """Search criteria for finding emails via IMAP. Returns headers only (not body)."""
     folder: str = Field(description="IMAP folder to search (e.g. 'INBOX', 'Done', 'Archive'). Empty string defaults to INBOX.")
@@ -57,7 +119,9 @@ class EmailSearch(EnvoyBaseModel):
 
 # Non-terminal phases continue to the next iteration.
 # Terminal phases stop processing after dispatching actions.
-NON_TERMINAL_PHASES = {'triage', 'gathering', 'summarising', 'working', 'coding', 'composing', 'waiting'}
+# NON_TERMINAL_PHASES is the hardcoded fallback; the orchestrator loads the
+# authoritative list from envoy/states/index at startup via load_phase_registry().
+NON_TERMINAL_PHASES = {'inbox_scan', 'triage', 'gathering', 'summarising', 'working', 'coding', 'composing', 'waiting'}
 TERMINAL_PHASES = {'complete', 'escalate'}
 ALL_PHASES = NON_TERMINAL_PHASES | TERMINAL_PHASES
 
@@ -79,6 +143,8 @@ class EnvoyResponse(EnvoyBaseModel):
             "envoy/states/{phase} instruction note. "
             "\n"
             "NON-TERMINAL phases:\n"
+            "  'inbox_scan' = Multi-message inbox drain scan: inspect unread headers,\n"
+            "                  group related messages, and prepare a drain session context.\n"
             "  'triage'      = First pass: read the email, understand sender and intent, decide\n"
             "                  what type of task this is and which phase to enter next.\n"
             "                  Do not send emails yet.\n"
@@ -110,8 +176,23 @@ class EnvoyResponse(EnvoyBaseModel):
     add_notes: List[str] = Field(
         description="Note keys to fetch and add to the document set for the next call (empty array if none)"
     )
+    list_notes: bool = Field(
+        description=(
+            "Set to true to list every key in the notes store. The complete key list is returned "
+            "in the next iteration; then use add_notes to fetch relevant notes in manageable batches."
+        )
+    )
     add_emails: List[EmailFetch] = Field(
         description="Emails to fetch by Message-ID and add to the document set for the next call (empty array if none)"
+    )
+    add_attachments: List[AttachmentFetch] = Field(
+        description=(
+            "Attachment content to fetch from emails already in context. "
+            "Each entry specifies the email Quick-ID (e.g. '#1') and attachment filename. "
+            "Fetched content is decoded to text and added to context for the next iteration. "
+            "Only text-decodable types are supported (text/*, application/json). "
+            "Empty array if none."
+        )
     )
     list_folders: bool = Field(
         description="Set to true to request a listing of all IMAP folders (returned in next iteration context)"
@@ -120,13 +201,23 @@ class EnvoyResponse(EnvoyBaseModel):
         description="List of email searches to perform, one per folder. Each search returns headers only (Date, Subject, From, To, CC, Message-ID, In-Reply-To, read/starred status). Use add_emails to fetch full bodies for specific messages. Empty array for no search."
     )
     drop: List[str] = Field(
-        description="Keys or Message-IDs to remove from the document set (empty array if none)"
+        description=(
+            "Already-loaded note keys or email Message-IDs to remove from subsequent context. "
+            "Use after finishing a batch during large audits. Empty array if none."
+        )
     )
 
     # --- Actions (dispatched immediately on every phase) ---
 
     write_notes: List[NoteWrite] = Field(
-        description="Notes to write to the store. Executed immediately on every phase."
+        description="Notes to write to the store. Executed immediately on every phase. Use for new notes or full rewrites."
+    )
+    patch_notes: List[PatchNotesAction] = Field(
+        description=(
+            "Block-level patch operations on existing notes. Executed immediately on every phase. "
+            "Prefer over write_notes for targeted edits (marking items done, appending entries, correcting a single block). "
+            "Use write_notes for new notes or when restructuring. Empty list if no patches."
+        )
     )
     send_emails: List[EmailOut] = Field(
         description=(

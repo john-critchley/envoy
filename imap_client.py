@@ -8,6 +8,7 @@ Credentials are read from ~/.netrc using the netrc module.
 
 import imaplib
 import netrc
+import socket
 from typing import Optional, List, Tuple
 
 
@@ -32,6 +33,7 @@ class IMAPClient:
         self.host = host
         self.use_ssl = use_ssl
         self.connection: Optional[imaplib.IMAP4_SSL] = None
+        self.current_folder: Optional[str] = None
         self._login_from_netrc()
     
     def _login_from_netrc(self):
@@ -103,7 +105,7 @@ class IMAPClient:
         status, data = self.connection.select(folder)
         if status != 'OK':
             raise imaplib.IMAP4.error(f"Failed to select folder {folder}: {status}")
-        
+        self.current_folder = folder
         message_count = int(data[0])
         return status, message_count
     
@@ -141,8 +143,10 @@ class IMAPClient:
         status, data = self.connection.fetch(message_id, parts)
         if status != 'OK':
             raise imaplib.IMAP4.error(f"Fetch failed: {status}")
-        
-        return data[0][1]
+        for item in data:
+            if isinstance(item, tuple):
+                return item[1]
+        raise imaplib.IMAP4.error(f"No RFC822 body in fetch response for message {message_id!r}: {repr(data)[:200]}")
     
     def create_folder(self, folder_name: str):
         """
@@ -185,6 +189,36 @@ class IMAPClient:
         status, _ = self.connection.store(message_id, '+FLAGS', '\\Deleted')
         if status != 'OK':
             raise imaplib.IMAP4.error(f"Failed to mark message as deleted")
+
+    def set_flags(self, message_id: bytes, flags: List[str]):
+        """
+        Add one or more IMAP flags/keywords to a message.
+
+        Args:
+            message_id: Message ID from search()
+            flags: List of IMAP flags/keywords (e.g. ['\\Seen'], ['$EnvoyAnalysed'])
+        """
+        if not flags:
+            return
+        flag_list = ' '.join(flags)
+        status, _ = self.connection.store(message_id, '+FLAGS', f'({flag_list})')
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to set flags {flags} on message {message_id!r}")
+
+    def clear_flags(self, message_id: bytes, flags: List[str]):
+        """
+        Remove one or more IMAP flags/keywords from a message.
+
+        Args:
+            message_id: Message ID from search()
+            flags: List of IMAP flags/keywords (e.g. ['\\Seen'], ['$EnvoyAnalysed'])
+        """
+        if not flags:
+            return
+        flag_list = ' '.join(flags)
+        status, _ = self.connection.store(message_id, '-FLAGS', f'({flag_list})')
+        if status != 'OK':
+            raise imaplib.IMAP4.error(f"Failed to clear flags {flags} on message {message_id!r}")
     
     def append(self, folder: str, message_bytes: bytes):
         """
@@ -206,6 +240,79 @@ class IMAPClient:
         if status != 'OK':
             raise imaplib.IMAP4.error(f"Expunge failed: {status}")
     
+    def idle_start(self) -> None:
+        """
+        Issue the IMAP IDLE command.  The folder must already be selected.
+        Blocks until the server sends its '+ idling' continuation response.
+        Call idle_check() next to wait for notifications, then idle_done() to exit.
+        """
+        tag = self.connection._new_tag()
+        if isinstance(tag, bytes):
+            self._idle_tag = tag
+        else:
+            self._idle_tag = tag.encode()
+        self.connection.send(self._idle_tag + b' IDLE\r\n')
+        # Wait for '+ idling' continuation line
+        while True:
+            line = self.connection.readline()
+            if not line:
+                raise ConnectionError("IDLE not accepted: server closed connection")
+            if line.startswith(b'+'):
+                return
+            # Server may send untagged OK lines before the continuation; ignore them.
+            if line.startswith(self._idle_tag):
+                raise imaplib.IMAP4.error(f"IDLE rejected: {line!r}")
+
+    def idle_check(self, timeout: float = 1680.0) -> bool:
+        """
+        Block until the server signals new mail or the timeout expires.
+
+        Must be called after idle_start().  Does NOT exit IDLE — call idle_done()
+        afterwards regardless of the return value.
+
+        Args:
+            timeout: Seconds to wait before giving up (default 28 min, safely
+                     under the typical 30-min server IDLE timeout).
+
+        Returns:
+            True  — server sent EXISTS or RECENT (new mail arrived)
+            False — timeout elapsed with no notification
+        """
+        sock = self.connection.socket()
+        old_timeout = sock.gettimeout()
+        sock.settimeout(timeout)
+        try:
+            while True:
+                line = self.connection.readline()
+                if not line:
+                    raise ConnectionError("Server closed connection during IDLE")
+                if b'EXISTS' in line or b'RECENT' in line:
+                    return True
+                if b'BYE' in line:
+                    raise ConnectionError(f"Server sent BYE during IDLE: {line!r}")
+                # Other untagged responses (OK, FLAGS, etc.) — ignore and keep waiting
+        except (socket.timeout, TimeoutError):
+            return False
+        finally:
+            sock.settimeout(old_timeout)
+
+    def idle_done(self) -> None:
+        """
+        Exit IDLE by sending DONE and draining the server's tagged OK response.
+        Safe to call even if idle_check() timed out.
+        """
+        try:
+            self.connection.send(b'DONE\r\n')
+            # Drain lines until we see the tagged OK (or any tagged response)
+            while True:
+                line = self.connection.readline()
+                if not line:
+                    break
+                if line.startswith(self._idle_tag):
+                    break
+        except Exception:
+            pass  # Best-effort; caller should reconnect on next loop if needed
+
     def close(self):
         """
         Close the selected folder and logout.

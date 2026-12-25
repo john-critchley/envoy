@@ -1,0 +1,13 @@
+# Notes System and Documentation Requirements
+
+## Directed Graph Requirement
+
+- Every note in the notes system must be reachable from the CONTENTS note by following a series of explicit links (a directed path).
+- This includes all informational, cross-project, and CVE notes.
+- A task is not considered complete until this property is satisfied for all new or updated notes.
+- If a new area or note is created (e.g., INFORMATION, INFORMATION/web-tls, or a CVE note), ensure that CONTENTS links to it directly or via a parent note, and that all intermediate notes maintain links to their subnotes.
+
+## Additional Guidance
+
+- When updating or creating notes, always verify the directed path from CONTENTS to the new or changed note.
+- Document this requirement in all relevant project and system READMEs.
