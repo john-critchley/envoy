@@ -1,0 +1,6 @@
+[Unit]
+Description=Move UUCP mail for Envoy into its IMAP INBOX
+[Service]
+Type=oneshot
+WorkingDirectory=%h/py/envoy
+ExecStart=/usr/bin/python3 uucp_inbox.py

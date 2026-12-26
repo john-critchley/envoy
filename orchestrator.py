@@ -45,6 +45,7 @@ from envoy_schema import (
 )
 from list_email_attachments import filter_text
 from webdav_deliver import WebDAVDelivery
+from uucp_addr import uucp_target, ENVOY_UUCP_FROM
 import openai
 
 
@@ -155,6 +156,17 @@ def deliver_via_brevo(to: str, subject: str, body: str,
 deliver_via_mail = deliver_via_brevo
 
 
+def deliver_via_uucp(to: str, subject: str, body: str,
+                     from_addr: str = ENVOY_UUCP_FROM, **kwargs) -> bytes:
+    """Mail to one of our own hosts: local Postfix routes it over UUCP.
+
+    The From is pomelo's envoy mailbox so that an answer comes back the same way.
+    """
+    if parseaddr(from_addr)[1] == 'envoy@critchley.biz':
+        from_addr = ENVOY_UUCP_FROM
+    return deliver_via_local_smtp(to, subject, body, from_addr, **kwargs)
+
+
 def resolve_delivery(raw: str):
     """
     Clean a raw email address and resolve the delivery function and target.
@@ -169,6 +181,9 @@ def resolve_delivery(raw: str):
     addr = addr.lower()
     if addr in FORCE_BREVO_ADDRESSES:
         return deliver_via_brevo, addr
+    internal = uucp_target(addr)
+    if internal:
+        return deliver_via_uucp, internal
     if addr in LOCAL_SMTP_ADDRESSES:
         return deliver_via_local_smtp, LOCAL_SMTP_ADDRESSES[addr]
     return deliver_via_brevo, addr

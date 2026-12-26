@@ -1,0 +1,9 @@
+[Unit]
+Description=Envoy mail agent daemon
+[Service]
+WorkingDirectory=%h/py/envoy
+ExecStart=/bin/bash -c '. %h/.bashrcs/api_keys; exec /usr/bin/python3 orchestrator.py --daemon >> envoy.log 2>&1'
+Restart=on-failure
+RestartSec=60
+[Install]
+WantedBy=default.target

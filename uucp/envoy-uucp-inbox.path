@@ -1,0 +1,6 @@
+[Unit]
+Description=Watch the Envoy UUCP mailbox
+[Path]
+PathChanged=%h/Mail/envoy/new
+[Install]
+WantedBy=default.target
