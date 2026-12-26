@@ -1,7 +1,7 @@
 """Addresses of our own hosts, reached by UUCP mail (bang paths)."""
 from typing import Optional
 
-UUCP_HOSTS = ('pomelo', 'kelp', 'bacon', 'radagast')
+UUCP_HOSTS = ('pomelo', 'kelp', 'bacon', 'radagast', 'macmini')
 ENVOY_UUCP_FROM = 'Envoy <envoy@pomelo>'   # i.e. pomelo!envoy
 
 
