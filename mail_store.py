@@ -13,6 +13,7 @@ Run "python3 mail_store.py list [n]" to see the newest external messages.
 """
 import base64
 import hashlib
+import importlib.util
 import os
 import sys
 import time
@@ -21,8 +22,20 @@ from email import policy
 from email.parser import BytesParser
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parent.parent / 'gdata-server'))
-import gdata  # noqa: E402
+
+def _load_gdata():
+    """By file path: a Google package also called gdata is installed on pomelo."""
+    for base in (Path(__file__).resolve().parent.parent, Path('/home/claude')):
+        source = base / 'gdata-server' / 'gdata.py'
+        if source.is_file():
+            spec = importlib.util.spec_from_file_location('gdata_store', source)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+    raise ImportError('gdata-server/gdata.py not found beside this repository')
+
+
+gdata = _load_gdata()
 
 STORE = Path(os.environ.get('ENVOY_MAIL_STORE', Path.home() / 'Mail' / 'envoy-messages.gdbm'))
 EXTERNAL = 'INBOX'
