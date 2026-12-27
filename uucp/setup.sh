@@ -19,6 +19,11 @@ case "$(postconf -h recipient_delimiter)" in
 esac
 grep -q '^envoy:' /etc/aliases || echo 'envoy: john+envoy' | sudo tee -a /etc/aliases >/dev/null
 sudo newaliases
+# No mail from the network: only local submission and rmail (UUCP).
+if [ "$(postconf -h inet_interfaces)" != loopback-only ]; then
+  sudo postconf -e inet_interfaces=loopback-only
+  sudo systemctl restart postfix
+fi
 # pomelo calls bacon directly; kelp and radagast are already in uucp_transport.
 grep -q '^bacon ' /etc/postfix/transport || {
   echo 'bacon uucp-mail:bacon' | sudo tee -a /etc/postfix/transport >/dev/null

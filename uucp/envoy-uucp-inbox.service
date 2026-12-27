@@ -1,5 +1,5 @@
 [Unit]
-Description=Move UUCP mail for Envoy into its IMAP INBOX
+Description=Move UUCP mail for Envoy into its trusted IMAP folder
 [Service]
 Type=oneshot
 WorkingDirectory=%h/py/envoy

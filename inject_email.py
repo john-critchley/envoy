@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Inject an email directly into Dovecot IMAP INBOX, bypassing sendmail/popit3.
+Inject an email directly into Dovecot IMAP folder, bypassing sendmail/popit3.
 
 Useful for testing the orchestrator (cron or daemon) without going through
 the full Live.com -> popit3 -> Dovecot mail path.  The injected email is
@@ -15,7 +15,7 @@ Usage:
 Options:
     --from ADDR     Sender address (default: envoy_test@critchley.biz)
     --to   ADDR     Recipient address (default: envoy@critchley.biz)
-    --folder NAME   IMAP folder to inject into (default: INBOX)
+    --folder NAME   IMAP folder to inject into (default: UUCP, the folder Envoy acts on)
 """
 
 import sys
@@ -67,8 +67,8 @@ def main():
                         help=f'Sender address (default: {DEFAULT_FROM})')
     parser.add_argument('--to',   dest='to_addr',   default=DEFAULT_TO,
                         help=f'Recipient address (default: {DEFAULT_TO})')
-    parser.add_argument('--folder', default='INBOX',
-                        help='IMAP folder to inject into (default: INBOX)')
+    parser.add_argument('--folder', default='UUCP',
+                        help='IMAP folder to inject into (default: UUCP, the folder Envoy acts on)')
     args = parser.parse_args()
 
     subject = args.subject or DEFAULT_SUBJECT

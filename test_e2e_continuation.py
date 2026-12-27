@@ -39,8 +39,8 @@ def fail(msg):
 def inject_raw_to_inbox(raw_bytes):
     """Append raw MIME bytes to INBOX as UNSEEN. '()' = no flags = UNSEEN by default."""
     with IMAPClient(IMAP_HOST) as client:
-        client.select_folder('INBOX')
-        client.connection.append('INBOX', '()', None, raw_bytes)
+        client.select_folder('UUCP')
+        client.connection.append('UUCP', '()', None, raw_bytes)
 
 def run_orchestrator(*extra_args):
     """Run orchestrator one-shot, return (returncode, stderr_log)."""
@@ -88,7 +88,7 @@ orig_msg_id = inject(
     ),
     from_addr='envoy_test@critchley.biz',
     to_addr='envoy@critchley.biz',
-    folder='INBOX',
+    folder='UUCP',
 )
 print(f"  Injected: {orig_msg_id}\n")
 
