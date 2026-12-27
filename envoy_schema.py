@@ -130,6 +130,13 @@ ALL_PHASES = NON_TERMINAL_PHASES | TERMINAL_PHASES
 WAITING_PHASE = 'waiting'
 
 
+class JobRequest(EnvoyBaseModel):
+    """A shell job proposed for another host; see jex_action.py."""
+    host: str
+    user: str
+    script: str
+
+
 class EnvoyResponse(EnvoyBaseModel):
     """
     Unified response contract for all Envoy LLM calls.
@@ -226,6 +233,8 @@ class EnvoyResponse(EnvoyBaseModel):
             "Use this for progress updates, clarifying questions, external agent calls, or final replies."
         )
     )
+
+    run_jobs: List[JobRequest] = Field(default_factory=list)  # only offered when jex is on
 
     # --- Actions (dispatched on complete/escalate only) ---
 

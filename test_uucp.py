@@ -70,7 +70,8 @@ def test_repeat_dropped_and_clash_renamed(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('head', [b'From: MAILER-DAEMON@pomelo\n', b'Return-Path: <>\nFrom: a@kelp\n',
-                                  b'From: Envoy <envoy@pomelo>\n', b'Auto-Submitted: auto-replied\nFrom: a@kelp\n'])
+                                  b'From: Envoy <envoy@pomelo>\n', b'Auto-Submitted: auto-replied\nFrom: a@kelp\n',
+                                  b'From: jex@pomelo\n', b'X-Jex-Job: 1\nFrom: a@kelp\n'])
 def test_automatic_mail_never_delivered(tmp_path, head):
     (tmp_path / 'md').mkdir()
     client = Up()

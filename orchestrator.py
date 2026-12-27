@@ -47,6 +47,7 @@ from list_email_attachments import filter_text
 from webdav_deliver import WebDAVDelivery
 from uucp_addr import uucp_target, ENVOY_UUCP_FROM, TRUSTED_FOLDER, is_envoy
 import mail_refs
+import jex_action
 
 # IDs named by "ref:" in the mail being processed: only these may be moved into
 # the trusted folder.
@@ -983,7 +984,7 @@ def call_llm(
     # Load the fixed schema (with inlined $refs, strict-mode compatible)
     schema_path = os.path.join(os.path.dirname(__file__), 'new_envoy_response_schema.json')
     with open(schema_path, 'r') as f:
-        envoy_schema = json.load(f)
+        envoy_schema = jex_action.add_to_schema(json.load(f))
 
     try:
         # Build messages list with separate objects
@@ -1672,6 +1673,11 @@ def dispatch_immediate_actions(
                 logger.exception(f"  Failed to delete note {key}")
                 gather_results.append(f"delete_note('{key}'): FAILED - {e}")
 
+    if response.run_jobs:
+        gather_results.extend(jex_action.propose(
+            response.run_jobs,
+            lambda subject, body: send_email(client, f'{jex_action.APPROVER}@pomelo', subject, body)))
+
     # Send emails — dispatched on every phase
     if response.send_emails:
         logger.info(f"Sending {len(response.send_emails)} email(s)...")
@@ -2186,7 +2192,10 @@ def main(
 
                 email_msg = state['email_msg']
                 original_message_id = state['original_message_id']
-                reply, email_msg, referenced = mail_refs.apply(email_msg)
+                reply = jex_action.command(email_msg)
+                referenced = set()
+                if reply is None:
+                    reply, email_msg, referenced = mail_refs.apply(email_msg)
                 REFERENCED_IDS.clear()
                 REFERENCED_IDS.update(referenced)
                 if reply is not None:

@@ -27,6 +27,8 @@ def machine_made(raw: bytes) -> bool:
     msg = BytesHeaderParser(policy=policy.compat32).parsebytes(raw)
     sender = parseaddr(str(msg.get('From', '')))[1].lower()
     return (str(msg.get('Return-Path', '')).strip() == '<>'
+            or msg.get('X-Jex-Job') is not None          # job output is not a command
+            or sender.split('@')[0].split('!')[-1] == 'jex'
             or sender.split('@')[0].split('!')[-1] == 'mailer-daemon'
             or str(msg.get('Auto-Submitted', 'no')).strip().lower() != 'no'
             or is_envoy(sender))
