@@ -29,3 +29,16 @@ def uucp_target(addr: str) -> Optional[str]:
         return None
     host = domain[:-len('.critchley.biz')] if domain.endswith('.critchley.biz') else domain
     return f'{local}@{host}' if host in UUCP_HOSTS else None
+
+
+def is_envoy(addr: str) -> bool:
+    """True for any address that reaches Envoy, so it cannot mail itself."""
+    addr = addr.strip().lower()
+    if '!' in addr:
+        user = addr.split('@')[0].split('!')[-1]
+    else:
+        user, _, domain = addr.partition('@')
+        host = domain[:-len('.critchley.biz')] if domain.endswith('.critchley.biz') else domain
+        if domain and domain != 'critchley.biz' and host not in UUCP_HOSTS:
+            return False
+    return user.split('%')[0].split('+')[0] == 'envoy'

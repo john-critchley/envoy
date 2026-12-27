@@ -45,7 +45,12 @@ from envoy_schema import (
 )
 from list_email_attachments import filter_text
 from webdav_deliver import WebDAVDelivery
-from uucp_addr import uucp_target, ENVOY_UUCP_FROM, TRUSTED_FOLDER
+from uucp_addr import uucp_target, ENVOY_UUCP_FROM, TRUSTED_FOLDER, is_envoy
+import mail_refs
+
+# IDs named by "ref:" in the mail being processed: only these may be moved into
+# the trusted folder.
+REFERENCED_IDS: set = set()
 import openai
 
 
@@ -1285,6 +1290,8 @@ def send_email(client: IMAPClient, to: str, subject: str, body: str,
     """
     deliver_fn, target = resolve_delivery(to)
     _, orig = parseaddr(to)
+    if is_envoy(orig or to) or is_envoy(target):
+        raise ValueError("Envoy may not send mail to itself")
     if orig and orig != target:
         logger.info(f"Sending email to {orig} (rewritten → {target}) with subject '{subject}'")
     else:
@@ -1370,6 +1377,14 @@ def execute_actions(
             failures.append(msg)
             continue
         target = email_move.folder
+        if target.strip().lower() == TRUSTED_FOLDER.lower() and found_folder != TRUSTED_FOLDER:
+            if real_mid.strip('<>') not in REFERENCED_IDS:
+                msg = f"Not moving {email_move.message_id} to {target}: your UUCP mail did not name it"
+                logger.warning(f"  {msg}")
+                failures.append(msg)
+                continue
+            client.select_folder(found_folder)
+            client.set_flags(imap_id, ['\\Seen'])   # data, not a new command
         try:
             client.select_folder(found_folder)
             client.move_message(imap_id, target)
@@ -2171,6 +2186,17 @@ def main(
 
                 email_msg = state['email_msg']
                 original_message_id = state['original_message_id']
+                reply, email_msg, referenced = mail_refs.apply(email_msg)
+                REFERENCED_IDS.clear()
+                REFERENCED_IDS.update(referenced)
+                if reply is not None:
+                    send_email(client, email_msg['from'], f"Re: {email_msg.get('subject', '')}", reply,
+                               in_reply_to=original_message_id)
+                    client.select_folder(folder)
+                    for imap_id in client.search(f'HEADER Message-ID "{original_message_id}"')[:1]:
+                        client.move_message(imap_id, 'Done')
+                        client.expunge()
+                    continue
                 continuation_message_id = state['continuation_message_id']
                 working_note = state['working_note']
                 iteration = state['iteration']
