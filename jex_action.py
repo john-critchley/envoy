@@ -65,6 +65,8 @@ def propose(requests, notify, path=None) -> list:
                 not (c.isprintable() or c in '\n\t') for c in script):
             results.append(f'run_jobs({host}:{user}): REFUSED - script empty, too long or has control characters')
             continue
+        if not script.startswith('#!'):
+            script = '#!/bin/sh\n' + script   # jex execs the file directly
         job = secrets.token_hex(4)
         with mail_store.opened(path or JOBS) as db:
             db[job] = {'host': host, 'user': user, 'script': script, 'state': 'pending', 'time': time.time()}
@@ -81,6 +83,7 @@ def _submit(job: dict) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         script = Path(tmp) / 'envoy-job.sh'
         script.write_text(job['script'] + '\n')
+        script.chmod(0o755)
         done = subprocess.run(['jex', 'submit', job['host'], '--user', job['user'],
                                '--cert', CERT, '--key', KEY,
                                '--node', 'pomelo', '--subm-user', APPROVER, str(script)],

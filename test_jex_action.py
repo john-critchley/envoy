@@ -30,7 +30,7 @@ def test_runs_once_and_only_after_john_approves(tmp_path, monkeypatch):
     job = mails[0][0].split()[-1]
     assert 'uptime' in mails[0][1] and not ran
     assert 'Only john' in approve(job, store, ran, 'eve@example.com') and not ran
-    assert 'submitted' in approve(job, store, ran) and ran[0]['script'] == 'uptime'
+    assert 'submitted' in approve(job, store, ran) and ran[0]['script'] == '#!/bin/sh\nuptime'
     approve(job, store, ran)
     assert len(ran) == 1
 
@@ -53,9 +53,11 @@ def test_hosts_file_and_own_certificate(tmp_path, monkeypatch):
     conf.write_text('kelp:john\n')
     monkeypatch.setattr(jex_action, 'HOSTS_FILE', conf)
     assert jex_action.allowed() == {('kelp', 'john')}
-    ran = []
+    ran, modes = [], []
     monkeypatch.setattr(jex_action.subprocess, 'run',
-                        lambda cmd, **k: ran.append(cmd) or NS(returncode=0, stdout='ok', stderr=''))
+                        lambda cmd, **k: ran.append(cmd) or modes.append(jex_action.Path(cmd[-1]).stat().st_mode & 0o777)
+                        or NS(returncode=0, stdout='ok', stderr=''))
     jex_action._submit({'host': 'kelp', 'user': 'john', 'script': 'id'})
     assert ran[0][ran[0].index('--cert') + 1].endswith('envoy.crt')
     assert ran[0][ran[0].index('--key') + 1].endswith('envoy.key')
+    assert modes == [0o755]
