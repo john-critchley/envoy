@@ -25,14 +25,11 @@ from pathlib import Path
 
 def _load_gdata():
     """By file path: a Google package also called gdata is installed on pomelo."""
-    for base in (Path(__file__).resolve().parent.parent, Path('/home/claude')):
-        source = base / 'gdata-server' / 'gdata.py'
-        if source.is_file():
-            spec = importlib.util.spec_from_file_location('gdata_store', source)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return module
-    raise ImportError('gdata-server/gdata.py not found beside this repository')
+    beside = Path(__file__).resolve().parent.parent / 'gdata-server' / 'gdata.py'
+    spec = importlib.util.spec_from_file_location('gdata_store', os.environ.get('ENVOY_GDATA') or beside)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 gdata = _load_gdata()
