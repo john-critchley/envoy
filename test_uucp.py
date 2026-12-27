@@ -140,3 +140,23 @@ def test_continuation_goes_only_to_trusted_folder(park, flags):
 def test_trusted_folder_is_the_default():
     for fn in (orchestrator.main, orchestrator.run_daemon):
         assert inspect.signature(fn).parameters['folder'].default == 'UUCP'
+
+
+def test_commands_answered_before_the_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(mail_store, 'STORE', tmp_path / 's')
+    raws = {b'1': b'From: john@pomelo\nMessage-ID: <c1@pomelo>\nSubject: l\n\nlist-external 2\n',
+            b'2': b'From: john@pomelo\nMessage-ID: <c2@pomelo>\nSubject: q\n\nwhat time is it?\n'}
+    moved, sent, parts = [], [], []
+
+    class Client:
+        def select_folder(self, f): pass
+        def expunge(self): pass
+        def search(self, c): return list(raws) if c == 'UNSEEN' else ([b'1'] if 'c1' in c else [])
+        def fetch(self, i, p): parts.append(p); return raws[i]
+        def move_message(self, i, f): moved.append((i, f))
+
+    monkeypatch.setattr(orchestrator, 'send_email', lambda c, to, *a, **k: sent.append(to))
+    monkeypatch.setattr(orchestrator, '_skip_if_already_replied', lambda *a: False)
+    orchestrator.handle_code_commands(Client(), 'UUCP')
+    assert sent == ['john@pomelo'] and moved == [(b'1', 'Done')]
+    assert set(parts) == {'(BODY.PEEK[])'}

@@ -1949,6 +1949,44 @@ def _skip_if_already_replied(client: IMAPClient, folder: str, original_message_i
     return False
 
 
+def code_reply(email_msg):
+    """(reply, email_msg, referenced_ids) for commands handled without the model."""
+    reply = jex_action.command(email_msg)
+    if reply is not None:
+        return reply, email_msg, set()
+    return mail_refs.apply(email_msg)
+
+
+def _finish_with_code_reply(client, folder, email_msg, reply):
+    mid = email_msg['message_id']
+    send_email(client, email_msg['from'], f"Re: {email_msg.get('subject', '')}", reply, in_reply_to=mid)
+    client.select_folder(folder)
+    for imap_id in client.search(f'HEADER Message-ID "{mid}"')[:1]:
+        client.move_message(imap_id, 'Done')
+        client.expunge()
+
+
+def handle_code_commands(client, folder):
+    """
+    Answer unread command mail before the model sees anything: otherwise one
+    model call can answer several mails at once and the code is bypassed.
+    Reads with PEEK so the other mail stays unread.
+    """
+    client.select_folder(folder)
+    messages = []
+    for imap_id in client.search('UNSEEN'):
+        try:
+            messages.append(parse_email_message(client.fetch(imap_id, '(BODY.PEEK[])')))
+        except Exception as e:
+            logger.warning(f"Could not read message {imap_id} for commands: {e}")
+    for email_msg in messages:
+        if not email_msg.get('message_id'):
+            continue
+        reply = code_reply(email_msg)[0]
+        if reply is not None and not _skip_if_already_replied(client, folder, email_msg['message_id']):
+            _finish_with_code_reply(client, folder, email_msg, reply)
+
+
 def _prepare_email_processing_state(
     client: IMAPClient,
     email_msg: Dict[str, Any],
@@ -2139,6 +2177,7 @@ def main(
             drain_cycle += 1
             logger.info(f"=== Inbox drain cycle {drain_cycle} ===")
 
+            handle_code_commands(client, folder)
             groups = scan_inbox_headers_for_drain(client, folder=folder)
             if not groups:
                 logger.info("Inbox drain complete: no UNSEEN emails remaining.")
@@ -2192,19 +2231,11 @@ def main(
 
                 email_msg = state['email_msg']
                 original_message_id = state['original_message_id']
-                reply = jex_action.command(email_msg)
-                referenced = set()
-                if reply is None:
-                    reply, email_msg, referenced = mail_refs.apply(email_msg)
+                reply, email_msg, referenced = code_reply(email_msg)
                 REFERENCED_IDS.clear()
                 REFERENCED_IDS.update(referenced)
                 if reply is not None:
-                    send_email(client, email_msg['from'], f"Re: {email_msg.get('subject', '')}", reply,
-                               in_reply_to=original_message_id)
-                    client.select_folder(folder)
-                    for imap_id in client.search(f'HEADER Message-ID "{original_message_id}"')[:1]:
-                        client.move_message(imap_id, 'Done')
-                        client.expunge()
+                    _finish_with_code_reply(client, folder, email_msg, reply)
                     continue
                 continuation_message_id = state['continuation_message_id']
                 working_note = state['working_note']
