@@ -1,5 +1,7 @@
 """
-jex for Envoy.  Off unless ENVOY_JEX_HOSTS lists host:user pairs.
+jex for Envoy.  Off unless host:user pairs are listed in ENVOY_JEX_HOSTS or, if
+that is unset, in ~/.config/envoy/jex_hosts (so cron and the daemon agree).
+Jobs are signed with Envoy's own certificate, never the user's default one.
 
 The model can only PROPOSE a job.  The exact script is stored and mailed to
 John, and nothing runs until a UUCP mail from him says "approve-job <id>".
@@ -21,13 +23,18 @@ from uucp_addr import UUCP_HOSTS
 JOBS = Path(os.environ.get('ENVOY_JEX_JOBS', Path.home() / 'Mail' / 'envoy-jobs.gdbm'))
 APPROVER = os.environ.get('ENVOY_JEX_APPROVER', 'john')
 MAX_SCRIPT = 4000
+HOSTS_FILE = Path.home() / '.config' / 'envoy' / 'jex_hosts'
+CERT = os.environ.get('ENVOY_JEX_CERT', str(Path.home() / '.jex' / 'envoy.crt'))
+KEY = os.environ.get('ENVOY_JEX_KEY', str(Path.home() / '.jex' / 'envoy.key'))
 EXPIRY = 24 * 3600
 _COMMAND = re.compile(r'^[ \t]*(approve|reject)-job[ \t]+([0-9a-f]{8})[ \t]*\r?$', re.I | re.M)
 
 
 def allowed() -> set:
-    pairs = os.environ.get('ENVOY_JEX_HOSTS', '')
-    return {tuple(p.strip().split(':', 1)) for p in pairs.split(',') if ':' in p}
+    pairs = os.environ.get('ENVOY_JEX_HOSTS')
+    if pairs is None:
+        pairs = HOSTS_FILE.read_text() if HOSTS_FILE.is_file() else ''
+    return {tuple(p.strip().split(':', 1)) for p in pairs.replace('\n', ',').split(',') if ':' in p}
 
 
 def add_to_schema(schema: dict) -> dict:
@@ -75,6 +82,7 @@ def _submit(job: dict) -> str:
         script = Path(tmp) / 'envoy-job.sh'
         script.write_text(job['script'] + '\n')
         done = subprocess.run(['jex', 'submit', job['host'], '--user', job['user'],
+                               '--cert', CERT, '--key', KEY,
                                '--node', 'pomelo', '--subm-user', APPROVER, str(script)],
                               capture_output=True, text=True, timeout=60)
     if done.returncode != 0:

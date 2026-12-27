@@ -45,3 +45,17 @@ def test_reject_expiry_and_bad_requests(tmp_path, monkeypatch):
     assert 'rejected' in approve(first, store, ran, verb='reject')
     monkeypatch.setattr(time, 'time', lambda: 10 ** 11)
     assert 'expired' in approve(second, store, ran) and not ran
+
+
+def test_hosts_file_and_own_certificate(tmp_path, monkeypatch):
+    monkeypatch.delenv('ENVOY_JEX_HOSTS', raising=False)
+    conf = tmp_path / 'jex_hosts'
+    conf.write_text('kelp:john\n')
+    monkeypatch.setattr(jex_action, 'HOSTS_FILE', conf)
+    assert jex_action.allowed() == {('kelp', 'john')}
+    ran = []
+    monkeypatch.setattr(jex_action.subprocess, 'run',
+                        lambda cmd, **k: ran.append(cmd) or NS(returncode=0, stdout='ok', stderr=''))
+    jex_action._submit({'host': 'kelp', 'user': 'john', 'script': 'id'})
+    assert ran[0][ran[0].index('--cert') + 1].endswith('envoy.crt')
+    assert ran[0][ran[0].index('--key') + 1].endswith('envoy.key')
