@@ -52,25 +52,24 @@ def run_orchestrator(*extra_args):
     return result.returncode, result.stderr
 
 def build_continuation_email(original_email, run1_total):
-    """Build a continuation MIME message using send_continuation_email with mocked SMTP."""
+    """Build a continuation MIME message using send_continuation_email with a fake IMAP client."""
     captured = []
-    class FakeSMTP:
-        def __init__(self, *a, **kw): pass
-        def __enter__(self): return self
-        def __exit__(self, *a): pass
-        def send_message(self, msg): captured.append(msg.as_bytes())
+    class FakeConn:
+        def append(self, folder, flags, when, data): captured.append(data)
+    class FakeClient:
+        connection = FakeConn()
 
-    with patch('smtplib.SMTP', FakeSMTP):
-        send_continuation_email(
-            original_email=original_email,
-            iteration=1,
-            total_iterations=run1_total,
-            working_note='## Triage complete\nTask: read 5 notes and summarise.',
-            gathered_notes=[],
-            gathered_emails=[],
-            current_phase='gathering',
-            idle_count=0,
-        )
+    send_continuation_email(
+        client=FakeClient(),
+        original_email=original_email,
+        iteration=1,
+        total_iterations=run1_total,
+        working_note='## Triage complete\nTask: read 5 notes and summarise.',
+        gathered_notes=[],
+        gathered_emails=[],
+        current_phase='gathering',
+        idle_count=0,
+    )
     return captured[0] if captured else None
 
 

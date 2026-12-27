@@ -1,4 +1,8 @@
+import inspect
+
 import pytest
+
+import orchestrator
 from uucp_addr import uucp_target
 from uucp_inbox import move_new
 
@@ -34,4 +38,26 @@ def test_move_keeps_message_until_appended(tmp_path):
             got.append((folder, data))
 
     assert move_new(Up(), tmp_path) == 1
-    assert got == [('INBOX', b'Subject: x\n\ny\n')] and not list((tmp_path / 'new').iterdir())
+    assert got == [('UUCP', b'Subject: x\n\ny\n')] and not list((tmp_path / 'new').iterdir())
+
+
+@pytest.mark.parametrize('park,flags', [(True, '(\\Seen)'), (False, '')])
+def test_continuation_goes_only_to_trusted_folder(park, flags):
+    got = []
+
+    class Conn:
+        def append(self, folder, flg, when, data):
+            got.append((folder, flg))
+
+    class Client:
+        connection = Conn()
+
+    orchestrator.send_continuation_email(
+        {'message_id': '<a@pomelo>', 'subject': 's', 'from': 'john@kelp'}, 1, 1, '', [], [],
+        park=park, client=Client())
+    assert got == [('UUCP', flags)]
+
+
+def test_trusted_folder_is_the_default():
+    for fn in (orchestrator.main, orchestrator.run_daemon):
+        assert inspect.signature(fn).parameters['folder'].default == 'UUCP'

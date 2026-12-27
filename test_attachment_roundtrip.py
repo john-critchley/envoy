@@ -11,12 +11,10 @@ from orchestrator import send_continuation_email, parse_email_message
 
 captured_bytes = []
 
-class FakeSMTP:
-    def __init__(self, *a, **kw): pass
-    def __enter__(self): return self
-    def __exit__(self, *a): pass
-    def send_message(self, msg):
-        captured_bytes.append(msg.as_bytes())
+class FakeConn:
+    def append(self, folder, flags, when, data): captured_bytes.append(data)
+class FakeClient:
+    connection = FakeConn()
 
 original_email = {
     'message_id': '<orig-1@critchley.biz>',
@@ -24,22 +22,22 @@ original_email = {
     'from': 'user@example.com',
 }
 
-with patch('smtplib.SMTP', FakeSMTP):
-    send_continuation_email(
-        original_email=original_email,
-        iteration=3,
-        total_iterations=7,
-        working_note='## Plan\n- step 1\n- step 2\n\nUnicode: \u2019caf\u00e9\u2019',
-        gathered_notes=[{'key': 'envoy/foo'}, {'key': 'envoy/bar'}],
-        gathered_emails=[{'message_id': '<e1@x>', 'imap_folder': 'INBOX'}],
-        failed_fetches={'envoy/missing': 2},
-        attempted_searches=['query1', 'query2'],
-        bundle_key='envoy/bundle/xyz',
-        current_phase='responding',
-        idle_count=1,
-    )
+send_continuation_email(
+    client=FakeClient(),
+    original_email=original_email,
+    iteration=3,
+    total_iterations=7,
+    working_note='## Plan\n- step 1\n- step 2\n\nUnicode: \u2019caf\u00e9\u2019',
+    gathered_notes=[{'key': 'envoy/foo'}, {'key': 'envoy/bar'}],
+    gathered_emails=[{'message_id': '<e1@x>', 'imap_folder': 'INBOX'}],
+    failed_fetches={'envoy/missing': 2},
+    attempted_searches=['query1', 'query2'],
+    bundle_key='envoy/bundle/xyz',
+    current_phase='responding',
+    idle_count=1,
+)
 
-assert captured_bytes, "No MIME bytes captured — FakeSMTP not called"
+assert captured_bytes, "No MIME bytes captured — nothing was appended"
 
 parsed = parse_email_message(captured_bytes[0])
 

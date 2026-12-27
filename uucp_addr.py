@@ -3,6 +3,9 @@ from typing import Optional
 
 UUCP_HOSTS = ('pomelo', 'kelp', 'bacon', 'radagast', 'macmini')
 ENVOY_UUCP_FROM = 'Envoy <envoy@pomelo>'   # i.e. pomelo!envoy
+# The only mailbox whose mail Envoy acts on. Fed by UUCP mail (and Envoy's own
+# continuations); internet mail stays in INBOX, which Envoy only reads.
+TRUSTED_FOLDER = 'UUCP'
 
 
 def uucp_target(addr: str) -> Optional[str]:

@@ -45,7 +45,7 @@ from envoy_schema import (
 )
 from list_email_attachments import filter_text
 from webdav_deliver import WebDAVDelivery
-from uucp_addr import uucp_target, ENVOY_UUCP_FROM
+from uucp_addr import uucp_target, ENVOY_UUCP_FROM, TRUSTED_FOLDER
 import openai
 
 
@@ -551,7 +551,8 @@ def fetch_emails_by_id(client: IMAPClient, email_fetches: List['EmailFetch'], fo
         List of parsed email dictionaries (with imap_folder set)
     """
     emails = []
-    default_order = ['INBOX', 'Done', 'Sent'] + [f for f in folder_list if f not in ('INBOX', 'Done', 'Sent')]
+    default_order = [TRUSTED_FOLDER, 'INBOX', 'Done', 'Sent']
+    default_order += [f for f in folder_list if f not in default_order]
 
     for ef in email_fetches:
         logger.info(f"Searching for Message-ID: {ef.message_id} (hint: {ef.folder or 'none'})")
@@ -717,9 +718,8 @@ def fetch_thread_chain(
                 candidate_mids.append(mid)
                 seen.add(mid)
 
-    search_order = ['INBOX', 'Done', 'Sent'] + [
-        f for f in folder_list if f not in ('INBOX', 'Done', 'Sent')
-    ]
+    search_order = [TRUSTED_FOLDER, 'INBOX', 'Done', 'Sent']
+    search_order += [f for f in folder_list if f not in search_order]
     not_available = set()
     for mid in candidate_mids:
         if mid in cache:
@@ -1349,7 +1349,7 @@ def execute_actions(
             # imap_id not cached — fall through to HEADER search with real_mid
             ref = real_mid
         # Search by Message-ID header in INBOX then Active
-        for search_folder in ['INBOX', 'Active']:
+        for search_folder in [TRUSTED_FOLDER, 'INBOX', 'Active']:
             try:
                 client.select_folder(search_folder)
                 imap_ids = client.search(f'HEADER Message-ID "{ref}"')
@@ -1365,7 +1365,7 @@ def execute_actions(
     for email_move in response.move_emails:
         imap_id, found_folder, real_mid = resolve_email_ref(email_move.message_id)
         if not imap_id:
-            msg = f"Cannot move email {email_move.message_id} — not found in INBOX or Active"
+            msg = f"Cannot move email {email_move.message_id} — not found in the trusted folder, INBOX or Active"
             logger.warning(f"  {msg}")
             failures.append(msg)
             continue
@@ -1404,7 +1404,7 @@ def execute_actions(
     for message_id in response.delete_emails:
         imap_id, found_folder, real_mid = resolve_email_ref(message_id)
         if not imap_id:
-            msg = f"Cannot delete email {message_id} — not found in INBOX or Active"
+            msg = f"Cannot delete email {message_id} — not found in the trusted folder, INBOX or Active"
             logger.warning(f"  {msg}")
             failures.append(msg)
             continue
@@ -1763,9 +1763,11 @@ def send_continuation_email(
     bundle_key: str = '',
     current_phase: str = 'gathering',
     idle_count: int = 0,
+    park: bool = False,
+    client: Optional[IMAPClient] = None,
 ):
     """
-    Send a continuation email with a JSON attachment to resume processing later.
+    Store a continuation email with a JSON attachment to resume processing later.
 
     The JSON attachment has type="continuation" and carries the full state
     needed to resume the processing loop.
@@ -1779,10 +1781,10 @@ def send_continuation_email(
         gathered_emails: Emails gathered so far
         idle_count: Consecutive idle iterations in current phase (for anti-loop pressure)
     """
-    import smtplib
     from email.mime.multipart import MIMEMultipart
     from email.mime.text import MIMEText
     from email.mime.application import MIMEApplication
+    from email.utils import make_msgid
 
     note_keys = [n['key'] for n in gathered_notes]
     email_refs = [
@@ -1813,10 +1815,11 @@ def send_continuation_email(
 
     # Build MIME message with JSON attachment
     mime_msg = MIMEMultipart()
-    mime_msg['From'] = 'Envoy <envoy@critchley.biz>'
-    mime_msg['To'] = 'envoy@critchley.biz'
+    mime_msg['From'] = ENVOY_UUCP_FROM
+    mime_msg['To'] = 'envoy@pomelo'
     mime_msg['Subject'] = subject
     mime_msg['In-Reply-To'] = original_email['message_id']
+    mime_msg['Message-ID'] = make_msgid(domain='pomelo')
 
     # Build human-readable body with working note and all references
     body_parts = [
@@ -1855,21 +1858,20 @@ def send_continuation_email(
     json_attachment.add_header('Content-Disposition', 'attachment', filename='continuation.json')
     mime_msg.attach(json_attachment)
 
+    # Appended directly, so the saved state never travels by mail. A parked
+    # ('waiting') run is stored already read: nothing resumes it until a reply
+    # arrives, otherwise it would resume at once and loop.
     try:
-        with smtplib.SMTP('localhost') as smtp:
-            smtp.send_message(mime_msg)
-        logger.info(f"Sent continuation email for {original_email['message_id']} (total iterations: {total_iterations})")
-    except Exception as e:
-        logger.exception("Failed to send continuation email")
-
-    # Store a copy in IMAP Sent for debugging / immediate recovery
-    try:
-        from imap_client import IMAPClient as _IMAPClient
-        with _IMAPClient('imap') as _c:
-            _c.append('Sent', mime_msg.as_bytes())
-        logger.info("Stored continuation copy in Sent folder.")
+        flags = '(\\Seen)' if park else ''
+        if client is None:
+            with IMAPClient(IMAP_HOST) as own:
+                own.connection.append(TRUSTED_FOLDER, flags, None, mime_msg.as_bytes())
+        else:
+            client.connection.append(TRUSTED_FOLDER, flags, None, mime_msg.as_bytes())
+        logger.info(f"Stored continuation for {original_email['message_id']} "
+                    f"(parked={park}, total iterations: {total_iterations})")
     except Exception:
-        pass  # Sent copy is best-effort
+        logger.exception("Failed to store continuation email")
 
 
 def load_phase_registry() -> set:
@@ -2049,7 +2051,7 @@ def main(
     api_key: Optional[str] = None,
     max_continuous_iterations: Optional[int] = None,
     start_note_keys: Optional[List[str]] = None,
-    folder: str = 'INBOX',
+    folder: str = TRUSTED_FOLDER,
     search_criteria: str = 'UNSEEN'
 ):
     """
@@ -2102,6 +2104,10 @@ def main(
                 logger.info("Created Sent folder")
             except Exception:
                 pass  # May already exist
+
+        if folder not in folder_list:
+            client.create_folder(folder)
+            folder_list.append(folder)
 
         # Expunge any messages marked \Deleted before processing
         client.select_folder(folder)
@@ -2422,6 +2428,8 @@ def main(
                             bundle_key=bundle_key,
                             current_phase=current_phase,
                             idle_count=idle_count,
+                            park=True,
+                            client=client,
                         )
                         logger.info("Continuation sent. Run parked.")
                         break
@@ -2721,6 +2729,7 @@ def main(
                                 bundle_key=bundle_key,
                                 current_phase=current_phase,
                                 idle_count=idle_count,
+                                client=client,
                             )
                             break
     
@@ -2753,7 +2762,7 @@ def _module_mtimes() -> Dict[str, float]:
 def run_daemon(
     max_continuous_iterations: Optional[int] = None,
     start_note_keys: Optional[List[str]] = None,
-    folder: str = 'INBOX',
+    folder: str = TRUSTED_FOLDER,
     reconnect_delay: int = 30,
 ):
     """
@@ -2870,8 +2879,8 @@ if __name__ == '__main__':
                         help='Maximum continuous iterations before sending continuation email (default: unlimited)')
     parser.add_argument('--start-notes', type=str, default='envoy/start',
                         help='Comma-separated list of context note keys (default: envoy/start)')
-    parser.add_argument('--folder', type=str, default='INBOX',
-                        help='IMAP folder to check (default: INBOX)')
+    parser.add_argument('--folder', type=str, default=TRUSTED_FOLDER,
+                        help=f'IMAP folder to act on (default: {TRUSTED_FOLDER})')
     parser.add_argument('--search', type=str, default='UNSEEN',
                         help='IMAP search criteria (default: UNSEEN)')
     args = parser.parse_args()
