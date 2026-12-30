@@ -1,37 +1,61 @@
 #!/usr/bin/env python3
 """
-Move mail from the envoy mailbox on pomelo (a Maildir fed by UUCP/Postfix)
-into Envoy's trusted IMAP folder, and index external mail in the message store.
-A message stays in new/ until the append succeeds.
+Take mail delivered to Envoy by UUCP (~/Mail/incoming) into its own store.
+
+Only a request from John or one of his agents on a trusted host becomes a
+command.  Nothing from Envoy itself does, nothing from or through radagast
+(where Envoy's jobs run), and no mail can bring saved state with it.
+A job result from radagast is matched to its job and resumes that task.
 """
+import json
 import os
-import smtplib
+import subprocess
 import sys
 from email import policy
 from email.message import EmailMessage
-from email.parser import BytesHeaderParser
+from email.parser import BytesHeaderParser, BytesParser
 from email.utils import parseaddr
 from pathlib import Path
 
+import jex_action
 import mail_store
-from imap_client import IMAPClient
-from uucp_addr import TRUSTED_FOLDER, ENVOY_UUCP_FROM, is_envoy
+from maildir_client import MaildirClient
+from uucp_addr import ENVOY_UUCP_FROM, TRUSTED_FOLDER, UUCP_HOSTS, is_envoy
 
-MAILDIR = Path(os.environ.get('ENVOY_UUCP_MAILDIR', Path.home() / 'Mail' / 'envoy'))
-IMAP_HOST = 'mail.critchley.biz'
+INCOMING = Path(os.environ.get('ENVOY_UUCP_MAILDIR', Path.home() / 'Mail' / 'incoming'))
+REQUESTERS = tuple(os.environ.get('ENVOY_REQUESTERS', 'john,claude,chatgpt').split(','))
 NOTIFY = 'john@pomelo'
+JOB_HOSTS = ('radagast',)     # Envoy's jobs run here: never a source of requests
+_ROUTE_HEADERS = ('From', 'Sender', 'Reply-To', 'Return-Path', 'Received', 'Resent-From')
 
 
-def machine_made(raw: bytes) -> bool:
-    """Bounces, auto-replies and Envoy's own mail must never start work."""
-    msg = BytesHeaderParser(policy=policy.compat32).parsebytes(raw)
+def refusal(raw: bytes) -> str:
+    """Why this mail must not start work, or '' if it may."""
+    msg = BytesParser(policy=policy.compat32).parsebytes(raw)
     sender = parseaddr(str(msg.get('From', '')))[1].lower()
-    return (str(msg.get('Return-Path', '')).strip() == '<>'
-            or msg.get('X-Jex-Job') is not None          # job output is not a command
-            or sender.split('@')[0].split('!')[-1] == 'jex'
-            or sender.split('@')[0].split('!')[-1] == 'mailer-daemon'
+    if (str(msg.get('Return-Path', '')).strip() == '<>'
+            or msg.get('X-Jex-Job') is not None
             or str(msg.get('Auto-Submitted', 'no')).strip().lower() != 'no'
-            or is_envoy(sender))
+            or is_envoy(sender)
+            or is_envoy(parseaddr(str(msg.get('Return-Path', '')))[1])):
+        return 'automatic or from Envoy'
+    for name in _ROUTE_HEADERS:
+        for value in msg.get_all(name, []):
+            if any(host in str(value).lower() for host in JOB_HOSTS):
+                return 'from or through a job host'
+    user, _, domain = sender.partition('@')
+    host = domain[:-len('.critchley.biz')] if domain.endswith('.critchley.biz') else domain
+    if user not in REQUESTERS or host not in UUCP_HOSTS:
+        return 'sender is not one Envoy takes requests from'
+    for part in msg.walk():
+        if part.get_content_type() == 'application/json':
+            try:
+                data = json.loads(part.get_payload(decode=True) or b'')
+            except ValueError:
+                continue
+            if isinstance(data, dict) and data.get('type') == 'continuation':
+                return 'carries saved state'
+    return ''
 
 
 def notify_clash(result: dict) -> None:
@@ -41,40 +65,42 @@ def notify_clash(result: dict) -> None:
     msg.set_content(f'ID {result["original"]} was used again with different content.\n'
                     f'The later one is now {result["id"]}. I will not act on the old ID without asking.\n')
     try:
-        with smtplib.SMTP('localhost', 25, timeout=30) as smtp:
-            smtp.send_message(msg)
+        subprocess.run(['/usr/sbin/sendmail', '-oi', '-t', '-f', 'envoy@pomelo'],
+                       input=msg.as_bytes(), check=True, timeout=30)
     except Exception as e:
         print(f'could not send clash notice: {e}')
 
 
-def move_new(client, maildir: Path = MAILDIR, store=None) -> int:
+def move_new(client, maildir: Path = INCOMING, store=None) -> int:
     moved = 0
     for path in sorted((maildir / 'new').iterdir()):
         raw = path.read_bytes()
-        if machine_made(raw):
-            print(f'ignored automatic mail {path.name}')
+        headers = BytesHeaderParser(policy=policy.compat32).parsebytes(raw)
+        if headers.get('X-Jex-Job') is not None:
+            print(f'{path.name}: job result: {jex_action.result(client, raw)}')
         else:
-            result = mail_store.check(raw, TRUSTED_FOLDER, store)
-            if result['status'] != 'repeat':
-                client.append(TRUSTED_FOLDER, result['raw'])
-                mail_store.commit(result, TRUSTED_FOLDER, store)
-                moved += 1
-                if result['status'] == 'clash':
-                    notify_clash(result)
+            why = refusal(raw)
+            if why:
+                print(f'ignored {path.name}: {why}')
+            else:
+                checked = mail_store.check(raw, TRUSTED_FOLDER, store)
+                if checked['status'] != 'repeat':
+                    # a clashing ID is stored under a new one; only the new mail is processed
+                    client.append(TRUSTED_FOLDER, checked['raw'])
+                    mail_store.commit(checked, TRUSTED_FOLDER, store)
+                    moved += 1
+                    if checked['status'] == 'clash':
+                        notify_clash(checked)
         path.rename(maildir / 'cur' / (path.name + ':2,S'))
     return moved
 
 
 def main():
-    with IMAPClient(IMAP_HOST) as client:
-        if TRUSTED_FOLDER not in client.list_folders():
-            client.create_folder(TRUSTED_FOLDER)
-        new = MAILDIR / 'new'
-        if new.is_dir() and any(new.iterdir()):
-            print(f'moved {move_new(client)} message(s) to {TRUSTED_FOLDER}')
-        indexed = mail_store.index_external(client, notify_clash)
-        if indexed:
-            print(f'indexed {indexed} external message(s)')
+    for sub in ('tmp', 'new', 'cur'):
+        (INCOMING / sub).mkdir(parents=True, exist_ok=True, mode=0o700)
+    moved = move_new(MaildirClient())
+    if moved:
+        print(f'accepted {moved} request(s)')
     return 0
 
 

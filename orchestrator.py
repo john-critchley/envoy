@@ -8,6 +8,7 @@ Single-pass processing (no iteration yet).
 
 import sys
 import os
+import fcntl
 import json
 import email
 import imaplib
@@ -35,10 +36,10 @@ logging.basicConfig(
 logger = logging.getLogger("envoy.orchestrator")
 
 # Add gdata-server to path for notes_client import
-sys.path.insert(0, '/home/john/py/gdata-server')
+sys.path.insert(0, os.environ.get('ENVOY_GDATA_DIR', '/home/john/py/gdata-server'))
 import notes_client
 
-from imap_client import IMAPClient
+from maildir_client import MaildirClient as IMAPClient
 from envoy_schema import (
     EnvoyResponse, EmailFetch, AttachmentFetch, PatchNotesAction,
     NON_TERMINAL_PHASES, TERMINAL_PHASES, WAITING_PHASE,
@@ -62,6 +63,7 @@ EMAIL_BODY_WARN_CHARS = 4000  # Log a warning if outbound email body exceeds thi
 ENVOY_ANALYSED_FLAG = '$EnvoyAnalysed'
 
 
+SENDMAIL = '/usr/sbin/sendmail'
 SMTP_HOST = 'smtp-relay.brevo.com'
 SMTP_PORT = 587
 SMTP_NETRC_HOST = 'smtp-relay.brevo.com'
@@ -123,15 +125,14 @@ def deliver_via_local_smtp(to: str, subject: str, body: str,
                             in_reply_to: str = None,
                             references: str = None,
                             attachments: Optional[List[Dict[str, str]]] = None) -> bytes:
-    """Deliver an email via pomelo's local Postfix (no auth). Returns raw message bytes."""
+    """Deliver an email through pomelo's Postfix. Returns raw message bytes."""
     msg = _build_message(to, subject, body, from_addr, in_reply_to, references, attachments)
     raw = msg.as_bytes()
-    logger.info(f"Sending email via local SMTP to {to}")
+    logger.info(f"Sending email via sendmail to {to}")
     logger.info(f"  Outbound Message-ID: {msg['Message-ID']}")
     preview = body[:300].replace('\n', ' ')
     logger.info(f"  Body preview ({len(body)} chars): {preview!r}")
-    with smtplib.SMTP('localhost', 25, timeout=30) as smtp:
-        smtp.send_message(msg)
+    subprocess.run([SENDMAIL, '-oi', '-t', '-f', 'envoy@pomelo'], input=raw, check=True, timeout=30)
     return raw
 
 
@@ -185,14 +186,10 @@ def resolve_delivery(raw: str):
     if not addr:
         addr = raw.strip()
     addr = addr.lower()
-    if addr in FORCE_BREVO_ADDRESSES:
-        return deliver_via_brevo, addr
     internal = uucp_target(addr)
     if internal:
         return deliver_via_uucp, internal
-    if addr in LOCAL_SMTP_ADDRESSES:
-        return deliver_via_local_smtp, LOCAL_SMTP_ADDRESSES[addr]
-    return deliver_via_brevo, addr
+    raise ValueError(f"Envoy can only mail our own hosts, not {addr!r}")
 
 
 def map_email_address(raw: str) -> str:
@@ -1425,7 +1422,12 @@ def execute_actions(
             failures.append(msg)
             continue
         try:
-            client.delete_message(imap_id)
+            client.select_folder(found_folder)
+            imap_ids = client.search(f'HEADER Message-ID "{real_mid}"')
+            if not imap_ids:
+                raise LookupError(f"{real_mid} is no longer in {found_folder}")
+            client.delete_message(imap_ids[0])
+            client.expunge()
             logger.info(f"  Deleted email {real_mid}")
         except Exception:
             msg = f"Failed to delete email {message_id}"
@@ -1674,9 +1676,7 @@ def dispatch_immediate_actions(
                 gather_results.append(f"delete_note('{key}'): FAILED - {e}")
 
     if response.run_jobs:
-        gather_results.extend(jex_action.propose(
-            response.run_jobs,
-            lambda subject, body: send_email(client, f'{jex_action.APPROVER}@pomelo', subject, body)))
+        gather_results.extend(jex_action.run(response.run_jobs))
 
     # Send emails — dispatched on every phase
     if response.send_emails:
@@ -1951,9 +1951,8 @@ def _skip_if_already_replied(client: IMAPClient, folder: str, original_message_i
 
 def code_reply(email_msg):
     """(reply, email_msg, referenced_ids) for commands handled without the model."""
-    reply = jex_action.command(email_msg)
-    if reply is not None:
-        return reply, email_msg, set()
+    if email_msg.get('continuation'):          # Envoy's own saved state
+        return None, email_msg, set()
     return mail_refs.apply(email_msg)
 
 
@@ -2124,6 +2123,13 @@ def main(
         folder: IMAP folder to check (default: INBOX)
         search_criteria: IMAP search criteria (default: UNSEEN)
     """
+    lock = open(os.path.join(os.path.expanduser('~'), '.envoy.lock'), 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        logger.warning("Another Envoy run holds the lock; leaving it to that one")
+        return
+
     # Get API key
     if api_key is None:
         api_key = os.getenv('OPENAI_API_KEY')
@@ -2434,6 +2440,16 @@ def main(
                     gather_results = []
                     _all_emails_now = thread_pool + gathered_emails
                     _mid_to_email = {em['message_id']: em for em in _all_emails_now if em.get('message_id')}
+                    jex_action.CONTEXT.clear()
+                    jex_action.CONTEXT.update(
+                        original_message_id=original_message_id,
+                        original_subject=email_msg.get('subject', ''),
+                        working_note=response.working_note,
+                        total_iterations=total_iteration_count,
+                        bundle_key=bundle_key,
+                        current_phase=current_phase,
+                        gathered_note_keys=[n['key'] for n in gathered_notes],
+                    )
                     dispatch_immediate_actions(client, response, gather_results, mid_to_email=_mid_to_email, sent_to_addresses=sent_to_addresses)
     
                     # If immediate actions (write_notes / patch_notes) had failures and
