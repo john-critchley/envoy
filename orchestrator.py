@@ -2130,7 +2130,7 @@ def main(
         logger.warning("Another Envoy run holds the lock; leaving it to that one")
         return
 
-    # Get API key
+    # Get API key.  No key is written here: it comes from the argument or the environment.
     if api_key is None:
         api_key = os.getenv('OPENAI_API_KEY')
     

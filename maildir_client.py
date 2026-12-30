@@ -25,6 +25,7 @@ ROOT = Path(os.environ.get('ENVOY_MAILDIR', Path.home() / 'Mail' / 'envoy'))
 DEFAULT_FOLDERS = (TRUSTED_FOLDER, 'Done', 'Sent', 'Active')
 _FLAGS = {'\\Seen': 'S', '\\Deleted': 'T', '\\Flagged': 'F', '$EnvoyAnalysed': 'a'}
 _FOLDER_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _-]{0,63}')
+# Not a credential: _TOKEN splits an IMAP SEARCH string into words and quoted strings.
 _TOKEN = re.compile(r'"((?:\\.|[^"\\])*)"|(\S+)')
 Error = imaplib.IMAP4.error
 
